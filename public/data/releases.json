@@ -1,0 +1,26 @@
+[
+  {
+    "id": "rel-1.0.0",
+    "version": "1.0.0",
+    "name": "KOMA Launcher 1.0.0",
+    "channel": "stable",
+    "releaseDate": "2026-12-19",
+    "releaseDateFa": "۲۸ آذر ۱۴۰۵",
+    "fileName": "KOMA-Launcher-Setup.exe",
+    "fileSizeBytes": 0,
+    "fileSizeLabel": "منتظر انتشار فایل در GitHub Releases",
+    "os": "Windows 10 / 11 (x64)",
+    "downloadUrl": "https://github.com/YOUR-USERNAME/koma-launcher/releases/latest/download/KOMA-Launcher-Setup.exe",
+    "sha256": "RELEASE_SHA256_WILL_BE_GENERATED_BY_BUILD_SCRIPT",
+    "mandatory": false,
+    "isLatest": true,
+    "changelog": [
+      "انتشار اولین نسخه رسمی KOMA Launcher با رابط کاربری فارسی و انگلیسی",
+      "پشتیبانی کامل از نسخه‌های ماینکرفت و لودرهای Fabric، Quilt و NeoForge",
+      "رفع خطای طولانی شدن مسیر اجرا در ویندوز (CreateProcess error=206) با argfile",
+      "جستجو و نصب مستقیم ماد، مودپک، ریسورس‌پک و شیدر از Modrinth با بررسی هش",
+      "بهینه‌سازی سرعت دانلود هم‌زمان با بافر ۱۲۸ کیلوبایتی و ادامه دانلود قطع‌شده",
+      "اضافه شدن سیستم آپدیت خودکار امن با بررسی SHA-256 و نصب پس از بسته شدن لانچر"
+    ]
+  }
+]

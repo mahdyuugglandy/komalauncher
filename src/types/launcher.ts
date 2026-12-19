@@ -213,4 +213,5 @@ export interface LauncherSettings {
   vsync: boolean;
   fpsLimit: number;
   msClientId?: string;
+  updateManifestUrl?: string;
 }

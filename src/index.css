@@ -8,15 +8,29 @@
 }
 
 @layer base {
-  html,
-  body,
-  #root {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body.koma-launcher-body,
+  body.koma-launcher-body #root {
     height: 100%;
   }
 
   body {
     font-family: "DM Sans", sans-serif;
+  }
+
+  body.koma-launcher-body {
     overflow: hidden;
+  }
+
+  body.koma-web-body {
+    font-family: "Vazirmatn", "DM Sans", sans-serif;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background-color: #09090d;
+    color: #f1f5f9;
   }
 
   h1,
@@ -26,11 +40,49 @@
     font-family: "Plus Jakarta Sans", sans-serif;
   }
 
+  body.koma-web-body h1,
+  body.koma-web-body h2,
+  body.koma-web-body h3,
+  body.koma-web-body .font-display {
+    font-family: "Vazirmatn", "Plus Jakarta Sans", sans-serif;
+  }
+
   code,
   pre,
   .font-mono {
     font-family: "JetBrains Mono", monospace;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+.koma-brand-wordmark {
+  font-family: "Plus Jakarta Sans", sans-serif;
+}
+
+.koma-hero-glow {
+  background: radial-gradient(
+    ellipse 60% 50% at 50% 0%,
+    rgba(139, 92, 246, 0.22),
+    rgba(91, 33, 182, 0.08) 45%,
+    transparent 75%
+  );
+}
+
+.koma-cta-glow {
+  box-shadow: 0 0 28px rgba(168, 85, 247, 0.28);
+}
+
+.koma-cta-glow:hover {
+  box-shadow: 0 0 36px rgba(168, 85, 247, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

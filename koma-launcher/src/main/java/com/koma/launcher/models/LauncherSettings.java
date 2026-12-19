@@ -29,6 +29,7 @@ public class LauncherSettings {
     private boolean vsync = true;
     private int fpsLimit = 144;
     private String msClientId = "";
+    private String updateManifestUrl = "";
     private String defaultMcDir = "";
     private boolean minimizeToTray = false;
     private WindowBounds windowBounds = new WindowBounds();
@@ -233,6 +234,14 @@ public class LauncherSettings {
 
     public void setMsClientId(String msClientId) {
         this.msClientId = msClientId == null ? "" : msClientId.trim();
+    }
+
+    public String getUpdateManifestUrl() {
+        return updateManifestUrl == null ? "" : updateManifestUrl;
+    }
+
+    public void setUpdateManifestUrl(String updateManifestUrl) {
+        this.updateManifestUrl = updateManifestUrl == null ? "" : updateManifestUrl.trim();
     }
 
     public String getDefaultMcDir() {

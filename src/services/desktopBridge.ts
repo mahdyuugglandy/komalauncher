@@ -65,6 +65,10 @@ interface KomaNativeBridge {
   windowToggleMaximize(): void;
   windowToggleFullscreen(): void;
   windowClose(): void;
+  checkForUpdates(optionalUrl: string): string;
+  downloadUpdate(): boolean;
+  cancelUpdateDownload(): void;
+  installUpdateAndRestart(): boolean;
 }
 
 export interface DesktopLauncherInfo {
@@ -503,5 +507,55 @@ export function pushDesktopNotification(
     getDesktopBridge()?.showNotification(title, message, type);
   } catch {
     // ignore
+  }
+}
+
+export interface DesktopUpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  mandatory: boolean;
+  name: string;
+  releaseDate: string;
+  fileName: string;
+  fileSizeBytes: number;
+  fileSizeLabel: string;
+  downloadUrl: string;
+  sha256: string;
+  changelog: string[];
+  source: string;
+  error: string;
+}
+
+export function checkDesktopUpdates(optionalUrl = ''): DesktopUpdateInfo | null {
+  try {
+    const raw = getDesktopBridge()?.checkForUpdates(optionalUrl);
+    return raw ? (JSON.parse(raw) as DesktopUpdateInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function startDesktopUpdateDownload(): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.downloadUpdate());
+  } catch {
+    return false;
+  }
+}
+
+export function cancelDesktopUpdateDownload(): void {
+  try {
+    getDesktopBridge()?.cancelUpdateDownload();
+  } catch {
+    // ignore
+  }
+}
+
+export function installDesktopUpdateAndRestart(): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.installUpdateAndRestart());
+  } catch {
+    return false;
   }
 }

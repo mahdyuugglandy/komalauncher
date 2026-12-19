@@ -14,6 +14,14 @@ import {
 } from 'lucide-react';
 import { useLauncher } from '../../context/LauncherContext';
 import { ACCENT_PRESETS, BUILTIN_BACKGROUNDS, INITIAL_NEWS } from '../../data/defaults';
+import {
+  cancelDesktopUpdateDownload,
+  checkDesktopUpdates,
+  installDesktopUpdateAndRestart,
+  isDesktopHost,
+  startDesktopUpdateDownload,
+  type DesktopUpdateInfo,
+} from '../../services/desktopBridge';
 
 export function AccountsView() {
   const {
@@ -628,6 +636,17 @@ export function SettingsView() {
                 className="w-full px-3 py-2 font-mono text-xs rounded-lg bg-black/5 dark:bg-black/40 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
               />
             </label>
+            <label className="block space-y-1.5 text-sm pt-2 border-t border-black/5 dark:border-white/[0.06]">
+              <span className="text-slate-800 dark:text-slate-200 text-xs font-medium">
+                Update Manifest URL (GitHub Pages releases.json, GitHub Releases API, or /api/launcher/releases/latest)
+              </span>
+              <input
+                value={settings.updateManifestUrl || ''}
+                onChange={(e) => updateSettings({ updateManifestUrl: e.target.value })}
+                placeholder="https://YOUR-USERNAME.github.io/koma-launcher/data/releases.json"
+                className="w-full px-3 py-2 font-mono text-xs rounded-lg bg-black/5 dark:bg-black/40 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
+              />
+            </label>
           </div>
         )}
 
@@ -830,10 +849,70 @@ export function SettingsView() {
 
 export function AboutView() {
   const { notify, settings } = useLauncher();
+  const [checking, setChecking] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<DesktopUpdateInfo | null>(null);
+  const [dlState, setDlState] = useState<'idle' | 'downloading' | 'verifying' | 'ready' | 'error'>('idle');
+  const [dlProgress, setDlProgress] = useState(0);
+  const [dlSpeed, setDlSpeed] = useState(0);
+  const [dlError, setDlError] = useState('');
+  const [verifiedSha, setVerifiedSha] = useState('');
+
+  React.useEffect(() => {
+    const prev = window.__onKomaEvent;
+    window.__onKomaEvent = (eventName: string, payload: Record<string, unknown>) => {
+      if (prev) prev(eventName, payload);
+      if (eventName === 'update-progress') {
+        const st = String(payload.status || '');
+        setDlState(st === 'verifying' ? 'verifying' : 'downloading');
+        setDlProgress(Number(payload.progress || 0));
+        setDlSpeed(Number(payload.speedMbps || 0));
+      } else if (eventName === 'update-ready') {
+        setDlState('ready');
+        setDlProgress(100);
+        setVerifiedSha(String(payload.sha256 || ''));
+        notify('Update Ready', 'SHA-256 verified. Click Install & Restart to apply.', 'success');
+      } else if (eventName === 'update-cancelled') {
+        setDlState('idle');
+        setDlProgress(0);
+        setDlSpeed(0);
+      } else if (eventName === 'update-error') {
+        setDlState('error');
+        setDlError(String(payload.error || 'Update failed'));
+      }
+    };
+    return () => {
+      window.__onKomaEvent = prev;
+    };
+  }, [notify]);
+
+  const handleCheck = () => {
+    setDlError('');
+    if (!isDesktopHost()) {
+      notify('Desktop Feature', 'Auto-update checks run inside the Windows KOMA Launcher app.', 'info');
+      return;
+    }
+    setChecking(true);
+    setTimeout(() => {
+      const result = checkDesktopUpdates(settings.updateManifestUrl || '');
+      setChecking(false);
+      if (!result) {
+        setDlError('Could not read update status.');
+        return;
+      }
+      setUpdateInfo(result);
+      if (result.error) {
+        setDlError(result.error);
+      } else if (result.updateAvailable) {
+        notify('Update Available', `Version ${result.latestVersion} is ready to download.`, 'info');
+      } else {
+        notify('Up to Date', `You are running KOMA Launcher ${result.currentVersion}.`, 'success');
+      }
+    }, 50);
+  };
 
   return (
     <div className="h-full overflow-y-auto koma-scrollbar p-6 lg:p-8 space-y-6">
-      <div className="bg-white/85 dark:bg-[#12121B]/85 border border-black/10 dark:border-white/[0.08] rounded-2xl p-8 max-w-2xl space-y-4">
+      <div className="bg-white/85 dark:bg-[#12121B]/85 border border-black/10 dark:border-white/[0.08] rounded-2xl p-8 max-w-2xl space-y-5">
         <div className="flex items-center gap-4">
           <div
             className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-display font-bold text-2xl"
@@ -854,23 +933,108 @@ export function AboutView() {
         </div>
 
         <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-          Interactive Minecraft launcher featuring isolated installations, live Mojang version manifest &amp; Modrinth API browsing, modpacks, resource &amp; shader packs, worlds, servers, 3D skin preview, Java runtime management, download queue, and customizable themes.
+          Interactive Minecraft launcher featuring isolated installations, live Mojang version manifest &amp; Modrinth API browsing, modpacks, resource &amp; shader packs, worlds, servers, 3D skin preview, Java runtime management, download queue, and verified SHA-256 auto-updates.
         </p>
 
-        <div className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed bg-black/5 dark:bg-white/[0.04] rounded-xl p-4">
-          The Java 21 / JavaFX 21 desktop Gradle source project is also included in the workspace folder <code className="font-mono text-slate-700 dark:text-slate-200">koma-launcher/</code> for building a native Windows EXE installer with <code className="font-mono">jpackage</code>.
-        </div>
+        {dlError && (
+          <div className="text-xs rounded-xl border border-red-500/30 bg-red-500/10 text-red-300 px-4 py-3">
+            {dlError}
+          </div>
+        )}
 
-        <button
-          type="button"
-          onClick={() => notify('Up to Date', 'You are running KOMA Launcher 1.0.0.', 'success')}
-          className="px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
-          style={{
-            background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
-          }}
-        >
-          Check for Updates
-        </button>
+        {updateInfo && updateInfo.updateAvailable && (
+          <div className="rounded-xl border border-purple-500/30 bg-purple-500/10 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-bold text-white">
+                Update {updateInfo.latestVersion} {updateInfo.mandatory ? '(Mandatory)' : '(Optional)'}
+              </div>
+              <div className="text-xs font-mono text-purple-200">{updateInfo.fileSizeLabel}</div>
+            </div>
+            {updateInfo.changelog.length > 0 && (
+              <ul className="text-xs text-slate-200 space-y-1 list-disc pl-4">
+                {updateInfo.changelog.map((c, idx) => (
+                  <li key={idx}>{c}</li>
+                ))}
+              </ul>
+            )}
+            {(dlState === 'downloading' || dlState === 'verifying') && (
+              <div className="space-y-1.5">
+                <div className="w-full h-2 rounded-full bg-black/30 overflow-hidden">
+                  <div
+                    className="h-full bg-purple-500 transition-all duration-150"
+                    style={{ width: `${dlProgress}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[11px] font-mono text-slate-300">
+                  <span>{dlState === 'verifying' ? 'Verifying SHA-256…' : `${dlSpeed} MB/s`}</span>
+                  <span>{dlProgress}%</span>
+                </div>
+              </div>
+            )}
+            {dlState === 'ready' && (
+              <div className="text-[11px] font-mono text-emerald-300 break-all">
+                SHA-256 verified: {verifiedSha}
+              </div>
+            )}
+            <div className="flex items-center gap-2 pt-1">
+              {dlState === 'idle' || dlState === 'error' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDlError('');
+                    startDesktopUpdateDownload();
+                  }}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-purple-600 hover:bg-purple-500 cursor-pointer"
+                >
+                  Download Update
+                </button>
+              ) : null}
+              {(dlState === 'downloading' || dlState === 'verifying') && (
+                <button
+                  type="button"
+                  onClick={cancelDesktopUpdateDownload}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-white/10 hover:bg-white/20 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+              {dlState === 'ready' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ok = installDesktopUpdateAndRestart();
+                    if (!ok) {
+                      setDlError('Silent post-exit installer only runs on packaged Windows builds.');
+                    }
+                  }}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer"
+                >
+                  Install &amp; Restart
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={checking}
+            onClick={handleCheck}
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            style={{
+              background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
+            }}
+          >
+            {checking ? 'Checking…' : 'Check for Updates'}
+          </button>
+          <a
+            href="./index.html"
+            className="px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-black/10 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5"
+          >
+            Open Official Website
+          </a>
+        </div>
       </div>
     </div>
   );

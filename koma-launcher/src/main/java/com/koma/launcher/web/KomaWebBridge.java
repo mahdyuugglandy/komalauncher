@@ -11,6 +11,7 @@ import com.koma.launcher.services.MinecraftProcessRunner;
 import com.koma.launcher.services.MinecraftServerPinger;
 import com.koma.launcher.services.MojangAndModrinthClient;
 import com.koma.launcher.services.RealDownloadManager;
+import com.koma.launcher.services.UpdateService;
 import com.koma.launcher.ui.notifications.NotificationManager;
 import com.koma.launcher.utils.FileUtils;
 import com.koma.launcher.utils.HashUtils;
@@ -38,6 +39,7 @@ public final class KomaWebBridge {
 
     private final ApplicationContext context;
     private final LauncherService launcherService;
+    private final UpdateService updateService;
     private final Runnable onMinimize;
     private final Runnable onToggleMaximize;
     private final Runnable onClose;
@@ -54,6 +56,7 @@ public final class KomaWebBridge {
     ) {
         this.context = context;
         this.launcherService = context.getLauncherService();
+        this.updateService = new UpdateService(context.getAppPaths(), context.getLogManager());
         this.onMinimize = onMinimize;
         this.onToggleMaximize = onToggleMaximize;
         this.onClose = onClose;
@@ -124,6 +127,7 @@ public final class KomaWebBridge {
         uiSettings.put("vsync", s.isVsync());
         uiSettings.put("fpsLimit", s.getFpsLimit());
         uiSettings.put("msClientId", s.getMsClientId());
+        uiSettings.put("updateManifestUrl", s.getUpdateManifestUrl());
 
         if (d.installations != null) {
             boolean migrated = false;
@@ -233,6 +237,9 @@ public final class KomaWebBridge {
             }
             if (node.has("msClientId") && node.get("msClientId").isTextual()) {
                 s.setMsClientId(node.get("msClientId").asText());
+            }
+            if (node.has("updateManifestUrl") && node.get("updateManifestUrl").isTextual()) {
+                s.setUpdateManifestUrl(node.get("updateManifestUrl").asText());
             }
             launcherService.getDownloadManager().configure(s.getDownloadRetryCount(), s.getBandwidthLimitMbps());
             launcherService.getDownloadManager().setConcurrency(s.getDownloadConcurrency());
@@ -925,6 +932,36 @@ public final class KomaWebBridge {
 
     public void windowClose() {
         Platform.runLater(onClose);
+    }
+
+    // --- Safe Auto-Updater ---
+
+    public String checkForUpdates(String optionalUrl) {
+        String url = (optionalUrl != null && !optionalUrl.isBlank())
+            ? optionalUrl.trim()
+            : context.getSettingsManager().getSettings().getUpdateManifestUrl();
+        return JsonUtils.toJson(updateService.checkForUpdates(url));
+    }
+
+    public boolean downloadUpdate() {
+        return updateService.startDownloadAsync(this::emitEvent);
+    }
+
+    public void cancelUpdateDownload() {
+        updateService.cancelDownload();
+    }
+
+    public boolean installUpdateAndRestart() {
+        try {
+            boolean scheduled = updateService.scheduleInstallAfterExit();
+            if (scheduled) {
+                Platform.runLater(onClose);
+            }
+            return scheduled;
+        } catch (Exception e) {
+            emitEvent("update-error", Map.of("status", "error", "error", String.valueOf(e.getMessage())));
+            return false;
+        }
     }
 
     private String resolveMsClientId() {

@@ -1,0 +1,68 @@
+name: Build and Release Windows Installer
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.1)"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build React Frontend & Sync to JavaFX Resources
+        run: |
+          npm install
+          npm run build
+          New-Item -ItemType Directory -Force -Path "koma-launcher\src\main\resources\web" | Out-Null
+          Copy-Item -Recurse -Force "dist\*" "koma-launcher\src\main\resources\web\"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build Windows App Image
+        working-directory: koma-launcher
+        run: |
+          $ver = if ("${{ github.event.inputs.version }}" -ne "") { "${{ github.event.inputs.version }}" } else { "${{ github.ref_name }}".TrimStart("v") }
+          gradle clean packageWindowsAppImage "-PkomaVersion=$ver"
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build Installer & SHA-256 Metadata
+        shell: pwsh
+        run: |
+          $ver = if ("${{ github.event.inputs.version }}" -ne "") { "${{ github.event.inputs.version }}" } else { "${{ github.ref_name }}".TrimStart("v") }
+          & .\koma-launcher\scripts\build-and-release.ps1 -Version $ver -GitHubRepo "${{ github.repository }}" -SkipGradleBuild
+
+      - name: Upload to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.version != '' && format('v{0}', github.event.inputs.version) || github.ref_name }}
+          files: |
+            koma-launcher/build/installer/KOMA-Launcher-Setup.exe
+            koma-launcher/build/installer/release-metadata.json
+          generate_release_notes: true

@@ -102,10 +102,25 @@ public final class LocalWebAssetServer implements AutoCloseable {
             String resourcePath = RESOURCE_ROOT + safePath;
             byte[] payload = readClasspathResource(resourcePath);
 
+            // Desktop WebView defaults to /launcher.html when dual-entry build is present
+            if ("/index.html".equals(safePath)) {
+                byte[] launcherHtml = readClasspathResource(RESOURCE_ROOT + "/launcher.html");
+                if (launcherHtml != null) {
+                    resourcePath = RESOURCE_ROOT + "/launcher.html";
+                    payload = launcherHtml;
+                }
+            }
+
             // SPA fallback for client routes without file extensions
             if (payload == null && !hasFileExtension(safePath)) {
-                resourcePath = RESOURCE_ROOT + "/index.html";
-                payload = readClasspathResource(resourcePath);
+                byte[] launcherHtml = readClasspathResource(RESOURCE_ROOT + "/launcher.html");
+                if (launcherHtml != null) {
+                    resourcePath = RESOURCE_ROOT + "/launcher.html";
+                    payload = launcherHtml;
+                } else {
+                    resourcePath = RESOURCE_ROOT + "/index.html";
+                    payload = readClasspathResource(resourcePath);
+                }
             }
 
             if (payload == null) {
