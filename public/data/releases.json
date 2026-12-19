@@ -10,7 +10,7 @@
     "fileSizeBytes": 0,
     "fileSizeLabel": "منتظر انتشار فایل در GitHub Releases",
     "os": "Windows 10 / 11 (x64)",
-    "downloadUrl": "https://github.com/YOUR-USERNAME/koma-launcher/releases/latest/download/KOMA-Launcher-Setup.exe",
+    "downloadUrl": "https://github.com/mahdyuugglandy/komalauncher/releases/latest/download/KOMA-Launcher-Setup.exe",
     "sha256": "RELEASE_SHA256_WILL_BE_GENERATED_BY_BUILD_SCRIPT",
     "mandatory": false,
     "isLatest": true,

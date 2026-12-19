@@ -643,7 +643,7 @@ export function SettingsView() {
               <input
                 value={settings.updateManifestUrl || ''}
                 onChange={(e) => updateSettings({ updateManifestUrl: e.target.value })}
-                placeholder="https://YOUR-USERNAME.github.io/koma-launcher/data/releases.json"
+                placeholder="https://mahdyuugglandy.github.io/komalauncher/data/releases.json"
                 className="w-full px-3 py-2 font-mono text-xs rounded-lg bg-black/5 dark:bg-black/40 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
               />
             </label>

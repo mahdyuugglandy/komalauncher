@@ -37,7 +37,7 @@
 3. در بخش **Build and deployment → Source** گزینه **GitHub Actions** را انتخاب کن.
 4. چند دقیقه صبر کن (از تب **Actions** می‌تونی وضعیت ساخت را ببینی تا تیک سبز بخورد).
 5. بعد از تیک سبز، سایت رسمی فارسی KOMA روی این آدرس رایگان بالا می‌آید:
-   `https://YOUR-USERNAME.github.io/koma-launcher/`
+   `https://mahdyuugglandy.github.io/komalauncher/`
 
 *(به جای `YOUR-USERNAME` نام کاربری گیتهاب خودت را بگذار.)*
 
@@ -47,7 +47,7 @@
 
 1. فایل نصبی `KOMA-Launcher-Setup.exe` را با اسکریپت PowerShell یا Inno Setup بساز:
    ```powershell
-   .\koma-launcher\scripts\build-and-release.ps1 -Version "1.0.0" -GitHubRepo "YOUR-USERNAME/koma-launcher" -SkipGradleBuild
+   .\koma-launcher\scripts\build-and-release.ps1 -Version "1.0.0" -GitHubRepo "mahdyuugglandy/komalauncher" -SkipGradleBuild
    ```
    این اسکریپت هم فایل `KOMA-Launcher-Setup.exe` را می‌سازد، هم **SHA-256** را محاسبه می‌کند، و هم فایل `public/data/releases.json` را به‌روز می‌کند.
 2. در صفحه مخزن در گیتهاب، سمت راست روی **Releases → Create a new release** بزن.
@@ -64,7 +64,7 @@
 داخل تنظیمات لانچر (**Settings → General → Update Manifest URL**) این آدرس را وارد کن:
 
 ```
-https://YOUR-USERNAME.github.io/koma-launcher/data/releases.json
+https://mahdyuugglandy.github.io/komalauncher/data/releases.json
 ```
 
 از این به بعد هر وقت نسخه جدید (مثلاً `1.0.1`) منتشر کنی:

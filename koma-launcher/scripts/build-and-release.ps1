@@ -3,7 +3,7 @@ param(
     [string]$Version,
 
     [Parameter(Mandatory = $false)]
-    [string]$GitHubRepo = "YOUR-USERNAME/koma-launcher",
+    [string]$GitHubRepo = "mahdyuugglandy/komalauncher",
 
     [Parameter(Mandatory = $false)]
     [string[]]$Changelog = @("بهبود پایداری و رفع خطاها"),

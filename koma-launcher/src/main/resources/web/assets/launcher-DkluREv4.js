@@ -1,4 +1,4 @@
-import { a as Layers, c as Copy, d as require_client, f as require_react, i as Plus, l as Check, n as X, o as Download, p as __toESM, r as Trash2, s as Cpu, t as require_jsx_runtime, u as createLucideIcon } from "./src-BAek07eN.js";
+import { a as Layers, c as Copy, d as require_client, f as require_react, i as Plus, l as Check, n as X, o as Download, p as __toESM, r as Trash2, s as Cpu, t as require_jsx_runtime, u as createLucideIcon } from "./src-qLzU0X5M.js";
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -6908,7 +6908,7 @@ function SettingsView() {
 								}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
 									value: settings.updateManifestUrl || "",
 									onChange: (e) => updateSettings({ updateManifestUrl: e.target.value }),
-									placeholder: "https://YOUR-USERNAME.github.io/koma-launcher/data/releases.json",
+									placeholder: "https://mahdyuugglandy.github.io/komalauncher/data/releases.json",
 									className: "w-full px-3 py-2 font-mono text-xs rounded-lg bg-black/5 dark:bg-black/40 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
 								})]
 							})
