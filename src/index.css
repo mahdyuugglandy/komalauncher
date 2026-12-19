@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --koma-accent: #a855f7;
+  --koma-royal: #5b21b6;
+  --koma-accent-glow: rgba(168, 85, 247, 0.28);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    font-family: "DM Sans", sans-serif;
+    overflow: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: "Plus Jakarta Sans", sans-serif;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.koma-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.koma-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.koma-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+
+.koma-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 85, 247, 0.45);
+}
+
+/* 3D Skin Viewer */
+.skin-scene {
+  perspective: 900px;
+}
+
+.skin-rig {
+  transform-style: preserve-3d;
+  position: relative;
+  width: 120px;
+  height: 220px;
+}
+
+.skin-part {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.skin-face {
+  position: absolute;
+  image-rendering: pixelated;
+  backface-visibility: visible;
+}

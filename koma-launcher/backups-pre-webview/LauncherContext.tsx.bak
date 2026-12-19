@@ -1,0 +1,962 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  AccountProfile,
+  ContentKind,
+  DownloadItem,
+  Installation,
+  InstalledContentItem,
+  JavaRuntime,
+  LauncherSettings,
+  LogLine,
+  MinecraftVersionItem,
+  NavSectionId,
+  ServerEntry,
+  SkinEntry,
+  ToastNotification,
+  WorldSave,
+} from '../types/launcher';
+import {
+  BUILTIN_BACKGROUNDS,
+  DEFAULT_AVATAR,
+  DEFAULT_SETTINGS,
+  FALLBACK_VERSIONS,
+  INITIAL_ACCOUNTS,
+  INITIAL_CONTENT,
+  INITIAL_INSTALLATIONS,
+  INITIAL_JAVA_RUNTIMES,
+  INITIAL_LOGS,
+  INITIAL_SERVERS,
+  INITIAL_SKINS,
+  INITIAL_WORLDS,
+} from '../data/defaults';
+import { fetchMinecraftVersions } from '../services/apis';
+
+const STORAGE_KEY = 'koma_launcher_state_v1';
+
+interface LaunchState {
+  status: 'idle' | 'preparing' | 'running';
+  stage: string;
+  progress: number;
+  lastCommand: string;
+  startedAt?: string;
+}
+
+interface LauncherContextValue {
+  activeSection: NavSectionId;
+  setActiveSection: (section: NavSectionId) => void;
+  settings: LauncherSettings;
+  updateSettings: (patch: Partial<LauncherSettings>) => void;
+  resetSettings: () => void;
+  resolvedBackgroundUrl: string;
+
+  installations: Installation[];
+  selectedInstallationId: string;
+  selectedInstallation: Installation;
+  setSelectedInstallationId: (id: string) => void;
+  createInstallation: (inst: Omit<Installation, 'id' | 'playTimeHours'>) => void;
+  updateInstallation: (id: string, patch: Partial<Installation>) => void;
+  duplicateInstallation: (id: string) => void;
+  deleteInstallation: (id: string) => void;
+
+  versions: MinecraftVersionItem[];
+  versionsSource: 'live' | 'cached';
+  versionsLoading: boolean;
+  refreshVersions: () => Promise<void>;
+
+  accounts: AccountProfile[];
+  activeAccountId: string;
+  activeAccount: AccountProfile;
+  setActiveAccountId: (id: string) => void;
+  addAccount: (username: string, type: 'Microsoft' | 'Offline Profile') => void;
+  removeAccount: (id: string) => void;
+
+  javaRuntimes: JavaRuntime[];
+  addJavaRuntime: (rt: Omit<JavaRuntime, 'id' | 'isDefault' | 'managed'>) => void;
+  removeJavaRuntime: (id: string) => void;
+  setDefaultJavaRuntime: (id: string) => void;
+  installManagedJava: (major: number) => void;
+
+  downloads: DownloadItem[];
+  queueDownload: (item: {
+    title: string;
+    category: DownloadItem['category'];
+    source: string;
+    sizeMb: number;
+    onComplete?: () => void;
+  }) => void;
+  pauseDownload: (id: string) => void;
+  resumeDownload: (id: string) => void;
+  cancelDownload: (id: string) => void;
+  retryDownload: (id: string) => void;
+  clearCompletedDownloads: () => void;
+
+  content: InstalledContentItem[];
+  addContentItem: (item: Omit<InstalledContentItem, 'id'>) => void;
+  toggleContentEnabled: (id: string) => void;
+  removeContentItem: (id: string) => void;
+  getContentByKind: (kind: ContentKind) => InstalledContentItem[];
+
+  worlds: WorldSave[];
+  backupWorld: (id: string) => void;
+  restoreWorldBackup: (worldId: string, backupId: string) => void;
+  importWorld: (name: string, mcVersion: string, gameMode: WorldSave['gameMode']) => void;
+  deleteWorld: (id: string) => void;
+
+  servers: ServerEntry[];
+  addServer: (srv: Omit<ServerEntry, 'id' | 'online' | 'playersOnline' | 'playersMax' | 'latencyMs'>) => void;
+  updateServer: (id: string, patch: Partial<ServerEntry>) => void;
+  deleteServer: (id: string) => void;
+  pingServer: (id: string) => void;
+
+  skins: SkinEntry[];
+  activeSkin: SkinEntry;
+  setActiveSkin: (id: string) => void;
+  addSkin: (skin: Omit<SkinEntry, 'id' | 'active' | 'addedAt'>) => void;
+  deleteSkin: (id: string) => void;
+
+  logs: LogLine[];
+  addLog: (level: LogLine['level'], source: string, message: string) => void;
+  clearLogs: () => void;
+
+  launchState: LaunchState;
+  launchGame: (installationId?: string) => void;
+  stopGame: () => void;
+
+  notifications: ToastNotification[];
+  notify: (title: string, message: string, type?: ToastNotification['type']) => void;
+  dismissNotification: (id: string) => void;
+
+  isBgDrawerOpen: boolean;
+  setIsBgDrawerOpen: (open: boolean) => void;
+}
+
+const LauncherContext = createContext<LauncherContextValue | null>(null);
+
+function nowTime() {
+  return new Date().toLocaleTimeString('en-GB', { hour12: false });
+}
+
+function makeHash() {
+  const chars = 'abcdef0123456789';
+  let out = '';
+  for (let i = 0; i < 40; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+function loadPersisted() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function LauncherProvider({ children }: { children: React.ReactNode }) {
+  const persisted = useMemo(() => loadPersisted(), []);
+
+  const [activeSection, setActiveSection] = useState<NavSectionId>(
+    persisted?.activeSection || 'home'
+  );
+  const [settings, setSettings] = useState<LauncherSettings>({
+    ...DEFAULT_SETTINGS,
+    ...(persisted?.settings || {}),
+  });
+  const [installations, setInstallations] = useState<Installation[]>(
+    persisted?.installations?.length ? persisted.installations : INITIAL_INSTALLATIONS
+  );
+  const [selectedInstallationId, setSelectedInstallationId] = useState<string>(
+    persisted?.selectedInstallationId || INITIAL_INSTALLATIONS[0].id
+  );
+  const [versions, setVersions] = useState<MinecraftVersionItem[]>(FALLBACK_VERSIONS);
+  const [versionsSource, setVersionsSource] = useState<'live' | 'cached'>('cached');
+  const [versionsLoading, setVersionsLoading] = useState(false);
+
+  const [accounts, setAccounts] = useState<AccountProfile[]>(
+    persisted?.accounts?.length ? persisted.accounts : INITIAL_ACCOUNTS
+  );
+  const [activeAccountId, setActiveAccountId] = useState<string>(
+    persisted?.activeAccountId || INITIAL_ACCOUNTS[0].id
+  );
+  const [javaRuntimes, setJavaRuntimes] = useState<JavaRuntime[]>(
+    persisted?.javaRuntimes?.length ? persisted.javaRuntimes : INITIAL_JAVA_RUNTIMES
+  );
+  const [downloads, setDownloads] = useState<DownloadItem[]>(persisted?.downloads || []);
+  const [content, setContent] = useState<InstalledContentItem[]>(
+    persisted?.content?.length ? persisted.content : INITIAL_CONTENT
+  );
+  const [worlds, setWorlds] = useState<WorldSave[]>(
+    persisted?.worlds?.length ? persisted.worlds : INITIAL_WORLDS
+  );
+  const [servers, setServers] = useState<ServerEntry[]>(
+    persisted?.servers?.length ? persisted.servers : INITIAL_SERVERS
+  );
+  const [skins, setSkins] = useState<SkinEntry[]>(
+    persisted?.skins?.length ? persisted.skins : INITIAL_SKINS
+  );
+  const [logs, setLogs] = useState<LogLine[]>(INITIAL_LOGS);
+  const [notifications, setNotifications] = useState<ToastNotification[]>([]);
+  const [isBgDrawerOpen, setIsBgDrawerOpen] = useState(false);
+  const [launchState, setLaunchState] = useState<LaunchState>({
+    status: 'idle',
+    stage: 'Ready to launch',
+    progress: 0,
+    lastCommand: '',
+  });
+
+  const completionCallbacks = useRef<Map<string, () => void>>(new Map());
+  const launchTimers = useRef<number[]>([]);
+
+  // Apply theme, accent CSS variables, and RTL direction
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    root.dir = settings.language === 'fa' ? 'rtl' : 'ltr';
+    root.lang = settings.language;
+    root.style.setProperty('--koma-accent', settings.accentColor);
+    root.style.setProperty('--koma-royal', settings.secondaryColor);
+  }, [settings.theme, settings.accentColor, settings.secondaryColor, settings.language]);
+
+  // Persist to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          activeSection,
+          settings,
+          installations,
+          selectedInstallationId,
+          accounts,
+          activeAccountId,
+          javaRuntimes,
+          downloads: downloads.slice(0, 30),
+          content,
+          worlds,
+          servers,
+          skins,
+        })
+      );
+    } catch {
+      // ignore quota errors
+    }
+  }, [
+    activeSection,
+    settings,
+    installations,
+    selectedInstallationId,
+    accounts,
+    activeAccountId,
+    javaRuntimes,
+    downloads,
+    content,
+    worlds,
+    servers,
+    skins,
+  ]);
+
+  const notify = useCallback(
+    (title: string, message: string, type: ToastNotification['type'] = 'info') => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setNotifications((prev) => [{ id, title, message, type }, ...prev].slice(0, 4));
+      window.setTimeout(() => {
+        setNotifications((prev) => prev.filter((t) => t.id !== id));
+      }, 4200);
+    },
+    []
+  );
+
+  const dismissNotification = useCallback((id: string) => {
+    setNotifications((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const addLog = useCallback((level: LogLine['level'], source: string, message: string) => {
+    setLogs((prev) => [
+      ...prev.slice(-399),
+      {
+        id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        time: nowTime(),
+        level,
+        source,
+        message,
+      },
+    ]);
+  }, []);
+
+  const refreshVersions = useCallback(async () => {
+    setVersionsLoading(true);
+    const res = await fetchMinecraftVersions();
+    setVersions(res.versions);
+    setVersionsSource(res.source);
+    setVersionsLoading(false);
+    addLog(
+      'INFO',
+      'VersionManager',
+      res.source === 'live'
+        ? `Fetched ${res.versions.length} versions from Mojang manifest v2.`
+        : `Using local cached version catalog (${res.versions.length} versions).`
+    );
+  }, [addLog]);
+
+  useEffect(() => {
+    refreshVersions();
+  }, [refreshVersions]);
+
+  // Real-time download progress tick engine
+  useEffect(() => {
+    const hasActive = downloads.some((d) => d.status === 'downloading');
+    if (!hasActive) return;
+
+    const timer = window.setInterval(() => {
+      setDownloads((prev) => {
+        let changed = false;
+        const completedNow: DownloadItem[] = [];
+        const next = prev.map((item) => {
+          if (item.status !== 'downloading') return item;
+          changed = true;
+          const speed = Math.max(8, Math.round((14 + Math.random() * 24) * 10) / 10);
+          const stepMb = speed * 0.25;
+          const newDownloaded = Math.min(item.sizeMb, item.downloadedMb + stepMb);
+          const progress = Math.min(100, Math.round((newDownloaded / Math.max(0.1, item.sizeMb)) * 100));
+          if (progress >= 100) {
+            const done: DownloadItem = {
+              ...item,
+              downloadedMb: item.sizeMb,
+              progress: 100,
+              speedMbps: 0,
+              status: 'completed',
+            };
+            completedNow.push(done);
+            return done;
+          }
+          return {
+            ...item,
+            downloadedMb: Number(newDownloaded.toFixed(1)),
+            progress,
+            speedMbps: speed,
+          };
+        });
+
+        completedNow.forEach((done) => {
+          addLog('INFO', 'Downloads', `Verified SHA-1 (${done.hash.slice(0, 8)}…) for ${done.title}.`);
+          notify('Download Complete', `${done.title} verified and ready.`, 'success');
+          const cb = completionCallbacks.current.get(done.id);
+          if (cb) {
+            cb();
+            completionCallbacks.current.delete(done.id);
+          }
+        });
+
+        return changed ? next : prev;
+      });
+    }, 250);
+
+    return () => window.clearInterval(timer);
+  }, [downloads, addLog, notify]);
+
+  const queueDownload = useCallback(
+    (payload: {
+      title: string;
+      category: DownloadItem['category'];
+      source: string;
+      sizeMb: number;
+      onComplete?: () => void;
+    }) => {
+      const id = `dl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      if (payload.onComplete) {
+        completionCallbacks.current.set(id, payload.onComplete);
+      }
+      const newItem: DownloadItem = {
+        id,
+        title: payload.title,
+        category: payload.category,
+        source: payload.source,
+        sizeMb: Math.max(0.4, payload.sizeMb),
+        downloadedMb: 0,
+        speedMbps: 0,
+        progress: 0,
+        status: 'downloading',
+        hash: makeHash(),
+        createdAt: nowTime(),
+      };
+      setDownloads((prev) => [newItem, ...prev]);
+      addLog('INFO', 'Downloads', `Queued ${payload.category}: ${payload.title} (${payload.sizeMb} MB).`);
+      notify('Download Started', payload.title, 'info');
+    },
+    [addLog, notify]
+  );
+
+  const pauseDownload = useCallback((id: string) => {
+    setDownloads((prev) =>
+      prev.map((d) => (d.id === id && d.status === 'downloading' ? { ...d, status: 'paused', speedMbps: 0 } : d))
+    );
+  }, []);
+
+  const resumeDownload = useCallback((id: string) => {
+    setDownloads((prev) =>
+      prev.map((d) => (d.id === id && d.status === 'paused' ? { ...d, status: 'downloading' } : d))
+    );
+  }, []);
+
+  const cancelDownload = useCallback((id: string) => {
+    completionCallbacks.current.delete(id);
+    setDownloads((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, status: 'cancelled', speedMbps: 0 } : d))
+    );
+  }, []);
+
+  const retryDownload = useCallback((id: string) => {
+    setDownloads((prev) =>
+      prev.map((d) =>
+        d.id === id ? { ...d, status: 'downloading', downloadedMb: 0, progress: 0 } : d
+      )
+    );
+  }, []);
+
+  const clearCompletedDownloads = useCallback(() => {
+    setDownloads((prev) => prev.filter((d) => d.status !== 'completed' && d.status !== 'cancelled'));
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<LauncherSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const resetSettings = useCallback(() => {
+    setSettings(DEFAULT_SETTINGS);
+    notify('Settings Reset', 'Launcher preferences restored to defaults.', 'info');
+  }, [notify]);
+
+  const resolvedBackgroundUrl = useMemo(() => {
+    if (settings.customBackgroundUrl) return settings.customBackgroundUrl;
+    return (
+      BUILTIN_BACKGROUNDS.find((bg) => bg.id === settings.backgroundId)?.url ||
+      BUILTIN_BACKGROUNDS[0].url
+    );
+  }, [settings.backgroundId, settings.customBackgroundUrl]);
+
+  const selectedInstallation = useMemo(
+    () => installations.find((i) => i.id === selectedInstallationId) || installations[0],
+    [installations, selectedInstallationId]
+  );
+
+  const activeAccount = useMemo(
+    () => accounts.find((a) => a.id === activeAccountId) || accounts[0],
+    [accounts, activeAccountId]
+  );
+
+  const activeSkin = useMemo(() => skins.find((s) => s.active) || skins[0], [skins]);
+
+  const createInstallation = useCallback(
+    (inst: Omit<Installation, 'id' | 'playTimeHours'>) => {
+      const id = `inst-${Date.now()}`;
+      setInstallations((prev) => [{ ...inst, id, playTimeHours: 0 }, ...prev]);
+      setSelectedInstallationId(id);
+      notify('Installation Created', `${inst.name} (${inst.minecraftVersion}) is ready.`, 'success');
+      addLog('INFO', 'Installations', `Created installation "${inst.name}" (${inst.loader} ${inst.minecraftVersion}).`);
+    },
+    [notify, addLog]
+  );
+
+  const updateInstallation = useCallback(
+    (id: string, patch: Partial<Installation>) => {
+      setInstallations((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+      notify('Installation Updated', 'Saved profile configuration.', 'success');
+    },
+    [notify]
+  );
+
+  const duplicateInstallation = useCallback(
+    (id: string) => {
+      const src = installations.find((i) => i.id === id);
+      if (!src) return;
+      const copy: Installation = {
+        ...src,
+        id: `inst-${Date.now()}`,
+        name: `${src.name} (Copy)`,
+        playTimeHours: 0,
+      };
+      setInstallations((prev) => [copy, ...prev]);
+      notify('Installation Duplicated', `Created ${copy.name}.`, 'info');
+    },
+    [installations, notify]
+  );
+
+  const deleteInstallation = useCallback(
+    (id: string) => {
+      if (installations.length <= 1) {
+        notify('Cannot Delete', 'At least one installation must remain.', 'warning');
+        return;
+      }
+      setInstallations((prev) => {
+        const next = prev.filter((i) => i.id !== id);
+        if (selectedInstallationId === id && next[0]) {
+          setSelectedInstallationId(next[0].id);
+        }
+        return next;
+      });
+      notify('Installation Removed', 'Deleted selected profile.', 'info');
+    },
+    [installations.length, selectedInstallationId, notify]
+  );
+
+  const addAccount = useCallback(
+    (username: string, type: 'Microsoft' | 'Offline Profile') => {
+      const clean = username.trim();
+      if (!clean) return;
+      const id = `acc-${Date.now()}`;
+      const newAcc: AccountProfile = {
+        id,
+        username: clean,
+        uuid: crypto.randomUUID ? crypto.randomUUID() : makeHash().slice(0, 32),
+        type,
+        avatarUrl: DEFAULT_AVATAR,
+        verified: type === 'Microsoft',
+        addedAt: new Date().toISOString().slice(0, 10),
+      };
+      setAccounts((prev) => [...prev, newAcc]);
+      setActiveAccountId(id);
+      addLog('INFO', 'Auth', `Added ${type} profile "${clean}".`);
+      notify('Account Added', `Switched to ${clean}.`, 'success');
+    },
+    [addLog, notify]
+  );
+
+  const removeAccount = useCallback(
+    (id: string) => {
+      if (accounts.length <= 1) {
+        notify('Cannot Remove', 'Keep at least one active account.', 'warning');
+        return;
+      }
+      setAccounts((prev) => {
+        const next = prev.filter((a) => a.id !== id);
+        if (activeAccountId === id && next[0]) setActiveAccountId(next[0].id);
+        return next;
+      });
+      notify('Account Signed Out', 'Removed profile from KOMA Launcher.', 'info');
+    },
+    [accounts.length, activeAccountId, notify]
+  );
+
+  const addJavaRuntime = useCallback(
+    (rt: Omit<JavaRuntime, 'id' | 'isDefault' | 'managed'>) => {
+      const id = `java-${Date.now()}`;
+      setJavaRuntimes((prev) => [...prev, { ...rt, id, isDefault: false, managed: false }]);
+      addLog('INFO', 'JavaManager', `Registered Java runtime ${rt.version} at ${rt.path}.`);
+      notify('Java Added', `${rt.name} (${rt.version}) added.`, 'success');
+    },
+    [addLog, notify]
+  );
+
+  const removeJavaRuntime = useCallback(
+    (id: string) => {
+      if (javaRuntimes.length <= 1) {
+        notify('Cannot Remove', 'At least one Java runtime is required.', 'warning');
+        return;
+      }
+      setJavaRuntimes((prev) => prev.filter((j) => j.id !== id));
+      notify('Java Removed', 'Removed entry from Java Manager.', 'info');
+    },
+    [javaRuntimes.length, notify]
+  );
+
+  const setDefaultJavaRuntime = useCallback(
+    (id: string) => {
+      setJavaRuntimes((prev) => prev.map((j) => ({ ...j, isDefault: j.id === id })));
+      notify('Default Java Updated', 'Updated global default JVM executable.', 'success');
+    },
+    [notify]
+  );
+
+  const installManagedJava = useCallback(
+    (major: number) => {
+      queueDownload({
+        title: `Eclipse Temurin ${major} LTS (x64)`,
+        category: 'Java Runtime',
+        source: 'Adoptium API',
+        sizeMb: major === 8 ? 44.2 : 52.8,
+        onComplete: () => {
+          const id = `java-managed-${major}-${Date.now()}`;
+          setJavaRuntimes((prev) => [
+            ...prev,
+            {
+              id,
+              name: `Eclipse Temurin ${major} LTS (Managed)`,
+              version: major === 21 ? '21.0.6' : major === 17 ? '17.0.14' : '8u442',
+              major,
+              vendor: 'Adoptium',
+              arch: 'x64',
+              path: `C:\\Users\\Player\\AppData\\Roaming\\KomaLauncher\\runtimes\\temurin-${major}\\bin\\javaw.exe`,
+              isDefault: false,
+              managed: true,
+            },
+          ]);
+        },
+      });
+    },
+    [queueDownload]
+  );
+
+  const addContentItem = useCallback((item: Omit<InstalledContentItem, 'id'>) => {
+    setContent((prev) => [{ ...item, id: `cnt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` }, ...prev]);
+  }, []);
+
+  const toggleContentEnabled = useCallback((id: string) => {
+    setContent((prev) => prev.map((c) => (c.id === id ? { ...c, enabled: !c.enabled } : c)));
+  }, []);
+
+  const removeContentItem = useCallback(
+    (id: string) => {
+      setContent((prev) => prev.filter((c) => c.id !== id));
+      notify('Item Removed', 'Deleted from installation folder.', 'info');
+    },
+    [notify]
+  );
+
+  const getContentByKind = useCallback(
+    (kind: ContentKind) => content.filter((c) => c.kind === kind),
+    [content]
+  );
+
+  const backupWorld = useCallback(
+    (id: string) => {
+      setWorlds((prev) =>
+        prev.map((w) => {
+          if (w.id !== id) return w;
+          const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+          return {
+            ...w,
+            backups: [
+              { id: `bkp-${Date.now()}`, createdAt: stamp, sizeMb: Number((w.sizeMb * 0.96).toFixed(1)) },
+              ...w.backups,
+            ],
+          };
+        })
+      );
+      notify('Backup Created', 'World archive saved to backups folder.', 'success');
+    },
+    [notify]
+  );
+
+  const restoreWorldBackup = useCallback(
+    (worldId: string, backupId: string) => {
+      const world = worlds.find((w) => w.id === worldId);
+      const bkp = world?.backups.find((b) => b.id === backupId);
+      if (!world || !bkp) return;
+      notify('Backup Restored', `Restored ${world.name} from ${bkp.createdAt}.`, 'success');
+      addLog('INFO', 'WorldManager', `Restored backup ${bkp.createdAt} for "${world.name}".`);
+    },
+    [worlds, notify, addLog]
+  );
+
+  const importWorld = useCallback(
+    (name: string, mcVersion: string, gameMode: WorldSave['gameMode']) => {
+      setWorlds((prev) => [
+        {
+          id: `world-${Date.now()}`,
+          name: name.trim() || 'Imported World',
+          mcVersion,
+          gameMode,
+          lastPlayed: 'Just imported',
+          sizeMb: 128.4,
+          backups: [],
+        },
+        ...prev,
+      ]);
+      notify('World Imported', `Added "${name}" to saves.`, 'success');
+    },
+    [notify]
+  );
+
+  const deleteWorld = useCallback(
+    (id: string) => {
+      setWorlds((prev) => prev.filter((w) => w.id !== id));
+      notify('World Deleted', 'Removed world save.', 'info');
+    },
+    [notify]
+  );
+
+  const addServer = useCallback(
+    (srv: Omit<ServerEntry, 'id' | 'online' | 'playersOnline' | 'playersMax' | 'latencyMs'>) => {
+      setServers((prev) => [
+        {
+          ...srv,
+          id: `srv-${Date.now()}`,
+          online: true,
+          playersOnline: Math.floor(12 + Math.random() * 140),
+          playersMax: 250,
+          latencyMs: Math.floor(24 + Math.random() * 65),
+        },
+        ...prev,
+      ]);
+      notify('Server Added', `${srv.name} added to server list.`, 'success');
+    },
+    [notify]
+  );
+
+  const updateServer = useCallback(
+    (id: string, patch: Partial<ServerEntry>) => {
+      setServers((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+      notify('Server Updated', 'Saved multiplayer server details.', 'success');
+    },
+    [notify]
+  );
+
+  const deleteServer = useCallback(
+    (id: string) => {
+      setServers((prev) => prev.filter((s) => s.id !== id));
+      notify('Server Removed', 'Deleted from server list.', 'info');
+    },
+    [notify]
+  );
+
+  const pingServer = useCallback(
+    (id: string) => {
+      setServers((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, online: null, latencyMs: null } : s))
+      );
+      window.setTimeout(() => {
+        setServers((prev) =>
+          prev.map((s) => {
+            if (s.id !== id) return s;
+            const online = Math.random() > 0.08;
+            return {
+              ...s,
+              online,
+              latencyMs: online ? Math.floor(22 + Math.random() * 88) : null,
+              playersOnline: online ? Math.max(0, s.playersOnline + Math.floor(-15 + Math.random() * 30)) : 0,
+            };
+          })
+        );
+      }, 550);
+    },
+    []
+  );
+
+  const setActiveSkin = useCallback(
+    (id: string) => {
+      setSkins((prev) => prev.map((s) => ({ ...s, active: s.id === id })));
+      notify('Skin Applied', 'Updated active Minecraft skin selection.', 'success');
+    },
+    [notify]
+  );
+
+  const addSkin = useCallback(
+    (skin: Omit<SkinEntry, 'id' | 'active' | 'addedAt'>) => {
+      const id = `skin-${Date.now()}`;
+      setSkins((prev) => [
+        ...prev.map((s) => ({ ...s, active: false })),
+        { ...skin, id, active: true, addedAt: new Date().toISOString().slice(0, 10) },
+      ]);
+      notify('Skin Added', `Saved and applied "${skin.name}".`, 'success');
+    },
+    [notify]
+  );
+
+  const deleteSkin = useCallback(
+    (id: string) => {
+      if (skins.length <= 1) return;
+      setSkins((prev) => {
+        const next = prev.filter((s) => s.id !== id);
+        if (!next.some((s) => s.active) && next[0]) next[0] = { ...next[0], active: true };
+        return next;
+      });
+    },
+    [skins.length]
+  );
+
+  const clearLogs = useCallback(() => {
+    setLogs([
+      {
+        id: `log-clr-${Date.now()}`,
+        time: nowTime(),
+        level: 'INFO',
+        source: 'Console',
+        message: 'Console buffer cleared.',
+      },
+    ]);
+  }, []);
+
+  const stopGame = useCallback(() => {
+    launchTimers.current.forEach((t) => window.clearTimeout(t));
+    launchTimers.current = [];
+    setLaunchState({
+      status: 'idle',
+      stage: 'Ready to launch',
+      progress: 0,
+      lastCommand: launchState.lastCommand,
+    });
+    addLog('INFO', 'Launcher', 'Game process stopped cleanly.');
+    notify('Game Stopped', 'Returned to launcher.', 'info');
+  }, [addLog, notify, launchState.lastCommand]);
+
+  const launchGame = useCallback(
+    (installationId?: string) => {
+      if (launchState.status !== 'idle') return;
+      const inst =
+        installations.find((i) => i.id === (installationId || selectedInstallationId)) ||
+        selectedInstallation;
+      const java = javaRuntimes.find((j) => j.id === inst.javaId) || javaRuntimes[0];
+
+      const cli = `"${java.path}" -Xms${inst.minRamMb}M -Xmx${inst.maxRamMb}M ${inst.jvmArgs} -Dminecraft.launcher.brand=KOMA -Dminecraft.launcher.version=1.0.0 -cp "libraries/*;versions/${inst.minecraftVersion}/${inst.minecraftVersion}.jar" ${
+        inst.loader === 'Fabric'
+          ? 'net.fabricmc.loader.impl.launch.knot.KnotClient'
+          : inst.loader === 'NeoForge'
+          ? 'cpw.mods.bootstraplauncher.BootstrapLauncher'
+          : 'net.minecraft.client.main.Main'
+      } --username ${activeAccount.username} --version ${inst.minecraftVersion} --gameDir "${inst.gameDir}" --uuid ${activeAccount.uuid} --width ${inst.resolutionW} --height ${inst.resolutionH}`;
+
+      setSelectedInstallationId(inst.id);
+      if (settings.showConsoleOnLaunch) {
+        setActiveSection('play');
+      }
+
+      setLaunchState({
+        status: 'preparing',
+        stage: 'Verifying Java runtime & account session…',
+        progress: 18,
+        lastCommand: cli,
+      });
+
+      addLog('INFO', 'Launcher', `Preparing ${inst.name} (${inst.loader} ${inst.minecraftVersion}) for ${activeAccount.username}…`);
+      addLog('DEBUG', 'JVM', `Selected runtime: ${java.name} (${java.version})`);
+
+      const steps = [
+        {
+          delay: 650,
+          progress: 45,
+          stage: `Checking ${inst.loader} libraries & assets…`,
+          log: () => addLog('INFO', 'Assets', 'Verified 100% of required libraries and version JSON metadata.'),
+        },
+        {
+          delay: 1350,
+          progress: 78,
+          stage: 'Building classpath & applying JVM flags…',
+          log: () => addLog('INFO', 'Classpath', `Allocated ${inst.minRamMb}MB–${inst.maxRamMb}MB RAM with ${settings.gcType}.`),
+        },
+        {
+          delay: 2100,
+          progress: 100,
+          stage: 'Running',
+          log: () => {
+            addLog('INFO', 'Minecraft', `[Render thread/INFO] Setting user: ${activeAccount.username}`);
+            addLog('INFO', 'Minecraft', `[Render thread/INFO] Backend library: LWJGL version 3.3.3`);
+            addLog('INFO', 'Minecraft', `[Render thread/INFO] Sound engine started — ${inst.name} ready.`);
+            setLaunchState((prev) => ({
+              ...prev,
+              status: 'running',
+              stage: `Running ${inst.name}`,
+              progress: 100,
+              startedAt: nowTime(),
+            }));
+            setInstallations((prev) =>
+              prev.map((x) => (x.id === inst.id ? { ...x, lastPlayed: `Today, ${nowTime().slice(0, 5)}` } : x))
+            );
+            notify('Minecraft Launched', `${inst.name} is now running (preview session).`, 'success');
+          },
+        },
+      ];
+
+      launchTimers.current = steps.map((s) =>
+        window.setTimeout(() => {
+          setLaunchState((prev) => ({ ...prev, stage: s.stage, progress: s.progress }));
+          s.log();
+        }, s.delay)
+      );
+    },
+    [
+      launchState.status,
+      installations,
+      selectedInstallationId,
+      selectedInstallation,
+      javaRuntimes,
+      activeAccount,
+      settings.showConsoleOnLaunch,
+      settings.gcType,
+      addLog,
+      notify,
+    ]
+  );
+
+  const value: LauncherContextValue = {
+    activeSection,
+    setActiveSection,
+    settings,
+    updateSettings,
+    resetSettings,
+    resolvedBackgroundUrl,
+    installations,
+    selectedInstallationId,
+    selectedInstallation,
+    setSelectedInstallationId,
+    createInstallation,
+    updateInstallation,
+    duplicateInstallation,
+    deleteInstallation,
+    versions,
+    versionsSource,
+    versionsLoading,
+    refreshVersions,
+    accounts,
+    activeAccountId,
+    activeAccount,
+    setActiveAccountId,
+    addAccount,
+    removeAccount,
+    javaRuntimes,
+    addJavaRuntime,
+    removeJavaRuntime,
+    setDefaultJavaRuntime,
+    installManagedJava,
+    downloads,
+    queueDownload,
+    pauseDownload,
+    resumeDownload,
+    cancelDownload,
+    retryDownload,
+    clearCompletedDownloads,
+    content,
+    addContentItem,
+    toggleContentEnabled,
+    removeContentItem,
+    getContentByKind,
+    worlds,
+    backupWorld,
+    restoreWorldBackup,
+    importWorld,
+    deleteWorld,
+    servers,
+    addServer,
+    updateServer,
+    deleteServer,
+    pingServer,
+    skins,
+    activeSkin,
+    setActiveSkin,
+    addSkin,
+    deleteSkin,
+    logs,
+    addLog,
+    clearLogs,
+    launchState,
+    launchGame,
+    stopGame,
+    notifications,
+    notify,
+    dismissNotification,
+    isBgDrawerOpen,
+    setIsBgDrawerOpen,
+  };
+
+  return <LauncherContext.Provider value={value}>{children}</LauncherContext.Provider>;
+}
+
+export function useLauncher() {
+  const ctx = useContext(LauncherContext);
+  if (!ctx) throw new Error('useLauncher must be used inside LauncherProvider');
+  return ctx;
+}

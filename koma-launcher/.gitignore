@@ -1,0 +1,11 @@
+.gradle/
+build/
+out/
+.idea/
+*.iml
+*.ipr
+*.iws
+*.db
+*.db-wal
+*.db-shm
+logs/

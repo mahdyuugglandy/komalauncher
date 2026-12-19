@@ -1,0 +1,507 @@
+import type {
+  AccountProfile,
+  ContentKind,
+  Installation,
+  InstalledContentItem,
+  JavaRuntime,
+  LauncherSettings,
+  ServerEntry,
+  SkinEntry,
+} from '../types/launcher';
+
+interface KomaNativeBridge {
+  ping(): string;
+  getLauncherInfo(): string;
+  getFullState(): string;
+  getSettings(): string;
+  updateSettings(jsonPatch: string): boolean;
+  detectJava(): string;
+  testJavaRuntime(path: string): string;
+  installManagedJava(major: number): boolean;
+  getInstallations(): string;
+  saveInstallation(json: string): boolean;
+  deleteInstallation(id: string): boolean;
+  selectInstallation(id: string): void;
+  getRealDiskUsage(installationId: string): string;
+  fetchMinecraftVersions(): string;
+  getLoaderVersions(loader: string, mcVersion: string): string;
+  installMinecraftVersion(versionId: string, loader: string, loaderVersion: string): boolean;
+  installModrinthProject(projectId: string, kind: string, installationId: string): boolean;
+  scanInstalledContent(installationId: string, kind: string): string;
+  toggleContentFile(installationId: string, kind: string, fileName: string, enabled: boolean): boolean;
+  deleteContentFile(installationId: string, kind: string, fileName: string): boolean;
+  getAccounts(): string;
+  createOfflineAccount(username: string): string;
+  startMicrosoftLogin(optionalClientId: string): boolean;
+  cancelMicrosoftLogin(): void;
+  setActiveAccount(id: string): void;
+  removeAccount(id: string): boolean;
+  getServers(): string;
+  pingServer(address: string): string;
+  saveServer(json: string): boolean;
+  deleteServer(id: string): boolean;
+  getWorlds(): string;
+  scanWorlds(installationId: string): string;
+  backupWorld(installationId: string, worldFolderName: string): string;
+  restoreWorldBackup(installationId: string, worldFolderName: string, backupFileName: string): string;
+  deleteWorld(installationId: string, worldFolderName: string): boolean;
+  getSkins(): string;
+  saveSkin(json: string): boolean;
+  setActiveSkin(id: string): boolean;
+  deleteSkin(id: string): boolean;
+  getDownloads(): string;
+  getLaunchState(): string;
+  startDownload(title: string, category: string, source: string, sizeMb: number): boolean;
+  pauseDownload(id: string): boolean;
+  resumeDownload(id: string): boolean;
+  cancelDownload(id: string): boolean;
+  clearCompletedDownloads(): void;
+  openFolder(installationId: string, subFolder: string): boolean;
+  launchMinecraft(installationId: string): string;
+  stopMinecraft(): void;
+  showNotification(title: string, message: string, type: string): void;
+  computeOfflineUuid(username: string): string;
+  windowMinimize(): void;
+  windowToggleMaximize(): void;
+  windowToggleFullscreen(): void;
+  windowClose(): void;
+}
+
+export interface DesktopLauncherInfo {
+  name: string;
+  version: string;
+  runtime: string;
+  javaVersion: string;
+  osName: string;
+  osArch: string;
+  dataRoot: string;
+  databaseFile: string;
+  instancesDir?: string;
+  hasMsClientId?: boolean;
+}
+
+export interface DesktopJavaProbe {
+  ok: boolean;
+  version?: string;
+  major?: number;
+  vendor?: string;
+  arch?: string;
+  output: string;
+}
+
+export interface DesktopPingResult {
+  online: boolean;
+  playersOnline: number;
+  playersMax: number;
+  latencyMs: number;
+  serverVersion: string;
+  motd: string;
+  resolvedHost: string;
+  resolvedPort: number;
+}
+
+export interface DesktopWorldItem {
+  id: string;
+  name: string;
+  folderName: string;
+  mcVersion: string;
+  gameMode: string;
+  lastPlayed: string;
+  sizeMb: number;
+  backups: string[];
+}
+
+export interface DesktopDiskUsage {
+  modsMb: number;
+  resourcePacksMb: number;
+  shaderPacksMb: number;
+  worldsMb: number;
+  instanceMb: number;
+  assetsMb: number;
+  librariesMb: number;
+  versionsMb: number;
+  runtimesMb: number;
+  backupsMb: number;
+  totalMb: number;
+  totalBytes: number;
+}
+
+declare global {
+  interface Window {
+    komaBridge?: KomaNativeBridge;
+    __KOMA_DESKTOP__?: boolean;
+    __onKomaEvent?: (eventName: string, payload: Record<string, unknown>) => void;
+  }
+}
+
+export function getDesktopBridge(): KomaNativeBridge | null {
+  if (typeof window === 'undefined') return null;
+  return window.komaBridge || null;
+}
+
+export function isDesktopHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  return Boolean(window.__KOMA_DESKTOP__ || window.komaBridge);
+}
+
+export function fetchDesktopInfo(): DesktopLauncherInfo | null {
+  try {
+    const raw = getDesktopBridge()?.getLauncherInfo();
+    return raw ? (JSON.parse(raw) as DesktopLauncherInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function fetchDesktopJavaRuntimes(): JavaRuntime[] | null {
+  try {
+    const raw = getDesktopBridge()?.detectJava();
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as JavaRuntime[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function testDesktopJavaRuntime(path: string): DesktopJavaProbe | null {
+  try {
+    const raw = getDesktopBridge()?.testJavaRuntime(path);
+    return raw ? (JSON.parse(raw) as DesktopJavaProbe) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function installDesktopManagedJava(major: number): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.installManagedJava(major));
+  } catch {
+    return false;
+  }
+}
+
+export interface DesktopFullState {
+  dataRoot: string;
+  instancesDir: string;
+  settings: Partial<LauncherSettings>;
+  installations: Installation[];
+  selectedInstallationId: string;
+  accounts: AccountProfile[];
+  activeAccountId: string;
+  servers: ServerEntry[];
+  skins: SkinEntry[];
+  javaRuntimes: JavaRuntime[];
+}
+
+export function fetchDesktopFullState(): DesktopFullState | null {
+  try {
+    const raw = getDesktopBridge()?.getFullState();
+    return raw ? (JSON.parse(raw) as DesktopFullState) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function fetchDesktopInstallations(): Installation[] | null {
+  try {
+    const raw = getDesktopBridge()?.getInstallations();
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Installation[];
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDesktopInstallation(inst: Installation): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.saveInstallation(JSON.stringify(inst)));
+  } catch {
+    return false;
+  }
+}
+
+export function deleteDesktopInstallation(id: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.deleteInstallation(id));
+  } catch {
+    return false;
+  }
+}
+
+export function selectDesktopInstallation(id: string): void {
+  try {
+    getDesktopBridge()?.selectInstallation(id);
+  } catch {
+    // ignore
+  }
+}
+
+export function fetchDesktopDiskUsage(installationId: string): DesktopDiskUsage | null {
+  try {
+    const raw = getDesktopBridge()?.getRealDiskUsage(installationId);
+    return raw ? (JSON.parse(raw) as DesktopDiskUsage) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function installDesktopMinecraftVersion(versionId: string, loader: string, loaderVersion: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.installMinecraftVersion(versionId, loader, loaderVersion));
+  } catch {
+    return false;
+  }
+}
+
+export function installDesktopModrinthProject(projectId: string, kind: ContentKind, installationId: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.installModrinthProject(projectId, kind, installationId));
+  } catch {
+    return false;
+  }
+}
+
+export function scanDesktopInstalledContent(installationId: string, kind: ContentKind): InstalledContentItem[] | null {
+  try {
+    const raw = getDesktopBridge()?.scanInstalledContent(installationId, kind);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as InstalledContentItem[];
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function toggleDesktopContentFile(installationId: string, kind: ContentKind, fileName: string, enabled: boolean): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.toggleContentFile(installationId, kind, fileName, enabled));
+  } catch {
+    return false;
+  }
+}
+
+export function deleteDesktopContentFile(installationId: string, kind: ContentKind, fileName: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.deleteContentFile(installationId, kind, fileName));
+  } catch {
+    return false;
+  }
+}
+
+export function pauseDesktopDownload(id: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.pauseDownload(id));
+  } catch {
+    return false;
+  }
+}
+
+export function resumeDesktopDownload(id: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.resumeDownload(id));
+  } catch {
+    return false;
+  }
+}
+
+export function cancelDesktopDownload(id: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.cancelDownload(id));
+  } catch {
+    return false;
+  }
+}
+
+export function clearDesktopDownloads(): void {
+  try {
+    getDesktopBridge()?.clearCompletedDownloads();
+  } catch {
+    // ignore
+  }
+}
+
+export function createDesktopOfflineAccount(username: string): AccountProfile | null {
+  try {
+    const raw = getDesktopBridge()?.createOfflineAccount(username);
+    return raw ? (JSON.parse(raw) as AccountProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function startDesktopMicrosoftLogin(clientId = ''): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.startMicrosoftLogin(clientId));
+  } catch {
+    return false;
+  }
+}
+
+export function cancelDesktopMicrosoftLogin(): void {
+  try {
+    getDesktopBridge()?.cancelMicrosoftLogin();
+  } catch {
+    // ignore
+  }
+}
+
+export function setDesktopActiveAccount(id: string): void {
+  try {
+    getDesktopBridge()?.setActiveAccount(id);
+  } catch {
+    // ignore
+  }
+}
+
+export function removeDesktopAccount(id: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.removeAccount(id));
+  } catch {
+    return false;
+  }
+}
+
+export function saveDesktopSkin(skin: SkinEntry): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.saveSkin(JSON.stringify(skin)));
+  } catch {
+    return false;
+  }
+}
+
+export function setDesktopActiveSkin(id: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.setActiveSkin(id));
+  } catch {
+    return false;
+  }
+}
+
+export function deleteDesktopSkin(id: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.deleteSkin(id));
+  } catch {
+    return false;
+  }
+}
+
+export function pingDesktopServer(address: string): DesktopPingResult | null {
+  try {
+    const raw = getDesktopBridge()?.pingServer(address);
+    return raw ? (JSON.parse(raw) as DesktopPingResult) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDesktopServer(srv: ServerEntry): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.saveServer(JSON.stringify(srv)));
+  } catch {
+    return false;
+  }
+}
+
+export function deleteDesktopServer(id: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.deleteServer(id));
+  } catch {
+    return false;
+  }
+}
+
+export function scanDesktopWorlds(installationId: string): DesktopWorldItem[] | null {
+  try {
+    const raw = getDesktopBridge()?.scanWorlds(installationId);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DesktopWorldItem[];
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function backupDesktopWorld(installationId: string, folderName: string): { ok: boolean; backup?: string; error?: string } | null {
+  try {
+    const raw = getDesktopBridge()?.backupWorld(installationId, folderName);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function restoreDesktopWorldBackup(installationId: string, folderName: string, backupFile: string): { ok: boolean; error?: string } | null {
+  try {
+    const raw = getDesktopBridge()?.restoreWorldBackup(installationId, folderName, backupFile);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function deleteDesktopWorld(installationId: string, folderName: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.deleteWorld(installationId, folderName));
+  } catch {
+    return false;
+  }
+}
+
+export function openDesktopFolder(installationId: string, subFolder: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.openFolder(installationId, subFolder));
+  } catch {
+    return false;
+  }
+}
+
+export function syncDesktopSettings(patch: Partial<LauncherSettings>): void {
+  try {
+    getDesktopBridge()?.updateSettings(JSON.stringify(patch));
+  } catch {
+    // ignore
+  }
+}
+
+export function notifyDesktopLaunch(installationId: string): string | null {
+  try {
+    return getDesktopBridge()?.launchMinecraft(installationId) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function notifyDesktopStop(): void {
+  try {
+    getDesktopBridge()?.stopMinecraft();
+  } catch {
+    // ignore
+  }
+}
+
+export function queueDesktopDownload(
+  title: string,
+  category: string,
+  source: string,
+  sizeMb: number
+): void {
+  try {
+    getDesktopBridge()?.startDownload(title, category, source, sizeMb);
+  } catch {
+    // ignore
+  }
+}
+
+export function pushDesktopNotification(
+  title: string,
+  message: string,
+  type: 'info' | 'success' | 'warning' | 'error'
+): void {
+  try {
+    getDesktopBridge()?.showNotification(title, message, type);
+  } catch {
+    // ignore
+  }
+}

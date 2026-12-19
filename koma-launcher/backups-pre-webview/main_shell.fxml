@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane xmlns="http://javafx.com/javafx/21"
+           xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.koma.launcher.ui.controller.MainShellController"
+           styleClass="koma-root">
+
+    <ImageView fx:id="ambientBgView" preserveRatio="false" opacity="0.16" mouseTransparent="true"/>
+
+    <BorderPane styleClass="koma-window-frame">
+        <top>
+            <HBox fx:id="titleBar" alignment="CENTER_LEFT" spacing="12" styleClass="koma-titlebar">
+                <padding>
+                    <Insets top="10" right="12" bottom="10" left="14"/>
+                </padding>
+                <Button fx:id="sidebarToggleButton" text="«" styleClass="koma-titlebar-icon-btn"/>
+                <StackPane fx:id="titleLogoSlot" prefWidth="24" prefHeight="24"/>
+                <Label text="KOMA" styleClass="koma-brand-title"/>
+                <Label text="/" styleClass="koma-titlebar-sep"/>
+                <Label fx:id="titleSectionLabel" text="Home" styleClass="koma-titlebar-section"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <HBox spacing="6" alignment="CENTER_RIGHT">
+                    <Button fx:id="minimizeButton" text="—" styleClass="koma-window-btn"/>
+                    <Button fx:id="maximizeButton" text="□" styleClass="koma-window-btn"/>
+                    <Button fx:id="closeButton" text="✕" styleClass="koma-window-btn koma-window-close-btn"/>
+                </HBox>
+            </HBox>
+        </top>
+
+        <left>
+            <VBox fx:id="sidebarContainer" prefWidth="232" minWidth="232" maxWidth="232" styleClass="koma-sidebar">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="koma-sidebar-scroll">
+                    <VBox fx:id="navButtonsContainer" spacing="3">
+                        <padding>
+                            <Insets top="10" right="10" bottom="12" left="10"/>
+                        </padding>
+                    </VBox>
+                </ScrollPane>
+                <HBox fx:id="accountFooter" alignment="CENTER_LEFT" spacing="10" styleClass="koma-sidebar-footer">
+                    <padding>
+                        <Insets top="10" right="12" bottom="10" left="12"/>
+                    </padding>
+                </HBox>
+            </VBox>
+        </left>
+
+        <center>
+            <StackPane fx:id="contentHost" styleClass="koma-content-host"/>
+        </center>
+    </BorderPane>
+
+    <VBox fx:id="notificationContainer"
+          alignment="BOTTOM_RIGHT"
+          spacing="10"
+          pickOnBounds="false"
+          StackPane.alignment="BOTTOM_RIGHT">
+        <padding>
+            <Insets top="16" right="20" bottom="20" left="16"/>
+        </padding>
+    </VBox>
+</StackPane>

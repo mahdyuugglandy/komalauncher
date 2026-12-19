@@ -1,0 +1,971 @@
+package com.koma.launcher.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.koma.launcher.app.ApplicationContext;
+import com.koma.launcher.java.JavaDetector;
+import com.koma.launcher.models.LauncherData;
+import com.koma.launcher.models.LauncherSettings;
+import com.koma.launcher.services.LauncherService;
+import com.koma.launcher.services.MicrosoftAuthService;
+import com.koma.launcher.services.MinecraftProcessRunner;
+import com.koma.launcher.services.MinecraftServerPinger;
+import com.koma.launcher.services.MojangAndModrinthClient;
+import com.koma.launcher.services.RealDownloadManager;
+import com.koma.launcher.ui.notifications.NotificationManager;
+import com.koma.launcher.utils.FileUtils;
+import com.koma.launcher.utils.HashUtils;
+import com.koma.launcher.utils.JsonUtils;
+import javafx.application.Platform;
+
+import java.awt.Desktop;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+
+/**
+ * Explicit, allowlisted JavaScript-to-Java bridge exposed as window.komaBridge.
+ * All downloads, SHA-1/256/512 verifications, Java probes, Microsoft OAuth device flow,
+ * Minecraft SLP server pings, world ZIP backups/restores, disk calculations, and game
+ * launching run strictly through real allowlisted Java services.
+ * Does NOT expose reflection, arbitrary file access, or shell command execution.
+ */
+public final class KomaWebBridge {
+
+    private final ApplicationContext context;
+    private final LauncherService launcherService;
+    private final Runnable onMinimize;
+    private final Runnable onToggleMaximize;
+    private final Runnable onClose;
+    private final Runnable onToggleFullscreen;
+    private final Consumer<String> jsEventEmitter;
+
+    public KomaWebBridge(
+        ApplicationContext context,
+        Runnable onMinimize,
+        Runnable onToggleMaximize,
+        Runnable onClose,
+        Runnable onToggleFullscreen,
+        Consumer<String> jsEventEmitter
+    ) {
+        this.context = context;
+        this.launcherService = context.getLauncherService();
+        this.onMinimize = onMinimize;
+        this.onToggleMaximize = onToggleMaximize;
+        this.onClose = onClose;
+        this.onToggleFullscreen = onToggleFullscreen;
+        this.jsEventEmitter = jsEventEmitter;
+
+        this.launcherService.setDownloadListener(item ->
+            emitEvent("download-updated", item)
+        );
+    }
+
+    public String ping() {
+        return "ok";
+    }
+
+    public String getLauncherInfo() {
+        Map<String, Object> info = new LinkedHashMap<>();
+        info.put("name", "KOMA Launcher");
+        info.put("version", "1.0.0");
+        info.put("runtime", "javafx-webview");
+        info.put("javaVersion", System.getProperty("java.version", "21"));
+        info.put("osName", System.getProperty("os.name", "Windows"));
+        info.put("osArch", System.getProperty("os.arch", "amd64"));
+        info.put("dataRoot", context.getAppPaths().getDataRoot().toString());
+        info.put("databaseFile", context.getAppPaths().getDatabaseFile().toString());
+        info.put("instancesDir", context.getAppPaths().getInstancesDirectory().toString());
+        info.put("hasMsClientId", !resolveMsClientId().isBlank());
+        return JsonUtils.toJson(info);
+    }
+
+    public String getSettings() {
+        return JsonUtils.toJson(context.getSettingsManager().getSettings());
+    }
+
+    public String getFullState() {
+        LauncherSettings s = context.getSettingsManager().getSettings();
+        LauncherData d = launcherService.getData();
+        String dataRoot = context.getAppPaths().getDataRoot().toAbsolutePath().normalize().toString();
+        String instancesDir = context.getAppPaths().getInstancesDirectory().toAbsolutePath().normalize().toString();
+
+        Map<String, Object> uiSettings = new LinkedHashMap<>();
+        uiSettings.put("language", s.getLanguage().toLowerCase().startsWith("fa") ? "fa" : "en");
+        uiSettings.put("theme", "KOMA_LIGHT".equalsIgnoreCase(s.getThemeMode()) ? "light" : "dark");
+        uiSettings.put("accentColor", s.getAccentColorHex());
+        uiSettings.put("secondaryColor", s.getSecondaryColorHex());
+        uiSettings.put("backgroundId", s.getBackgroundId());
+        uiSettings.put("backgroundOpacity", s.getBackgroundOpacity());
+        uiSettings.put("backgroundBlur", s.isBackgroundBlurEnabled());
+        uiSettings.put("blurIntensity", s.getBlurIntensity());
+        uiSettings.put("sidebarCollapsed", s.isSidebarCollapsed());
+        uiSettings.put("defaultMinRamMb", s.getDefaultMinMemoryMb());
+        uiSettings.put("defaultRamMb", s.getDefaultMaxMemoryMb());
+        String savedDir = s.getDefaultMcDir();
+        String lowerDir = savedDir.toLowerCase(java.util.Locale.ROOT).replace('/', '\\');
+        if (savedDir.isBlank() || lowerDir.startsWith("c:\\users\\player")) {
+            savedDir = dataRoot;
+        }
+        uiSettings.put("defaultMcDir", savedDir);
+        uiSettings.put("downloadConcurrency", s.getDownloadConcurrency());
+        uiSettings.put("downloadRetryCount", s.getDownloadRetryCount());
+        uiSettings.put("bandwidthLimitMbps", s.getBandwidthLimitMbps());
+        uiSettings.put("confirmBeforeDelete", s.isConfirmBeforeDelete());
+        uiSettings.put("minimizeToTray", s.isMinimizeToTray());
+        uiSettings.put("autoUpdates", s.isCheckForUpdatesOnStartup());
+        uiSettings.put("debugLogging", s.isDebugLogging());
+        uiSettings.put("showConsoleOnLaunch", s.isShowConsoleOnLaunch());
+        uiSettings.put("gcType", s.getGcType());
+        uiSettings.put("vsync", s.isVsync());
+        uiSettings.put("fpsLimit", s.getFpsLimit());
+        uiSettings.put("msClientId", s.getMsClientId());
+
+        if (d.installations != null) {
+            boolean migrated = false;
+            for (LauncherData.Installation inst : d.installations) {
+                if (launcherService.sanitizeInstallationPath(inst)) {
+                    migrated = true;
+                }
+            }
+            if (migrated) launcherService.save();
+        }
+
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("dataRoot", dataRoot);
+        state.put("instancesDir", instancesDir);
+        state.put("settings", uiSettings);
+        state.put("installations", d.installations);
+        state.put("selectedInstallationId", d.selectedInstallationId == null ? "" : d.selectedInstallationId);
+        state.put("accounts", d.accounts);
+        state.put("activeAccountId", d.activeAccountId == null ? "" : d.activeAccountId);
+        state.put("servers", d.servers);
+        state.put("skins", d.skins);
+        state.put("javaRuntimes", d.javaRuntimes);
+        return JsonUtils.toJson(state);
+    }
+
+    public boolean updateSettings(String jsonPatch) {
+        if (jsonPatch == null || jsonPatch.length() > 32_768) {
+            return false;
+        }
+        try {
+            JsonNode node = JsonUtils.mapper().readTree(jsonPatch);
+            LauncherSettings s = context.getSettingsManager().getSettings();
+            if (node.has("accentColor") && node.get("accentColor").isTextual()) {
+                s.setAccentColorHex(node.get("accentColor").asText());
+            }
+            if (node.has("secondaryColor") && node.get("secondaryColor").isTextual()) {
+                s.setSecondaryColorHex(node.get("secondaryColor").asText());
+            }
+            if (node.has("backgroundId") && node.get("backgroundId").isTextual()) {
+                s.setBackgroundId(node.get("backgroundId").asText());
+            }
+            if (node.has("backgroundOpacity") && node.get("backgroundOpacity").isNumber()) {
+                s.setBackgroundOpacity(node.get("backgroundOpacity").asDouble());
+            }
+            if (node.has("backgroundBlur") && node.get("backgroundBlur").isBoolean()) {
+                s.setBackgroundBlurEnabled(node.get("backgroundBlur").asBoolean());
+            }
+            if (node.has("blurIntensity") && node.get("blurIntensity").isNumber()) {
+                s.setBlurIntensity(node.get("blurIntensity").asDouble());
+            }
+            if (node.has("sidebarCollapsed") && node.get("sidebarCollapsed").isBoolean()) {
+                s.setSidebarCollapsed(node.get("sidebarCollapsed").asBoolean());
+            }
+            if (node.has("theme") && node.get("theme").isTextual()) {
+                String mode = node.get("theme").asText();
+                s.setThemeMode("light".equalsIgnoreCase(mode) ? "KOMA_LIGHT" : "KOMA_DARK");
+            }
+            if (node.has("language") && node.get("language").isTextual()) {
+                String lang = node.get("language").asText();
+                s.setLanguage("fa".equalsIgnoreCase(lang) ? "fa-IR" : "en-US");
+            }
+            if (node.has("defaultMinRamMb") && node.get("defaultMinRamMb").isInt()) {
+                s.setDefaultMinMemoryMb(node.get("defaultMinRamMb").asInt());
+            }
+            if (node.has("defaultRamMb") && node.get("defaultRamMb").isInt()) {
+                s.setDefaultMaxMemoryMb(node.get("defaultRamMb").asInt());
+            }
+            if (node.has("defaultMcDir") && node.get("defaultMcDir").isTextual()) {
+                String dir = node.get("defaultMcDir").asText().trim();
+                String lower = dir.toLowerCase(java.util.Locale.ROOT).replace('/', '\\');
+                if (!dir.isBlank() && !lower.startsWith("c:\\users\\player")) {
+                    s.setDefaultMcDir(dir);
+                }
+            }
+            if (node.has("downloadConcurrency") && node.get("downloadConcurrency").isInt()) {
+                s.setDownloadConcurrency(node.get("downloadConcurrency").asInt());
+            }
+            if (node.has("downloadRetryCount") && node.get("downloadRetryCount").isInt()) {
+                s.setDownloadRetryCount(node.get("downloadRetryCount").asInt());
+            }
+            if (node.has("bandwidthLimitMbps") && node.get("bandwidthLimitMbps").isInt()) {
+                s.setBandwidthLimitMbps(node.get("bandwidthLimitMbps").asInt());
+            }
+            if (node.has("confirmBeforeDelete") && node.get("confirmBeforeDelete").isBoolean()) {
+                s.setConfirmBeforeDelete(node.get("confirmBeforeDelete").asBoolean());
+            }
+            if (node.has("minimizeToTray") && node.get("minimizeToTray").isBoolean()) {
+                s.setMinimizeToTray(node.get("minimizeToTray").asBoolean());
+            }
+            if (node.has("autoUpdates") && node.get("autoUpdates").isBoolean()) {
+                s.setCheckForUpdatesOnStartup(node.get("autoUpdates").asBoolean());
+            }
+            if (node.has("debugLogging") && node.get("debugLogging").isBoolean()) {
+                s.setDebugLogging(node.get("debugLogging").asBoolean());
+            }
+            if (node.has("gcType") && node.get("gcType").isTextual()) {
+                s.setGcType(node.get("gcType").asText());
+            }
+            if (node.has("vsync") && node.get("vsync").isBoolean()) {
+                s.setVsync(node.get("vsync").asBoolean());
+            }
+            if (node.has("fpsLimit") && node.get("fpsLimit").isInt()) {
+                s.setFpsLimit(node.get("fpsLimit").asInt());
+            }
+            if (node.has("showConsoleOnLaunch") && node.get("showConsoleOnLaunch").isBoolean()) {
+                s.setShowConsoleOnLaunch(node.get("showConsoleOnLaunch").asBoolean());
+            }
+            if (node.has("msClientId") && node.get("msClientId").isTextual()) {
+                s.setMsClientId(node.get("msClientId").asText());
+            }
+            launcherService.getDownloadManager().configure(s.getDownloadRetryCount(), s.getBandwidthLimitMbps());
+            launcherService.getDownloadManager().setConcurrency(s.getDownloadConcurrency());
+            context.getSettingsManager().save();
+            return true;
+        } catch (Exception e) {
+            context.getLogManager().warn("WebBridge", "Rejected invalid settings patch");
+            return false;
+        }
+    }
+
+    // --- Real Java Detection, Testing, and Adoptium Download ---
+
+    public String detectJava() {
+        List<LauncherData.JavaRuntime> detected = JavaDetector.detectInstalledRuntimes(
+            context.getAppPaths().getRuntimesDirectory()
+        );
+        List<LauncherData.JavaRuntime> custom = launcherService.getData().javaRuntimes.stream()
+            .filter(j -> "Custom".equalsIgnoreCase(j.vendor))
+            .toList();
+        launcherService.getData().javaRuntimes.clear();
+        launcherService.getData().javaRuntimes.addAll(detected);
+        for (LauncherData.JavaRuntime c : custom) {
+            boolean dup = launcherService.getData().javaRuntimes.stream()
+                .anyMatch(d -> d.path.equalsIgnoreCase(c.path));
+            if (!dup) launcherService.getData().javaRuntimes.add(c);
+        }
+        launcherService.save();
+        return JsonUtils.toJson(launcherService.getData().javaRuntimes);
+    }
+
+    public String testJavaRuntime(String path) {
+        if (path == null || path.isBlank() || path.length() > 512) {
+            return JsonUtils.toJson(Map.of("ok", false, "output", "Invalid Java path"));
+        }
+        JavaDetector.JavaProbeResult probe = JavaDetector.probeRuntime(path.trim());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", probe.ok());
+        out.put("version", probe.version());
+        out.put("major", probe.major());
+        out.put("vendor", probe.vendor());
+        out.put("arch", probe.arch());
+        out.put("output", probe.rawOutput());
+        return JsonUtils.toJson(out);
+    }
+
+    public boolean installManagedJava(int major) {
+        if (major != 8 && major != 17 && major != 21) return false;
+        String dlId = "java-dl-" + major + "-" + System.currentTimeMillis();
+        emitEvent("download-updated", Map.of(
+            "id", dlId, "title", "Eclipse Temurin " + major + " LTS (JRE)",
+            "category", "Java Runtime", "source", "Adoptium API v3",
+            "progress", 5, "status", "Downloading", "sizeMb", 48.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", ""
+        ));
+        Thread.ofVirtual().name("koma-java-dl-" + major).start(() -> {
+            try {
+                LauncherData.JavaRuntime installed = launcherService.getInstaller().installManagedTemurinJava(
+                    major,
+                    new AtomicBoolean(false),
+                    (stage, pct) -> emitEvent("download-updated", Map.of(
+                        "id", dlId, "title", stage,
+                        "category", "Java Runtime", "source", "Adoptium API v3",
+                        "progress", pct, "status", pct >= 100 ? "Completed" : "Downloading",
+                        "sizeMb", 48.0, "downloadedMb", Math.round(48.0 * pct) / 100.0, "speedMbps", 0.0, "sha1", ""
+                    ))
+                );
+                launcherService.getData().javaRuntimes.add(installed);
+                launcherService.save();
+                emitEvent("java-installed", installed);
+                emitEvent("download-completed", Map.of("title", installed.name, "category", "Java Runtime"));
+                context.getNotificationManager().show("Java Installed", installed.name + " (" + installed.version + ")", NotificationManager.Type.SUCCESS);
+            } catch (Exception ex) {
+                emitEvent("download-failed", Map.of("id", dlId, "title", "Eclipse Temurin " + major, "error", String.valueOf(ex.getMessage())));
+                context.getNotificationManager().show("Java Install Failed", String.valueOf(ex.getMessage()), NotificationManager.Type.ERROR);
+            }
+        });
+        return true;
+    }
+
+    // --- Real Installations & Disk Usage ---
+
+    public String getInstallations() {
+        return JsonUtils.toJson(launcherService.getData().installations);
+    }
+
+    public boolean saveInstallation(String json) {
+        if (json == null || json.length() > 16_384) return false;
+        try {
+            LauncherData.Installation incoming = JsonUtils.fromJson(json, LauncherData.Installation.class);
+            if (incoming == null || incoming.id == null || incoming.id.isBlank()) return false;
+            launcherService.sanitizeInstallationPath(incoming);
+            List<LauncherData.Installation> list = launcherService.getData().installations;
+            boolean updated = false;
+            for (int i = 0; i < list.size(); i++) {
+                if (list.get(i).id.equals(incoming.id)) {
+                    list.set(i, incoming);
+                    updated = true;
+                    break;
+                }
+            }
+            if (!updated) list.add(0, incoming);
+            launcherService.save();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public boolean deleteInstallation(String id) {
+        if (id == null || id.isBlank()) return false;
+        List<LauncherData.Installation> list = launcherService.getData().installations;
+        boolean removed = list.removeIf(i -> i.id.equals(id));
+        if (removed) {
+            if (id.equals(launcherService.getData().selectedInstallationId)) {
+                launcherService.getData().selectedInstallationId = list.isEmpty() ? "" : list.get(0).id;
+            }
+            launcherService.save();
+        }
+        return removed;
+    }
+
+    public void selectInstallation(String id) {
+        if (id != null && !id.isBlank()) {
+            launcherService.getData().selectedInstallationId = id;
+            launcherService.save();
+        }
+    }
+
+    public String getRealDiskUsage(String installationId) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        return JsonUtils.toJson(launcherService.calculateRealDiskUsage(inst));
+    }
+
+    // --- Real Version Manifest & Loader Resolution ---
+
+    public String fetchMinecraftVersions() {
+        return JsonUtils.toJson(launcherService.getApiClient().fetchVersions());
+    }
+
+    public String getLoaderVersions(String loader, String mcVersion) {
+        return JsonUtils.toJson(launcherService.getInstaller().fetchLoaderVersions(loader, mcVersion));
+    }
+
+    public boolean installMinecraftVersion(String versionId, String loader, String loaderVersion) {
+        if (versionId == null || versionId.isBlank()) return false;
+        String dlId = "mc-ver-" + versionId + "-" + System.currentTimeMillis();
+        String safeLoader = sanitizeShort(loader, "Vanilla");
+        Thread.ofVirtual().name("koma-mc-install-" + versionId).start(() -> {
+            try {
+                int concurrency = context.getSettingsManager().getSettings().getDownloadConcurrency();
+                launcherService.getInstaller().ensureInstalled(
+                    versionId.trim(),
+                    safeLoader,
+                    loaderVersion,
+                    concurrency,
+                    new AtomicBoolean(false),
+                    (stage, pct) -> emitEvent("download-updated", Map.of(
+                        "id", dlId, "title", "Minecraft " + versionId + " (" + safeLoader + ") — " + stage,
+                        "category", "Version", "source", "Mojang Piston Meta",
+                        "progress", pct, "status", pct >= 100 ? "Completed" : "Downloading",
+                        "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", ""
+                    ))
+                );
+                emitEvent("download-completed", Map.of("title", "Minecraft " + versionId, "category", "Version"));
+                emitEvent("version-installed", Map.of("versionId", versionId, "loader", safeLoader));
+                context.getNotificationManager().show("Version Ready", "Minecraft " + versionId + " (" + safeLoader + ") verified.", NotificationManager.Type.SUCCESS);
+            } catch (Exception ex) {
+                emitEvent("download-failed", Map.of("id", dlId, "title", "Minecraft " + versionId, "error", String.valueOf(ex.getMessage())));
+                context.getNotificationManager().show("Install Failed", String.valueOf(ex.getMessage()), NotificationManager.Type.ERROR);
+            }
+        });
+        return true;
+    }
+
+    // --- Real Modrinth Download, SHA Verification, .mrpack Install, & Disk Content Scan ---
+
+    public boolean installModrinthProject(String projectId, String kind, String installationId) {
+        if (projectId == null || projectId.isBlank()) return false;
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) {
+            emitEvent("download-failed", Map.of("title", projectId, "error", "Create an installation profile first."));
+            return false;
+        }
+        final LauncherData.Installation targetInst = inst;
+        final String safeKind = sanitizeShort(kind, "mod");
+
+        Thread.ofVirtual().name("koma-modrinth-" + projectId).start(() -> {
+            try {
+                LauncherData.ModrinthFile mf = launcherService.getApiClient().resolveBestModrinthFile(
+                    projectId.trim(), safeKind, targetInst.minecraftVersion, targetInst.loader
+                );
+                Path gameDir = Path.of(targetInst.gameDir).toAbsolutePath().normalize();
+                Path destFolder = MojangAndModrinthClient.resolveContentFolder(gameDir, safeKind);
+                Files.createDirectories(destFolder);
+                Path targetFile = FileUtils.resolveSafe(destFolder, mf.fileName);
+                String hashAlg = (mf.sha512 != null && !mf.sha512.isBlank()) ? "SHA-512" : "SHA-1";
+                String expectedHash = (mf.sha512 != null && !mf.sha512.isBlank()) ? mf.sha512 : mf.sha1;
+
+                String dlId = "mr-" + mf.versionId + "-" + System.currentTimeMillis();
+                launcherService.getDownloadManager().enqueue(
+                    new RealDownloadManager.DownloadSpec(
+                        dlId,
+                        mf.fileName,
+                        mapCategory(safeKind),
+                        "Modrinth API v2",
+                        mf.url,
+                        targetFile,
+                        mf.sizeBytes,
+                        hashAlg,
+                        expectedHash
+                    ),
+                    () -> {
+                        if ("modpack".equalsIgnoreCase(safeKind) && mf.fileName.toLowerCase().endsWith(".mrpack")) {
+                            try {
+                                launcherService.getApiClient().installMrpack(
+                                    targetFile,
+                                    gameDir,
+                                    launcherService.getDownloadManager(),
+                                    (msg, pct) -> emitEvent("download-updated", Map.of(
+                                        "id", dlId + "-extract", "title", msg, "category", "Modpack",
+                                        "source", "Modrinth .mrpack", "progress", pct,
+                                        "status", pct >= 100 ? "Completed" : "Downloading",
+                                        "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", mf.sha1
+                                    )),
+                                    new AtomicBoolean(false)
+                                );
+                            } catch (Exception ex) {
+                                context.getLogManager().warn("Modpack", "Failed extracting .mrpack: " + ex.getMessage());
+                            }
+                        }
+                        emitEvent("download-completed", Map.of(
+                            "title", mf.fileName, "fileName", mf.fileName, "kind", safeKind,
+                            "installationId", targetInst.id, "category", mapCategory(safeKind),
+                            "sha1", mf.sha1, "versionNumber", mf.versionNumber, "sizeBytes", mf.sizeBytes
+                        ));
+                    },
+                    err -> emitEvent("download-failed", Map.of("id", dlId, "title", mf.fileName, "error", err))
+                );
+            } catch (Exception ex) {
+                emitEvent("download-failed", Map.of("title", projectId, "error", String.valueOf(ex.getMessage())));
+                context.getNotificationManager().show("Modrinth Error", String.valueOf(ex.getMessage()), NotificationManager.Type.ERROR);
+            }
+        });
+        return true;
+    }
+
+    public String scanInstalledContent(String installationId, String kind) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) return "[]";
+        return JsonUtils.toJson(launcherService.getApiClient().scanContentDirectory(
+            Path.of(inst.gameDir), kind, inst.minecraftVersion, inst.loader
+        ));
+    }
+
+    public boolean toggleContentFile(String installationId, String kind, String fileName, boolean enabled) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) return false;
+        try {
+            launcherService.getApiClient().toggleContentFile(Path.of(inst.gameDir), kind, fileName, enabled);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    public boolean deleteContentFile(String installationId, String kind, String fileName) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) return false;
+        try {
+            return launcherService.getApiClient().deleteContentFile(Path.of(inst.gameDir), kind, fileName);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    // --- Real Download Queue Controls ---
+
+    public String getDownloads() {
+        return JsonUtils.toJson(launcherService.getDownloads());
+    }
+
+    public boolean startDownload(String title, String category, String source, double sizeMb) {
+        // Backward-compatible overload: inform frontend to use real URL endpoints
+        context.getLogManager().info("Downloads", "Queued metadata notice for " + sanitizeShort(title, "item"));
+        return false;
+    }
+
+    public boolean pauseDownload(String id) {
+        return launcherService.getDownloadManager().pause(id);
+    }
+
+    public boolean resumeDownload(String id) {
+        return launcherService.getDownloadManager().resume(id);
+    }
+
+    public boolean cancelDownload(String id) {
+        return launcherService.getDownloadManager().cancel(id);
+    }
+
+    public void clearCompletedDownloads() {
+        Platform.runLater(() ->
+            launcherService.getDownloads().removeIf(d ->
+                "Completed".equalsIgnoreCase(d.status) || "Cancelled".equalsIgnoreCase(d.status)
+            )
+        );
+    }
+
+    // --- Real Accounts & Microsoft Device Code OAuth 2.0 ---
+
+    public String getAccounts() {
+        return JsonUtils.toJson(launcherService.getData().accounts);
+    }
+
+    public String createOfflineAccount(String username) {
+        LauncherData.AccountProfile profile = launcherService.getAuthService().createOfflineAccount(username);
+        launcherService.getData().accounts.add(profile);
+        launcherService.getData().activeAccountId = profile.id;
+        launcherService.save();
+        return JsonUtils.toJson(profile);
+    }
+
+    public boolean startMicrosoftLogin(String optionalClientId) {
+        String clientId = (optionalClientId != null && !optionalClientId.isBlank())
+            ? optionalClientId.trim()
+            : resolveMsClientId();
+        launcherService.getAuthService().startDeviceCodeLogin(clientId, new MicrosoftAuthService.DeviceAuthListener() {
+            @Override
+            public void onDeviceCode(String userCode, String verificationUri, int expiresInSec) {
+                emitEvent("ms-auth-code", Map.of(
+                    "userCode", userCode,
+                    "verificationUri", verificationUri,
+                    "expiresInSec", expiresInSec
+                ));
+            }
+
+            @Override
+            public void onSuccess(LauncherData.AccountProfile profile) {
+                launcherService.getData().accounts.removeIf(a -> a.id.equals(profile.id));
+                launcherService.getData().accounts.add(profile);
+                launcherService.getData().activeAccountId = profile.id;
+                launcherService.save();
+                emitEvent("ms-auth-success", profile);
+                context.getNotificationManager().show("Microsoft Signed In", "Welcome, " + profile.username, NotificationManager.Type.SUCCESS);
+            }
+
+            @Override
+            public void onError(String message) {
+                emitEvent("ms-auth-error", Map.of("message", message));
+                context.getNotificationManager().show("Sign-In Failed", message, NotificationManager.Type.ERROR);
+            }
+        });
+        return true;
+    }
+
+    public void cancelMicrosoftLogin() {
+        launcherService.getAuthService().cancelPendingLogin();
+    }
+
+    public void setActiveAccount(String id) {
+        if (id != null && !id.isBlank()) {
+            launcherService.getData().activeAccountId = id;
+            launcherService.save();
+        }
+    }
+
+    public boolean removeAccount(String id) {
+        launcherService.getAuthService().removeTokens(id);
+        List<LauncherData.AccountProfile> list = launcherService.getData().accounts;
+        boolean removed = list.removeIf(a -> a.id.equals(id));
+        if (removed) {
+            if (id.equals(launcherService.getData().activeAccountId)) {
+                launcherService.getData().activeAccountId = list.isEmpty() ? "" : list.get(0).id;
+            }
+            launcherService.save();
+        }
+        return removed;
+    }
+
+    // --- Real Minecraft Server List Ping (SLP TCP) ---
+
+    public String getServers() {
+        return JsonUtils.toJson(launcherService.getData().servers);
+    }
+
+    public String pingServer(String address) {
+        MinecraftServerPinger.PingResult result = MinecraftServerPinger.ping(address);
+        // Update stored entry if present
+        for (LauncherData.ServerEntry srv : launcherService.getData().servers) {
+            if (srv.address.equalsIgnoreCase(address)) {
+                srv.online = result.online();
+                srv.playersOnline = result.playersOnline();
+                srv.playersMax = result.playersMax();
+                srv.latencyMs = result.latencyMs();
+                srv.motd = result.motd();
+                srv.serverVersion = result.serverVersion();
+                launcherService.save();
+                break;
+            }
+        }
+        return JsonUtils.toJson(result);
+    }
+
+    public boolean saveServer(String json) {
+        try {
+            LauncherData.ServerEntry srv = JsonUtils.fromJson(json, LauncherData.ServerEntry.class);
+            if (srv == null || srv.address == null || srv.address.isBlank()) return false;
+            launcherService.getData().servers.removeIf(s -> s.id.equals(srv.id));
+            launcherService.getData().servers.add(0, srv);
+            launcherService.save();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public boolean deleteServer(String id) {
+        boolean removed = launcherService.getData().servers.removeIf(s -> s.id.equals(id));
+        if (removed) launcherService.save();
+        return removed;
+    }
+
+    // --- Real Worlds Scanner & ZIP Backup/Restore ---
+
+    public String getWorlds() {
+        LauncherData.Installation inst = launcherService.getSelectedInstallation();
+        if (inst == null) return "[]";
+        return JsonUtils.toJson(launcherService.getWorldManager().scanWorlds(Path.of(inst.gameDir), inst.minecraftVersion));
+    }
+
+    public String scanWorlds(String installationId) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) return "[]";
+        return JsonUtils.toJson(launcherService.getWorldManager().scanWorlds(Path.of(inst.gameDir), inst.minecraftVersion));
+    }
+
+    public String backupWorld(String installationId, String worldFolderName) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) return JsonUtils.toJson(Map.of("ok", false, "error", "No installation selected"));
+        try {
+            String backupName = launcherService.getWorldManager().createBackup(Path.of(inst.gameDir), worldFolderName);
+            context.getNotificationManager().show("Backup Created", backupName, NotificationManager.Type.SUCCESS);
+            return JsonUtils.toJson(Map.of("ok", true, "backup", backupName));
+        } catch (IOException e) {
+            return JsonUtils.toJson(Map.of("ok", false, "error", String.valueOf(e.getMessage())));
+        }
+    }
+
+    public String restoreWorldBackup(String installationId, String worldFolderName, String backupFileName) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) return JsonUtils.toJson(Map.of("ok", false, "error", "No installation selected"));
+        try {
+            launcherService.getWorldManager().restoreBackup(Path.of(inst.gameDir), worldFolderName, backupFileName);
+            context.getNotificationManager().show("Backup Restored", worldFolderName, NotificationManager.Type.SUCCESS);
+            return JsonUtils.toJson(Map.of("ok", true));
+        } catch (IOException e) {
+            return JsonUtils.toJson(Map.of("ok", false, "error", String.valueOf(e.getMessage())));
+        }
+    }
+
+    public boolean deleteWorld(String installationId, String worldFolderName) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) return false;
+        try {
+            return launcherService.getWorldManager().deleteWorld(Path.of(inst.gameDir), worldFolderName);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    // --- Skins & Folders ---
+
+    public String getSkins() {
+        return JsonUtils.toJson(launcherService.getData().skins);
+    }
+
+    public boolean saveSkin(String json) {
+        if (json == null || json.length() > 1_048_576) return false;
+        try {
+            LauncherData.SkinEntry incoming = JsonUtils.fromJson(json, LauncherData.SkinEntry.class);
+            if (incoming == null || incoming.id == null || incoming.id.isBlank()) return false;
+            List<LauncherData.SkinEntry> list = launcherService.getData().skins;
+            if (incoming.active) {
+                for (LauncherData.SkinEntry s : list) s.active = false;
+            }
+            list.removeIf(s -> s.id.equals(incoming.id));
+            list.add(incoming);
+            launcherService.save();
+            return true;
+        } catch (Exception e) {
+            context.getLogManager().warn("WebBridge", "Failed to persist skin: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean setActiveSkin(String id) {
+        if (id == null || id.isBlank()) return false;
+        List<LauncherData.SkinEntry> list = launcherService.getData().skins;
+        boolean found = false;
+        for (LauncherData.SkinEntry s : list) {
+            boolean match = id.equals(s.id);
+            s.active = match;
+            if (match) found = true;
+        }
+        if (found) launcherService.save();
+        return found;
+    }
+
+    public boolean deleteSkin(String id) {
+        if (id == null || id.isBlank()) return false;
+        List<LauncherData.SkinEntry> list = launcherService.getData().skins;
+        boolean removed = list.removeIf(s -> s.id.equals(id));
+        if (removed) {
+            if (!list.isEmpty() && list.stream().noneMatch(s -> s.active)) {
+                list.get(0).active = true;
+            }
+            launcherService.save();
+        }
+        return removed;
+    }
+
+    public boolean openFolder(String installationId, String subFolder) {
+        try {
+            LauncherData.Installation inst = findInstallation(installationId);
+            if (inst == null) inst = launcherService.getSelectedInstallation();
+            Path base = inst != null
+                ? Path.of(inst.gameDir).toAbsolutePath().normalize()
+                : context.getAppPaths().getInstancesDirectory();
+            Path target = switch (subFolder == null ? "" : subFolder.toLowerCase()) {
+                case "mods" -> base.resolve("mods");
+                case "saves", "worlds" -> base.resolve("saves");
+                case "resourcepacks" -> base.resolve("resourcepacks");
+                case "shaderpacks" -> base.resolve("shaderpacks");
+                case "backups" -> context.getAppPaths().getBackupsDirectory();
+                case "logs" -> context.getAppPaths().getLogsDirectory();
+                default -> base;
+            };
+            Files.createDirectories(target);
+            if (Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(target.toFile());
+                return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    // --- Real Minecraft Launching (ProcessBuilder) ---
+
+    public String getLaunchState() {
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("launching", launcherService.getProcessRunner().isLaunching());
+        state.put("running", launcherService.getProcessRunner().isRunning());
+        state.put("status", launcherService.getProcessRunner().getStatus());
+        state.put("pid", launcherService.getProcessRunner().getPid());
+        state.put("lastCommand", launcherService.getProcessRunner().getLastCommand());
+        return JsonUtils.toJson(state);
+    }
+
+    public String launchMinecraft(String installationId) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) {
+            emitEvent("launch-failed", Map.of("reason", "Create an installation profile before launching."));
+            return "";
+        }
+        final LauncherData.Installation target = inst;
+        if (launcherService.sanitizeInstallationPath(target)) {
+            launcherService.save();
+        }
+        LauncherData.JavaRuntime java = launcherService.getJavaFor(target);
+        if (java == null) {
+            emitEvent("launch-failed", Map.of("reason", "No Java runtime found. Install Java 8, 17, or 21 in Java Manager."));
+            return "";
+        }
+        LauncherData.AccountProfile acc = launcherService.getActiveAccount();
+        if (acc == null) {
+            emitEvent("launch-failed", Map.of("reason", "No account selected. Add an offline or Microsoft account first."));
+            return "";
+        }
+        String accessToken = launcherService.getAuthService().getAccessToken(acc.id);
+        LauncherSettings settings = context.getSettingsManager().getSettings();
+
+        launcherService.getProcessRunner().launchAsync(
+            target,
+            java,
+            acc,
+            accessToken,
+            settings,
+            new MinecraftProcessRunner.LaunchEvents() {
+                @Override
+                public void onStage(String stage, int progress) {
+                    launcherService.launching = true;
+                    launcherService.launchStatus = stage;
+                    emitEvent("launch-stage", Map.of(
+                        "stage", stage, "progress", progress, "installation", target.name
+                    ));
+                }
+
+                @Override
+                public void onStarted(long pid, String redactedCommand) {
+                    launcherService.launching = false;
+                    launcherService.running = true;
+                    launcherService.lastCommand = redactedCommand;
+                    launcherService.launchStatus = "Running " + target.name;
+                    target.lastPlayed = "Today, " + LauncherService.nowTime().substring(0, 5);
+                    launcherService.save();
+                    emitEvent("launch-stage", Map.of(
+                        "stage", "Running " + target.name + " (PID " + pid + ")",
+                        "progress", 100, "running", true, "pid", pid, "command", redactedCommand
+                    ));
+                }
+
+                @Override
+                public void onLogLine(String level, String line) {
+                    emitEvent("game-log", Map.of("level", level, "source", "Minecraft", "message", line));
+                }
+
+                @Override
+                public void onExited(int exitCode, double sessionHours) {
+                    launcherService.launching = false;
+                    launcherService.running = false;
+                    launcherService.launchStatus = "Ready";
+                    target.playTimeHours = Math.round((target.playTimeHours + sessionHours) * 100.0) / 100.0;
+                    launcherService.save();
+                    emitEvent("launch-exited", Map.of(
+                        "exitCode", exitCode,
+                        "sessionHours", sessionHours,
+                        "totalPlayTimeHours", target.playTimeHours,
+                        "installationId", target.id
+                    ));
+                }
+
+                @Override
+                public void onFailed(String reason) {
+                    launcherService.launching = false;
+                    launcherService.running = false;
+                    launcherService.launchStatus = "Ready";
+                    emitEvent("launch-failed", Map.of("reason", reason));
+                    context.getNotificationManager().show("Launch Failed", reason, NotificationManager.Type.ERROR);
+                }
+            }
+        );
+        return launcherService.buildLaunchCommand(target);
+    }
+
+    public void stopMinecraft() {
+        launcherService.getProcessRunner().stop();
+        launcherService.launching = false;
+        launcherService.running = false;
+        launcherService.launchStatus = "Ready";
+        emitEvent("launch-stopped", Map.of("status", "Ready"));
+    }
+
+    public void showNotification(String title, String message, String type) {
+        String safeTitle = sanitizeShort(title, "KOMA Launcher");
+        String safeMsg = message == null ? "" : (message.length() > 300 ? message.substring(0, 300) : message);
+        NotificationManager.Type notifType = switch (type == null ? "" : type.toLowerCase()) {
+            case "success" -> NotificationManager.Type.SUCCESS;
+            case "warning" -> NotificationManager.Type.WARNING;
+            case "error" -> NotificationManager.Type.ERROR;
+            default -> NotificationManager.Type.INFO;
+        };
+        context.getNotificationManager().show(safeTitle, safeMsg, notifType);
+    }
+
+    public String computeOfflineUuid(String username) {
+        return HashUtils.offlineUuid(username);
+    }
+
+    public void windowMinimize() {
+        Platform.runLater(onMinimize);
+    }
+
+    public void windowToggleMaximize() {
+        Platform.runLater(onToggleMaximize);
+    }
+
+    public void windowToggleFullscreen() {
+        Platform.runLater(onToggleFullscreen);
+    }
+
+    public void windowClose() {
+        Platform.runLater(onClose);
+    }
+
+    private String resolveMsClientId() {
+        String configured = context.getSettingsManager().getSettings().getMsClientId();
+        if (configured != null && !configured.isBlank()) return configured.trim();
+        String env = System.getenv("KOMA_MS_CLIENT_ID");
+        return env == null ? "" : env.trim();
+    }
+
+    private LauncherData.Installation findInstallation(String id) {
+        if (id == null || id.isBlank()) return null;
+        LauncherData.Installation found = launcherService.getData().installations.stream()
+            .filter(i -> i.id.equals(id))
+            .findFirst()
+            .orElse(null);
+        if (found != null && launcherService.sanitizeInstallationPath(found)) {
+            launcherService.save();
+        }
+        return found;
+    }
+
+    private static String mapCategory(String kind) {
+        return switch (kind.toLowerCase()) {
+            case "modpack" -> "Modpack";
+            case "resourcepack" -> "Resource Pack";
+            case "shader" -> "Shader Pack";
+            default -> "Mod";
+        };
+    }
+
+    private void emitEvent(String eventName, Object payload) {
+        if (jsEventEmitter == null) return;
+        String json = JsonUtils.toJson(payload);
+        String escapedEvent = eventName.replace("'", "");
+        String script = "if (window.__onKomaEvent) { window.__onKomaEvent('" + escapedEvent + "', " + json + "); }";
+        jsEventEmitter.accept(script);
+    }
+
+    private static String sanitizeShort(String input, String fallback) {
+        if (input == null || input.isBlank()) return fallback;
+        String trimmed = input.trim();
+        return trimmed.length() > 80 ? trimmed.substring(0, 80) : trimmed;
+    }
+}

@@ -1,0 +1,132 @@
+import React from 'react';
+import { LauncherProvider, useLauncher } from './context/LauncherContext';
+import { TitleBar } from './components/TitleBar';
+import { Sidebar } from './components/Sidebar';
+import { BackgroundDrawer } from './components/BackgroundDrawer';
+import { ToastStack } from './components/ToastStack';
+import { HomeView } from './components/views/HomeView';
+import { PlayView } from './components/views/PlayView';
+import { InstallationsView } from './components/views/InstallationsView';
+import { VersionsView } from './components/views/VersionsView';
+import { ContentBrowserView } from './components/views/ContentBrowserView';
+import { WorldsView, ServersView, SkinsView } from './components/views/WorldsServersSkinsView';
+import {
+  AccountsView,
+  JavaManagerView,
+  DownloadsView,
+  NewsView,
+  SettingsView,
+  AboutView,
+} from './components/views/SystemViews';
+
+function LauncherShell() {
+  const { activeSection, resolvedBackgroundUrl, settings } = useLauncher();
+
+  const renderView = () => {
+    switch (activeSection) {
+      case 'home':
+        return <HomeView />;
+      case 'play':
+        return <PlayView />;
+      case 'installations':
+        return <InstallationsView />;
+      case 'versions':
+        return <VersionsView />;
+      case 'mods':
+        return (
+          <ContentBrowserView
+            kind="mod"
+            title="Mods"
+            subtitle="Installed mods and live Modrinth discovery"
+            acceptExt=".jar"
+          />
+        );
+      case 'modpacks':
+        return (
+          <ContentBrowserView
+            kind="modpack"
+            title="Modpacks"
+            subtitle="Browse and install .mrpack modpacks"
+            acceptExt=".mrpack,.zip"
+          />
+        );
+      case 'resource-packs':
+        return (
+          <ContentBrowserView
+            kind="resourcepack"
+            title="Resource Packs"
+            subtitle="Manage textures, sounds, and resource packs"
+            acceptExt=".zip"
+          />
+        );
+      case 'shader-packs':
+        return (
+          <ContentBrowserView
+            kind="shader"
+            title="Shader Packs"
+            subtitle="Iris and OptiFine compatible shaders"
+            acceptExt=".zip"
+          />
+        );
+      case 'worlds':
+        return <WorldsView />;
+      case 'servers':
+        return <ServersView />;
+      case 'skins':
+        return <SkinsView />;
+      case 'accounts':
+        return <AccountsView />;
+      case 'java-manager':
+        return <JavaManagerView />;
+      case 'downloads':
+        return <DownloadsView />;
+      case 'news':
+        return <NewsView />;
+      case 'settings':
+        return <SettingsView />;
+      case 'about':
+        return <AboutView />;
+      default:
+        return <HomeView />;
+    }
+  };
+
+  return (
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-[#09090D] text-slate-900 dark:text-slate-100 relative">
+      {/* Global Ambient Background */}
+      <img
+        src={resolvedBackgroundUrl}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="fixed inset-0 w-full h-full object-cover pointer-events-none select-none transition-all duration-300"
+        style={{
+          opacity: settings.theme === 'dark' ? 0.14 : 0.08,
+          filter: 'blur(26px)',
+          transform: 'scale(1.1)',
+        }}
+      />
+
+      <div className="relative z-10 flex flex-col h-full w-full overflow-hidden">
+        <TitleBar />
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <Sidebar />
+          <main className="flex-1 min-w-0 h-full overflow-hidden">
+            {renderView()}
+          </main>
+        </div>
+      </div>
+
+      <BackgroundDrawer />
+      <ToastStack />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <LauncherProvider>
+      <LauncherShell />
+    </LauncherProvider>
+  );
+}

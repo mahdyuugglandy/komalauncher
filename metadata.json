@@ -1,0 +1,6 @@
+{
+  "name": "KOMA Launcher",
+  "description": "Java 21 and JavaFX 21 Minecraft Launcher project workspace, architecture blueprint, and Phase 1-2 implementation explorer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,400 @@
+.koma-root {
+    -koma-black: #09090D;
+    -koma-surface: rgba(18, 18, 27, 0.88);
+    -koma-surface-solid: #12121B;
+    -koma-border: rgba(255, 255, 255, 0.08);
+    -koma-royal: #5B21B6;
+    -koma-accent: #A855F7;
+    -koma-text-primary: #F8FAFC;
+    -koma-text-secondary: #94A3B8;
+
+    -fx-background-color: -koma-black;
+    -fx-font-family: "Segoe UI", "Inter", sans-serif;
+}
+
+.koma-window-frame {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(168, 85, 247, 0.22);
+    -fx-border-width: 1;
+}
+
+.koma-titlebar {
+    -fx-background-color: rgba(10, 10, 16, 0.90);
+    -fx-border-color: transparent transparent rgba(255, 255, 255, 0.07) transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.koma-brand-title {
+    -fx-text-fill: -koma-text-primary;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.koma-titlebar-sep {
+    -fx-text-fill: #475569;
+    -fx-font-size: 12px;
+}
+
+.koma-titlebar-section {
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+}
+
+.koma-titlebar-icon-btn {
+    -fx-background-color: rgba(255, 255, 255, 0.04);
+    -fx-text-fill: -koma-text-secondary;
+    -fx-background-radius: 6;
+    -fx-min-width: 28;
+    -fx-min-height: 26;
+    -fx-cursor: hand;
+}
+
+.koma-titlebar-icon-btn:hover {
+    -fx-background-color: rgba(168, 85, 247, 0.22);
+    -fx-text-fill: -koma-text-primary;
+}
+
+.koma-window-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: -koma-text-secondary;
+    -fx-font-size: 12px;
+    -fx-min-width: 32;
+    -fx-min-height: 26;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+}
+
+.koma-window-btn:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-text-fill: -koma-text-primary;
+}
+
+.koma-window-close-btn:hover {
+    -fx-background-color: #DC2626;
+    -fx-text-fill: #FFFFFF;
+}
+
+.koma-sidebar {
+    -fx-background-color: rgba(12, 12, 19, 0.88);
+    -fx-border-color: transparent rgba(255, 255, 255, 0.07) transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+
+.koma-sidebar-footer {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(255, 255, 255, 0.07) transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-cursor: hand;
+}
+
+.koma-sidebar-footer:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.04);
+}
+
+.koma-sidebar-scroll,
+.koma-sidebar-scroll > .viewport,
+.koma-scroll,
+.koma-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+.koma-scroll .scroll-bar:vertical,
+.koma-sidebar-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 8;
+}
+
+.koma-scroll .scroll-bar:vertical .thumb,
+.koma-sidebar-scroll .scroll-bar:vertical .thumb {
+    -fx-background-color: rgba(148, 163, 184, 0.24);
+    -fx-background-radius: 6;
+}
+
+.koma-scroll .scroll-bar:vertical .thumb:hover,
+.koma-sidebar-scroll .scroll-bar:vertical .thumb:hover {
+    -fx-background-color: rgba(168, 85, 247, 0.55);
+}
+
+.koma-scroll .scroll-bar .increment-button,
+.koma-scroll .scroll-bar .decrement-button,
+.koma-sidebar-scroll .scroll-bar .increment-button,
+.koma-sidebar-scroll .scroll-bar .decrement-button {
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-opacity: 0;
+}
+
+.koma-nav-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: -koma-text-secondary;
+    -fx-font-size: 13px;
+    -fx-padding: 8 11 8 11;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-cursor: hand;
+}
+
+.koma-nav-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.06);
+    -fx-text-fill: -koma-text-primary;
+}
+
+.koma-nav-active {
+    -fx-background-color: linear-gradient(to right, rgba(91, 33, 182, 0.80), rgba(168, 85, 247, 0.28));
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: rgba(168, 85, 247, 0.65);
+    -fx-border-width: 1;
+    -fx-font-weight: bold;
+}
+
+.koma-nav-glyph {
+    -fx-text-fill: -koma-accent;
+    -fx-font-size: 13px;
+    -fx-min-width: 18;
+    -fx-alignment: center;
+}
+
+.koma-nav-active .koma-nav-glyph {
+    -fx-text-fill: #FFFFFF;
+}
+
+.koma-content-host {
+    -fx-background-color: transparent;
+}
+
+.koma-page-content {
+    -fx-background-color: transparent;
+}
+
+.koma-hero-card {
+    -fx-background-color: #111119;
+    -fx-border-color: rgba(255, 255, 255, 0.14);
+    -fx-border-width: 1;
+    -fx-border-radius: 16;
+    -fx-background-radius: 16;
+}
+
+.koma-hero-title {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.koma-hero-subtitle {
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 13px;
+}
+
+.koma-section-title {
+    -fx-text-fill: -koma-text-primary;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.koma-section-subtitle {
+    -fx-text-fill: -koma-text-secondary;
+    -fx-font-size: 13px;
+}
+
+.koma-card {
+    -fx-background-color: -koma-surface;
+    -fx-border-color: -koma-border;
+    -fx-border-width: 1;
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+}
+
+.koma-card-hover:hover {
+    -fx-border-color: rgba(168, 85, 247, 0.45);
+}
+
+.koma-card-kicker {
+    -fx-text-fill: -koma-text-secondary;
+    -fx-font-size: 11.5px;
+}
+
+.koma-card-title {
+    -fx-text-fill: -koma-text-primary;
+    -fx-font-size: 14.5px;
+    -fx-font-weight: bold;
+}
+
+.koma-card-body {
+    -fx-text-fill: -koma-text-secondary;
+    -fx-font-size: 12px;
+}
+
+.koma-play-button {
+    -fx-background-color: linear-gradient(to right, -koma-royal, -koma-accent);
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-padding: 13 42 13 42;
+    -fx-background-radius: 12;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(168, 85, 247, 0.48), 24, 0.15, 0, 6);
+}
+
+.koma-play-button:hover {
+    -fx-opacity: 0.94;
+}
+
+.koma-stop-button {
+    -fx-background-color: #DC2626;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-padding: 13 40 13 40;
+    -fx-background-radius: 12;
+    -fx-cursor: hand;
+}
+
+.koma-button-primary {
+    -fx-background-color: linear-gradient(to right, -koma-royal, -koma-accent);
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 16 8 16;
+    -fx-background-radius: 9;
+    -fx-cursor: hand;
+}
+
+.koma-button-primary:hover {
+    -fx-opacity: 0.92;
+}
+
+.koma-button-secondary {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-text-fill: #F8FAFC;
+    -fx-border-color: rgba(255, 255, 255, 0.14);
+    -fx-border-width: 1;
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-font-size: 12.5px;
+    -fx-padding: 8 14 8 14;
+    -fx-cursor: hand;
+}
+
+.koma-button-secondary:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.14);
+}
+
+.koma-button-danger {
+    -fx-background-color: rgba(239, 68, 68, 0.16);
+    -fx-text-fill: #FCA5A5;
+    -fx-background-radius: 8;
+    -fx-font-size: 12px;
+    -fx-padding: 6 12 6 12;
+    -fx-cursor: hand;
+}
+
+.koma-input {
+    -fx-background-color: rgba(9, 9, 13, 0.72);
+    -fx-text-fill: #F8FAFC;
+    -fx-prompt-text-fill: #64748B;
+    -fx-border-color: rgba(255, 255, 255, 0.14);
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-padding: 8 12 8 12;
+    -fx-font-size: 12.5px;
+}
+
+.koma-input:focused {
+    -fx-border-color: -koma-accent;
+}
+
+.combo-box.koma-combo {
+    -fx-background-color: rgba(9, 9, 13, 0.75);
+    -fx-border-color: rgba(255, 255, 255, 0.22);
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-font-size: 13px;
+}
+
+.combo-box.koma-combo .list-cell {
+    -fx-text-fill: #FFFFFF;
+    -fx-background-color: transparent;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #13131E;
+    -fx-border-color: rgba(255, 255, 255, 0.14);
+}
+
+.combo-box-popup .list-cell {
+    -fx-text-fill: #E2E8F0;
+    -fx-background-color: #13131E;
+    -fx-padding: 8 12 8 12;
+}
+
+.combo-box-popup .list-cell:hover {
+    -fx-background-color: rgba(168, 85, 247, 0.30);
+    -fx-text-fill: #FFFFFF;
+}
+
+.koma-console {
+    -fx-background-color: #0B0B11;
+    -fx-border-color: rgba(255, 255, 255, 0.10);
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-font-family: "Consolas", "JetBrains Mono", monospace;
+    -fx-font-size: 12px;
+}
+
+.koma-console .content {
+    -fx-background-color: #0B0B11;
+}
+
+.koma-console.text-area {
+    -fx-text-fill: #CBD5E1;
+}
+
+.koma-progress .track {
+    -fx-background-color: rgba(255, 255, 255, 0.10);
+    -fx-background-radius: 6;
+}
+
+.koma-progress .bar {
+    -fx-background-color: linear-gradient(to right, -koma-royal, -koma-accent);
+    -fx-background-radius: 6;
+}
+
+.koma-notification {
+    -fx-background-color: rgba(19, 19, 31, 0.96);
+    -fx-border-color: rgba(168, 85, 247, 0.45);
+    -fx-border-width: 1;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+}
+
+.notification-success {
+    -fx-border-color: rgba(34, 197, 94, 0.50);
+}
+
+.notification-warning {
+    -fx-border-color: rgba(245, 158, 11, 0.50);
+}
+
+.notification-error {
+    -fx-border-color: rgba(239, 68, 68, 0.55);
+}
+
+.koma-notification-title {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.koma-notification-message {
+    -fx-text-fill: #CBD5E1;
+    -fx-font-size: 12px;
+}
+
+.koma-notification-dismiss {
+    -fx-background-color: transparent;
+    -fx-text-fill: #94A3B8;
+    -fx-font-size: 14px;
+    -fx-cursor: hand;
+}
