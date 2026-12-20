@@ -1,0 +1,21 @@
+{
+  "version": "1.0.0",
+  "minimumVersion": "1.0.0",
+  "channel": "stable",
+  "releaseDate": "2026-12-19",
+  "mandatory": false,
+  "maintenance": false,
+  "maintenanceMessage": "",
+  "estimatedReturn": "",
+  "releaseNotes": [
+    "انتشار نسخه اولیه KOMA Launcher با Startup Bootstrapper واقعی",
+    "پشتیبانی از آپدیت تفاضلی (Differential Patch Update) و بررسی SHA-256",
+    "پشتیبانی از مدیریت جاوا، نصب نسخه‌های ماینکرفت، مادها، مادپک‌ها و اسکین سه‌بعدی",
+    "بهینه‌سازی رندر و FPS رابط کاربری و مانیتور عملکرد حالت توسعه‌دهنده"
+  ],
+  "fullInstallerUrl": "https://github.com/mahdyuugglandy/komalauncher/releases/download/v1.0.0/KOMA-Launcher-Setup.exe",
+  "fullInstallerSha256": "",
+  "fullInstallerSize": 0,
+  "files": [],
+  "signature": ""
+}

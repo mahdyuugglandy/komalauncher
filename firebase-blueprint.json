@@ -1,0 +1,367 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered KOMA website user profile containing account identity and display role. Contains PII (email) so reads are restricted to owner or admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Public display name chosen by the user.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address (PII).",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "description": "Display role flag synchronized by admin actions.",
+          "enum": ["USER", "ADMIN"]
+        },
+        "createdAtFa": {
+          "type": "string",
+          "description": "Formatted Persian join date.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on modification."
+        }
+      },
+      "required": ["uid", "username", "email", "role", "createdAtFa", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted RBAC allowlist document granting administrator permissions to a Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "LauncherRelease": {
+      "title": "LauncherRelease",
+      "description": "Published KOMA Launcher desktop installer release entry visible to all website visitors and updaters.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([\\-+][a-zA-Z0-9._]+)?$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["stable", "beta"]
+        },
+        "releaseDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "releaseDateFa": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "fileSizeBytes": {
+          "type": "number",
+          "description": "Installer size in bytes (non-negative)."
+        },
+        "fileSizeLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "os": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "downloadUrl": {
+          "type": "string",
+          "format": "uri",
+          "minLength": 8,
+          "maxLength": 500,
+          "pattern": "^https?://.+"
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "isLatest": {
+          "type": "boolean"
+        },
+        "changelog": {
+          "type": "array",
+          "description": "Bounded list (max 40 entries) of release change notes."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "name",
+        "channel",
+        "releaseDate",
+        "releaseDateFa",
+        "fileName",
+        "fileSizeBytes",
+        "fileSizeLabel",
+        "os",
+        "downloadUrl",
+        "sha256",
+        "mandatory",
+        "isLatest",
+        "changelog",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Public announcement or release note displayed on the official KOMA website.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "dateFa": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "readTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "content": {
+          "type": "array",
+          "description": "Bounded list (max 60 paragraphs) of article content."
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "title",
+        "category",
+        "author",
+        "date",
+        "dateFa",
+        "readTime",
+        "imageUrl",
+        "summary",
+        "content",
+        "pinned",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StatusSettings": {
+      "title": "StatusSettings",
+      "description": "Public server status and maintenance mode configuration for KOMA Launcher.",
+      "type": "object",
+      "properties": {
+        "online": {
+          "type": "boolean"
+        },
+        "maintenance": {
+          "type": "boolean"
+        },
+        "maintenanceMessage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "estimatedReturn": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "latestVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "minimumVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "online",
+        "maintenance",
+        "maintenanceMessage",
+        "estimatedReturn",
+        "latestVersion",
+        "minimumVersion",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Registered user profiles (PII-isolated; owner or admin read, admin list)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Trusted RBAC allowlist granting admin privileges."
+    },
+    "/releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/LauncherRelease" },
+      "description": "Public launcher download catalog managed exclusively by admins."
+    },
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "Public website news articles managed exclusively by admins."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StatusSettings" },
+      "description": "Public launcher status & maintenance configuration managed exclusively by admins."
+    }
+  }
+}

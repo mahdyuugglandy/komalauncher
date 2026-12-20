@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import { LauncherProvider, useLauncher } from './context/LauncherContext';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 import { BackgroundDrawer } from './components/BackgroundDrawer';
 import { ToastStack } from './components/ToastStack';
+import { StartupBootstrapper } from './components/StartupBootstrapper';
+import { PerformanceOverlay } from './components/PerformanceOverlay';
 import { HomeView } from './components/views/HomeView';
 import { PlayView } from './components/views/PlayView';
 import { InstallationsView } from './components/views/InstallationsView';
@@ -21,6 +23,8 @@ import {
 
 function LauncherShell() {
   const { activeSection, resolvedBackgroundUrl, settings } = useLauncher();
+  const [bootDone, setBootDone] = useState(false);
+  const handleBootComplete = useCallback(() => setBootDone(true), []);
 
   const renderView = () => {
     switch (activeSection) {
@@ -93,17 +97,26 @@ function LauncherShell() {
 
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-[#09090D] text-slate-900 dark:text-slate-100 relative">
-      {/* Global Ambient Background */}
+      {/* Lightweight GPU-friendly Ambient Background (no continuous full-screen blur filter) */}
       <img
         src={resolvedBackgroundUrl}
         alt=""
         aria-hidden="true"
         referrerPolicy="no-referrer"
-        className="fixed inset-0 w-full h-full object-cover pointer-events-none select-none transition-all duration-300"
+        decoding="async"
+        className="fixed inset-0 w-full h-full object-cover pointer-events-none select-none transition-opacity duration-200"
         style={{
-          opacity: settings.theme === 'dark' ? 0.14 : 0.08,
-          filter: 'blur(26px)',
-          transform: 'scale(1.1)',
+          opacity: settings.theme === 'dark' ? 0.08 : 0.05,
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          background:
+            settings.theme === 'dark'
+              ? 'radial-gradient(ellipse 70% 45% at 20% 0%, rgba(91, 33, 182, 0.14), transparent 70%)'
+              : 'none',
         }}
       />
 
@@ -111,7 +124,10 @@ function LauncherShell() {
         <TitleBar />
         <div className="flex-1 flex min-h-0 overflow-hidden">
           <Sidebar />
-          <main className="flex-1 min-w-0 h-full overflow-hidden">
+          <main
+            className="flex-1 min-w-0 h-full overflow-hidden"
+            style={{ contain: 'layout paint' }}
+          >
             {renderView()}
           </main>
         </div>
@@ -119,6 +135,8 @@ function LauncherShell() {
 
       <BackgroundDrawer />
       <ToastStack />
+      <PerformanceOverlay />
+      {!bootDone && <StartupBootstrapper onComplete={handleBootComplete} />}
     </div>
   );
 }

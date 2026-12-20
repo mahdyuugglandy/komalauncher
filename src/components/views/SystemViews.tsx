@@ -16,7 +16,9 @@ import { useLauncher } from '../../context/LauncherContext';
 import { ACCENT_PRESETS, BUILTIN_BACKGROUNDS, INITIAL_NEWS } from '../../data/defaults';
 import {
   cancelDesktopUpdateDownload,
+  checkDesktopDifferentialUpdates,
   checkDesktopUpdates,
+  fetchDesktopInfo,
   installDesktopUpdateAndRestart,
   isDesktopHost,
   startDesktopUpdateDownload,
@@ -647,6 +649,31 @@ export function SettingsView() {
                 className="w-full px-3 py-2 font-mono text-xs rounded-lg bg-black/5 dark:bg-black/40 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
               />
             </label>
+            <label className="block space-y-1.5 text-sm pt-2 border-t border-black/5 dark:border-white/[0.06]">
+              <span className="text-slate-800 dark:text-slate-200 text-xs font-medium">
+                Server Status &amp; Maintenance URL
+              </span>
+              <input
+                value={settings.updateStatusUrl || ''}
+                onChange={(e) => updateSettings({ updateStatusUrl: e.target.value })}
+                placeholder="https://mahdyuugglandy.github.io/komalauncher/data/status.json"
+                className="w-full px-3 py-2 font-mono text-xs rounded-lg bg-black/5 dark:bg-black/40 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-4 text-sm pt-2 border-t border-black/5 dark:border-white/[0.06]">
+              <div>
+                <div className="text-slate-800 dark:text-slate-200">Developer Mode (Performance Monitor)</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Shows real-time FPS, frame drops, RAM &amp; CPU overlay.
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={Boolean(settings.developerMode)}
+                onChange={(e) => updateSettings({ developerMode: e.target.checked })}
+                className="accent-purple-500 w-4 h-4 shrink-0"
+              />
+            </label>
           </div>
         )}
 
@@ -858,9 +885,10 @@ export function AboutView() {
   const [verifiedSha, setVerifiedSha] = useState('');
 
   React.useEffect(() => {
-    const prev = window.__onKomaEvent;
-    window.__onKomaEvent = (eventName: string, payload: Record<string, unknown>) => {
-      if (prev) prev(eventName, payload);
+    const handleKomaEvent = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ eventName: string; payload: Record<string, unknown> }>).detail;
+      if (!detail) return;
+      const { eventName, payload } = detail;
       if (eventName === 'update-progress') {
         const st = String(payload.status || '');
         setDlState(st === 'verifying' ? 'verifying' : 'downloading');
@@ -880,8 +908,9 @@ export function AboutView() {
         setDlError(String(payload.error || 'Update failed'));
       }
     };
+    window.addEventListener('koma-event', handleKomaEvent);
     return () => {
-      window.__onKomaEvent = prev;
+      window.removeEventListener('koma-event', handleKomaEvent);
     };
   }, [notify]);
 
@@ -927,7 +956,7 @@ export function AboutView() {
               KOMA Launcher
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Version 1.0.0 · Obsidian &amp; Neon Violet Edition
+              Version {(isDesktopHost() ? fetchDesktopInfo()?.version : null) || '1.0.0'} · Obsidian &amp; Neon Violet Edition
             </p>
           </div>
         </div>
@@ -1027,6 +1056,36 @@ export function AboutView() {
             }}
           >
             {checking ? 'Checking…' : 'Check for Updates'}
+          </button>
+          <button
+            type="button"
+            disabled={checking}
+            onClick={() => {
+              setDlError('');
+              if (!isDesktopHost()) {
+                notify('Desktop Feature', 'SHA-256 file verification runs inside the Windows KOMA Launcher app.', 'info');
+                return;
+              }
+              setChecking(true);
+              setTimeout(() => {
+                const plan = checkDesktopDifferentialUpdates(settings.updateManifestUrl || '', true);
+                setChecking(false);
+                if (!plan) {
+                  setDlError('Could not run file integrity check.');
+                  return;
+                }
+                if (plan.error) {
+                  setDlError(plan.error);
+                } else if (plan.missingCount + plan.corruptedCount === 0) {
+                  notify('Integrity Verified', `All ${plan.totalManifestFiles} tracked file(s) passed SHA-256 verification.`, 'success');
+                } else {
+                  notify('Repair Needed', `${plan.missingCount + plan.corruptedCount} file(s) need differential repair.`, 'warning');
+                }
+              }, 50);
+            }}
+            className="px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-black/10 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50"
+          >
+            Verify &amp; Repair Files
           </button>
           <a
             href="./index.html"

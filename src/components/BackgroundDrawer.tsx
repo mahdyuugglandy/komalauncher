@@ -18,7 +18,7 @@ export function BackgroundDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/40 backdrop-blur-[2px]" onClick={() => setIsBgDrawerOpen(false)}>
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/55" onClick={() => setIsBgDrawerOpen(false)}>
       <div
         className="w-80 h-full bg-white dark:bg-[#11111A] border-s border-black/10 dark:border-white/10 p-5 space-y-6 overflow-y-auto koma-scrollbar"
         onClick={(e) => e.stopPropagation()}

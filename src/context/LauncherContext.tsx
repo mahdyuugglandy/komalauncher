@@ -41,6 +41,7 @@ import {
   backupDesktopWorld,
   cancelDesktopDownload,
   cancelDesktopMicrosoftLogin,
+  checkDesktopUpdatesAsync,
   clearDesktopDownloads,
   createDesktopOfflineAccount,
   deleteDesktopContentFile,
@@ -528,6 +529,9 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
           'DesktopBridge',
           `Connected to JavaFX host (${full.javaRuntimes?.length || 0} real JDK/JRE runtimes · SQLite state loaded).`
         );
+        if (full.settings?.autoUpdates !== false) {
+          checkDesktopUpdatesAsync(full.settings?.updateManifestUrl || '');
+        }
       } else {
         const info = fetchDesktopInfo();
         if (info?.dataRoot) {
@@ -555,6 +559,11 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
 
     window.addEventListener('koma-bridge-ready', hydrateFromDesktop);
     window.__onKomaEvent = (eventName, payload) => {
+      try {
+        window.dispatchEvent(new CustomEvent('koma-event', { detail: { eventName, payload } }));
+      } catch {
+        // ignore
+      }
       if (eventName === 'download-updated') {
         const id = String(payload.id || `dl-${Date.now()}`);
         const incoming: DownloadItem = {
@@ -667,6 +676,17 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
         const message = String(payload.message || 'Sign-in failed');
         setMsAuthState({ status: 'error', error: message });
         notify('Sign-In Failed', message, 'error');
+      } else if (eventName === 'update-available') {
+        const latestVer = String(payload.latestVersion || '');
+        const mandatory = Boolean(payload.mandatory);
+        if (latestVer) {
+          addLog('INFO', 'Updater', `Update ${latestVer} available (${mandatory ? 'mandatory' : 'optional'}).`);
+          notify(
+            mandatory ? 'Mandatory Update Available' : 'Update Available',
+            `KOMA Launcher ${latestVer} is ready. Open About to download and install.`,
+            mandatory ? 'warning' : 'info'
+          );
+        }
       }
     };
 

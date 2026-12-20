@@ -214,4 +214,6 @@ export interface LauncherSettings {
   fpsLimit: number;
   msClientId?: string;
   updateManifestUrl?: string;
+  updateStatusUrl?: string;
+  developerMode?: boolean;
 }

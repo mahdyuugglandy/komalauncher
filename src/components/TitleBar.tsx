@@ -12,7 +12,7 @@ import { useLauncher } from '../context/LauncherContext';
 import { NAV_ITEMS } from './Sidebar';
 import { isDesktopHost } from '../services/desktopBridge';
 
-export function TitleBar() {
+export const TitleBar = React.memo(function TitleBar() {
   const {
     activeSection,
     setActiveSection,
@@ -50,7 +50,7 @@ export function TitleBar() {
   };
 
   return (
-    <header className="h-12 shrink-0 flex items-center justify-between gap-4 px-3.5 border-b border-black/10 dark:border-white/[0.07] bg-white/90 dark:bg-[#0A0A10]/90 backdrop-blur-xl select-none z-30">
+    <header className="h-12 shrink-0 flex items-center justify-between gap-4 px-3.5 border-b border-black/10 dark:border-white/[0.07] bg-white dark:bg-[#0A0A10] select-none z-30">
       {/* Left: Brand & Section */}
       <div className="flex items-center gap-3 min-w-0">
         <button
@@ -143,4 +143,4 @@ export function TitleBar() {
       </div>
     </header>
   );
-}
+});

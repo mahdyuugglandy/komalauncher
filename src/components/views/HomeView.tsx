@@ -219,7 +219,7 @@ export function HomeView() {
         <button
           type="button"
           onClick={() => setActiveSection('play')}
-          className="text-start bg-white/80 dark:bg-[#12121B]/80 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer"
+          className="text-start bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Game Status</span>
@@ -237,7 +237,7 @@ export function HomeView() {
         <button
           type="button"
           onClick={() => setActiveSection('downloads')}
-          className="text-start bg-white/80 dark:bg-[#12121B]/80 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer"
+          className="text-start bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Download Queue</span>
@@ -253,7 +253,7 @@ export function HomeView() {
         <button
           type="button"
           onClick={() => setActiveSection('java-manager')}
-          className="text-start bg-white/80 dark:bg-[#12121B]/80 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer"
+          className="text-start bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>Recommended Runtime</span>
@@ -284,7 +284,7 @@ export function HomeView() {
           </div>
 
           {installedModpacks.length === 0 ? (
-            <div className="bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-8 text-center space-y-3">
+            <div className="bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-8 text-center space-y-3">
               <div className="w-11 h-11 rounded-xl bg-black/5 dark:bg-white/[0.06] flex items-center justify-center mx-auto text-slate-400">
                 <Package className="w-5 h-5" />
               </div>
@@ -313,7 +313,7 @@ export function HomeView() {
               {installedModpacks.slice(0, 4).map((pack) => (
                 <div
                   key={pack.id}
-                  className="bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-4 space-y-2"
+                  className="bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-4 space-y-2"
                 >
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {pack.loader} · <span className="font-mono">{pack.mcVersion}</span>
@@ -347,7 +347,7 @@ export function HomeView() {
             </button>
           </div>
 
-          <div className="bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl divide-y divide-black/5 dark:divide-white/[0.06]">
+          <div className="bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl divide-y divide-black/5 dark:divide-white/[0.06]">
             {servers.length === 0 ? (
               <div className="p-8 text-center space-y-2">
                 <Server className="w-5 h-5 mx-auto text-slate-400" />
@@ -419,7 +419,7 @@ export function HomeView() {
               key={item.id}
               type="button"
               onClick={() => setActiveSection('news')}
-              className="text-start bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl overflow-hidden hover:border-white/25 transition-colors cursor-pointer"
+              className="text-start bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl overflow-hidden hover:border-white/25 transition-colors cursor-pointer"
             >
               {item.imageUrl && (
                 <div className="aspect-[16/9] overflow-hidden bg-[#181826]">

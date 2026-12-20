@@ -1,3 +1,4 @@
+import { fetchCloudNews, fetchCloudReleases } from './cloudService';
 import type { LauncherRelease, NewsArticle, WebUser } from './types';
 
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '')
@@ -79,11 +80,17 @@ async function requestJson<T>(
 
 export async function fetchReleases(): Promise<{
   items: LauncherRelease[];
-  source: 'api' | 'static';
+  source: 'cloud' | 'api' | 'static';
 }> {
-  const apiRes = await requestJson<LauncherRelease[]>('/api/launcher/releases');
-  if (apiRes.ok && Array.isArray(apiRes.data) && apiRes.data.length > 0) {
-    return { items: apiRes.data, source: 'api' };
+  const cloudItems = await fetchCloudReleases();
+  if (cloudItems.length > 0) {
+    return { items: cloudItems, source: 'cloud' };
+  }
+  if (isExternalApiConfigured()) {
+    const apiRes = await requestJson<LauncherRelease[]>('/api/launcher/releases');
+    if (apiRes.ok && Array.isArray(apiRes.data) && apiRes.data.length > 0) {
+      return { items: apiRes.data, source: 'api' };
+    }
   }
   try {
     const staticRes = await fetch('./data/releases.json', { cache: 'no-cache' });
@@ -99,11 +106,17 @@ export async function fetchReleases(): Promise<{
 
 export async function fetchNews(): Promise<{
   items: NewsArticle[];
-  source: 'api' | 'static';
+  source: 'cloud' | 'api' | 'static';
 }> {
-  const apiRes = await requestJson<NewsArticle[]>('/api/news');
-  if (apiRes.ok && Array.isArray(apiRes.data) && apiRes.data.length > 0) {
-    return { items: apiRes.data, source: 'api' };
+  const cloudItems = await fetchCloudNews();
+  if (cloudItems.length > 0) {
+    return { items: cloudItems, source: 'cloud' };
+  }
+  if (isExternalApiConfigured()) {
+    const apiRes = await requestJson<NewsArticle[]>('/api/news');
+    if (apiRes.ok && Array.isArray(apiRes.data) && apiRes.data.length > 0) {
+      return { items: apiRes.data, source: 'api' };
+    }
   }
   try {
     const staticRes = await fetch('./data/news.json', { cache: 'no-cache' });

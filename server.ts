@@ -67,6 +67,13 @@ interface NewsRecord {
   pinned: boolean;
 }
 
+interface MaintenanceState {
+  maintenance: boolean;
+  maintenanceMessage: string;
+  estimatedReturn: string;
+  minimumVersion: string;
+}
+
 interface ServerStore {
   users: StoredUser[];
   sessions: StoredSession[];
@@ -74,6 +81,7 @@ interface ServerStore {
   releases: ReleaseRecord[];
   news: NewsRecord[];
   adminClaimed: boolean;
+  maintenanceState?: MaintenanceState;
 }
 
 interface AuthedRequest extends Request {
@@ -85,6 +93,7 @@ const DATA_DIR = path.resolve(__dirname, '.koma-server-data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
 const SEED_RELEASES_PATH = path.resolve(__dirname, 'public', 'data', 'releases.json');
 const SEED_NEWS_PATH = path.resolve(__dirname, 'public', 'data', 'news.json');
+const SEED_MANIFEST_PATH = path.resolve(__dirname, 'public', 'data', 'manifest.json');
 
 const ENV_ADMIN_PASSWORD = (process.env.KOMA_ADMIN_PASSWORD || '').trim();
 const ENV_ADMIN_EMAIL = (process.env.KOMA_ADMIN_EMAIL || 'admin@koma.local').trim().toLowerCase();
@@ -188,6 +197,12 @@ function loadStore(): ServerStore {
     releases: Array.isArray(loaded.releases) && loaded.releases.length > 0 ? loaded.releases : seedReleases,
     news: Array.isArray(loaded.news) && loaded.news.length > 0 ? loaded.news : seedNews,
     adminClaimed: Boolean(loaded.adminClaimed),
+    maintenanceState: loaded.maintenanceState || {
+      maintenance: false,
+      maintenanceMessage: '',
+      estimatedReturn: '',
+      minimumVersion: '1.0.0',
+    },
   };
 
   // Optional env-configured admin account always overrides any fallback claim
@@ -598,6 +613,98 @@ app.get('/api/launcher/releases/latest', (_req, res) => {
 
 app.get('/api/launcher/releases', (_req, res) => {
   res.json(sortReleases(store.releases));
+});
+
+// --- Public Launcher Status, Maintenance & Differential Manifest ---
+app.get('/api/launcher/status', (_req, res) => {
+  const latest = sortReleases(store.releases)[0] || null;
+  const m = store.maintenanceState || {
+    maintenance: false,
+    maintenanceMessage: '',
+    estimatedReturn: '',
+    minimumVersion: '1.0.0',
+  };
+  res.json({
+    online: true,
+    apiVersion: '1.0.0',
+    maintenance: Boolean(m.maintenance),
+    maintenanceMessage: m.maintenanceMessage || '',
+    estimatedReturn: m.estimatedReturn || '',
+    latestVersion: latest?.version || '1.0.0',
+    minimumVersion: m.minimumVersion || '1.0.0',
+    serverTime: new Date().toISOString(),
+  });
+});
+
+app.get('/api/launcher/maintenance', (_req, res) => {
+  const m = store.maintenanceState || {
+    maintenance: false,
+    maintenanceMessage: '',
+    estimatedReturn: '',
+    minimumVersion: '1.0.0',
+  };
+  res.json({
+    maintenance: Boolean(m.maintenance),
+    maintenanceMessage: m.maintenanceMessage || '',
+    estimatedReturn: m.estimatedReturn || '',
+    minimumVersion: m.minimumVersion || '1.0.0',
+  });
+});
+
+app.get('/api/launcher/manifest', (_req, res) => {
+  const latest = sortReleases(store.releases)[0] || null;
+  const m = store.maintenanceState || {
+    maintenance: false,
+    maintenanceMessage: '',
+    estimatedReturn: '',
+    minimumVersion: '1.0.0',
+  };
+  const fileManifest = readJsonFile<Record<string, unknown> | null>(SEED_MANIFEST_PATH, null);
+  if (fileManifest && typeof fileManifest === 'object') {
+    res.json({
+      ...fileManifest,
+      maintenance: Boolean(m.maintenance || fileManifest.maintenance),
+      maintenanceMessage: m.maintenance ? m.maintenanceMessage : String(fileManifest.maintenanceMessage || ''),
+      estimatedReturn: m.maintenance ? m.estimatedReturn : String(fileManifest.estimatedReturn || ''),
+      minimumVersion: m.minimumVersion || String(fileManifest.minimumVersion || '1.0.0'),
+    });
+    return;
+  }
+  res.json({
+    version: latest?.version || '1.0.0',
+    minimumVersion: m.minimumVersion || '1.0.0',
+    channel: latest?.channel || 'stable',
+    releaseDate: latest?.releaseDate || todayIso(),
+    mandatory: Boolean(latest?.mandatory),
+    maintenance: Boolean(m.maintenance),
+    maintenanceMessage: m.maintenanceMessage || '',
+    estimatedReturn: m.estimatedReturn || '',
+    releaseNotes: latest?.changelog || [],
+    fullInstallerUrl: latest?.downloadUrl || '',
+    fullInstallerSha256: latest?.sha256 || '',
+    fullInstallerSize: latest?.fileSizeBytes || 0,
+    files: [],
+    signature: '',
+  });
+});
+
+app.put('/api/admin/maintenance', requireAdmin, (req: AuthedRequest, res) => {
+  const maintenance = Boolean(req.body?.maintenance);
+  const maintenanceMessage = sanitizeText(req.body?.maintenanceMessage, 320);
+  const estimatedReturn = sanitizeText(req.body?.estimatedReturn, 80);
+  const minVerRaw = sanitizeText(req.body?.minimumVersion, 32);
+  const minimumVersion = /^\d+\.\d+\.\d+$/.test(minVerRaw)
+    ? minVerRaw
+    : (store.maintenanceState?.minimumVersion || '1.0.0');
+
+  store.maintenanceState = {
+    maintenance,
+    maintenanceMessage,
+    estimatedReturn,
+    minimumVersion,
+  };
+  saveStore();
+  res.json({ ok: true, maintenanceState: store.maintenanceState });
 });
 
 // --- Public News ---

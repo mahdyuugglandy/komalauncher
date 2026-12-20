@@ -41,14 +41,14 @@ export const NAV_ITEMS: { id: NavSectionId; label: string; faLabel: string; icon
   { id: 'about', label: 'About KOMA', faLabel: 'درباره کما', icon: Info },
 ];
 
-export function Sidebar() {
+export const Sidebar = React.memo(function Sidebar() {
   const { activeSection, setActiveSection, settings, activeAccount, downloads } = useLauncher();
   const collapsed = settings.sidebarCollapsed;
   const activeDownloads = downloads.filter((d) => d.status === 'downloading').length;
 
   return (
     <aside
-      className={`shrink-0 flex flex-col border-e border-black/10 dark:border-white/[0.07] bg-white/85 dark:bg-[#0C0C13]/85 backdrop-blur-xl transition-[width] duration-200 select-none ${
+      className={`shrink-0 flex flex-col border-e border-black/10 dark:border-white/[0.07] bg-white dark:bg-[#0C0C13] transition-[width] duration-150 select-none ${
         collapsed ? 'w-[68px]' : 'w-[228px]'
       }`}
     >
@@ -64,7 +64,7 @@ export function Sidebar() {
               type="button"
               onClick={() => setActiveSection(item.id)}
               title={displayLabel}
-              className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 cursor-pointer whitespace-nowrap ${
+              className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 collapsed ? 'justify-center' : ''
               } ${
                 isActive
@@ -148,4 +148,4 @@ export function Sidebar() {
       </button>
     </aside>
   );
-}
+});

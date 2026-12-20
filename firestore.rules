@@ -1,0 +1,309 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Helpers
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedEmail()
+        && request.auth.token.email == 'baharlomohamadmahdi@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        isBootstrappedOwner() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'username', 'email', 'role', 'createdAtFa', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'email', 'role', 'createdAtFa', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 60
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['USER', 'ADMIN']
+        && data.createdAtFa is string && data.createdAtFa.size() >= 1 && data.createdAtFa.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRelease(data) {
+      return data.keys().hasAll([
+          'id', 'version', 'name', 'channel', 'releaseDate', 'releaseDateFa',
+          'fileName', 'fileSizeBytes', 'fileSizeLabel', 'os', 'downloadUrl',
+          'sha256', 'mandatory', 'isLatest', 'changelog', 'authorUid',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'version', 'name', 'channel', 'releaseDate', 'releaseDateFa',
+          'fileName', 'fileSizeBytes', 'fileSizeLabel', 'os', 'downloadUrl',
+          'sha256', 'mandatory', 'isLatest', 'changelog', 'authorUid',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
+        && data.version.matches('^[0-9]+\\.[0-9]+\\.[0-9]+([\\-+][a-zA-Z0-9._]+)?$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.channel in ['stable', 'beta']
+        && data.releaseDate is string && data.releaseDate.size() >= 1 && data.releaseDate.size() <= 32
+        && data.releaseDateFa is string && data.releaseDateFa.size() >= 1 && data.releaseDateFa.size() <= 60
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 10737418240
+        && data.fileSizeLabel is string && data.fileSizeLabel.size() <= 80
+        && data.os is string && data.os.size() >= 1 && data.os.size() <= 80
+        && data.downloadUrl is string && data.downloadUrl.size() >= 8 && data.downloadUrl.size() <= 500
+        && data.downloadUrl.matches('^https?://.+')
+        && data.sha256 is string && data.sha256.size() <= 128
+        && data.mandatory is bool
+        && data.isLatest is bool
+        && data.changelog is list && data.changelog.size() <= 40
+        && (data.changelog.size() == 0 || (data.changelog[0] is string && data.changelog[0].size() <= 300))
+        && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNews(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'title', 'category', 'author', 'date', 'dateFa',
+          'readTime', 'imageUrl', 'summary', 'content', 'pinned',
+          'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'title', 'category', 'author', 'date', 'dateFa',
+          'readTime', 'imageUrl', 'summary', 'content', 'pinned',
+          'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 120
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 80
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 32
+        && data.dateFa is string && data.dateFa.size() >= 1 && data.dateFa.size() <= 60
+        && data.readTime is string && data.readTime.size() >= 1 && data.readTime.size() <= 40
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && (data.imageUrl == '' || data.imageUrl.matches('^https?://.+') || data.imageUrl.matches('^\\./.+'))
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.content is list && data.content.size() >= 1 && data.content.size() <= 60
+        && data.content[0] is string && data.content[0].size() <= 4000
+        && data.pinned is bool
+        && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStatusSettings(data) {
+      return data.keys().hasAll([
+          'online', 'maintenance', 'maintenanceMessage', 'estimatedReturn',
+          'latestVersion', 'minimumVersion', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'online', 'maintenance', 'maintenanceMessage', 'estimatedReturn',
+          'latestVersion', 'minimumVersion', 'updatedBy', 'updatedAt'
+        ])
+        && data.online is bool
+        && data.maintenance is bool
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300
+        && data.estimatedReturn is string && data.estimatedReturn.size() <= 80
+        && data.latestVersion is string && data.latestVersion.size() >= 1 && data.latestVersion.size() <= 32
+        && data.minimumVersion is string && data.minimumVersion.size() >= 1 && data.minimumVersion.size() <= 32
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collections
+    // ---------------------------------------------------------
+
+    // User Profiles (PII-isolated: owner or admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && isOwner(userId)
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().role == 'USER'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isVerifiedEmail()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdAtFa == existing().createdAtFa
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'updatedAt'])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // Trusted RBAC Admin Allowlist
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(adminUid)
+        && isValidAdminGrant(incoming())
+        && incoming().uid == adminUid
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // Public Launcher Releases (Public Read, Admin-Only Write)
+    match /releases/{releaseId} {
+      allow get: if isValidId(releaseId);
+      allow list: if true;
+
+      allow create: if isSignedIn()
+        && isValidId(releaseId)
+        && isValidRelease(incoming())
+        && incoming().id == releaseId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(releaseId)
+        && isValidRelease(incoming())
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['isLatest', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'version', 'name', 'channel', 'releaseDate', 'releaseDateFa',
+            'fileName', 'fileSizeBytes', 'fileSizeLabel', 'os', 'downloadUrl',
+            'sha256', 'mandatory', 'isLatest', 'changelog', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(releaseId) && isAdmin();
+    }
+
+    // Public Website News (Public Read, Admin-Only Write)
+    match /news/{newsId} {
+      allow get: if isValidId(newsId);
+      allow list: if true;
+
+      allow create: if isSignedIn()
+        && isValidId(newsId)
+        && isValidNews(incoming())
+        && incoming().id == newsId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(newsId)
+        && isValidNews(incoming())
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'category', 'author', 'date', 'dateFa',
+          'readTime', 'imageUrl', 'summary', 'content', 'pinned', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(newsId) && isAdmin();
+    }
+
+    // Public Launcher Status & Maintenance Config (Admin-Only Write)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'status';
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'status'
+        && isValidStatusSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'status'
+        && isValidStatusSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'online', 'maintenance', 'maintenanceMessage', 'estimatedReturn',
+          'latestVersion', 'minimumVersion', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

@@ -5,12 +5,15 @@ import com.koma.launcher.app.ApplicationContext;
 import com.koma.launcher.java.JavaDetector;
 import com.koma.launcher.models.LauncherData;
 import com.koma.launcher.models.LauncherSettings;
+import com.koma.launcher.services.BootstrapperService;
+import com.koma.launcher.services.DifferentialUpdateService;
 import com.koma.launcher.services.LauncherService;
 import com.koma.launcher.services.MicrosoftAuthService;
 import com.koma.launcher.services.MinecraftProcessRunner;
 import com.koma.launcher.services.MinecraftServerPinger;
 import com.koma.launcher.services.MojangAndModrinthClient;
 import com.koma.launcher.services.RealDownloadManager;
+import com.koma.launcher.services.SystemMetricsService;
 import com.koma.launcher.services.UpdateService;
 import com.koma.launcher.ui.notifications.NotificationManager;
 import com.koma.launcher.utils.FileUtils;
@@ -40,6 +43,9 @@ public final class KomaWebBridge {
     private final ApplicationContext context;
     private final LauncherService launcherService;
     private final UpdateService updateService;
+    private final DifferentialUpdateService diffUpdateService;
+    private final BootstrapperService bootstrapperService;
+    private final SystemMetricsService metricsService;
     private final Runnable onMinimize;
     private final Runnable onToggleMaximize;
     private final Runnable onClose;
@@ -57,6 +63,14 @@ public final class KomaWebBridge {
         this.context = context;
         this.launcherService = context.getLauncherService();
         this.updateService = new UpdateService(context.getAppPaths(), context.getLogManager());
+        this.diffUpdateService = new DifferentialUpdateService(context.getAppPaths(), context.getLogManager());
+        this.bootstrapperService = new BootstrapperService(
+            context.getAppPaths(),
+            this.launcherService,
+            this.diffUpdateService,
+            context.getLogManager()
+        );
+        this.metricsService = new SystemMetricsService();
         this.onMinimize = onMinimize;
         this.onToggleMaximize = onToggleMaximize;
         this.onClose = onClose;
@@ -75,7 +89,7 @@ public final class KomaWebBridge {
     public String getLauncherInfo() {
         Map<String, Object> info = new LinkedHashMap<>();
         info.put("name", "KOMA Launcher");
-        info.put("version", "1.0.0");
+        info.put("version", UpdateService.CURRENT_VERSION);
         info.put("runtime", "javafx-webview");
         info.put("javaVersion", System.getProperty("java.version", "21"));
         info.put("osName", System.getProperty("os.name", "Windows"));
@@ -128,6 +142,8 @@ public final class KomaWebBridge {
         uiSettings.put("fpsLimit", s.getFpsLimit());
         uiSettings.put("msClientId", s.getMsClientId());
         uiSettings.put("updateManifestUrl", s.getUpdateManifestUrl());
+        uiSettings.put("updateStatusUrl", s.getUpdateStatusUrl());
+        uiSettings.put("developerMode", s.isDeveloperMode());
 
         if (d.installations != null) {
             boolean migrated = false;
@@ -240,6 +256,12 @@ public final class KomaWebBridge {
             }
             if (node.has("updateManifestUrl") && node.get("updateManifestUrl").isTextual()) {
                 s.setUpdateManifestUrl(node.get("updateManifestUrl").asText());
+            }
+            if (node.has("updateStatusUrl") && node.get("updateStatusUrl").isTextual()) {
+                s.setUpdateStatusUrl(node.get("updateStatusUrl").asText());
+            }
+            if (node.has("developerMode") && node.get("developerMode").isBoolean()) {
+                s.setDeveloperMode(node.get("developerMode").asBoolean());
             }
             launcherService.getDownloadManager().configure(s.getDownloadRetryCount(), s.getBandwidthLimitMbps());
             launcherService.getDownloadManager().setConcurrency(s.getDownloadConcurrency());
@@ -940,7 +962,34 @@ public final class KomaWebBridge {
         String url = (optionalUrl != null && !optionalUrl.isBlank())
             ? optionalUrl.trim()
             : context.getSettingsManager().getSettings().getUpdateManifestUrl();
+        if (url == null || url.isBlank()) {
+            url = UpdateService.DEFAULT_MANIFEST_URL;
+        }
         return JsonUtils.toJson(updateService.checkForUpdates(url));
+    }
+
+    public void checkForUpdatesAsync(String optionalUrl) {
+        String url = (optionalUrl != null && !optionalUrl.isBlank())
+            ? optionalUrl.trim()
+            : context.getSettingsManager().getSettings().getUpdateManifestUrl();
+        final String targetUrl = (url == null || url.isBlank()) ? UpdateService.DEFAULT_MANIFEST_URL : url;
+        Thread.ofVirtual().name("koma-update-check").start(() -> {
+            UpdateService.UpdateInfo info = updateService.checkForUpdates(targetUrl);
+            if (info.updateAvailable) {
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("currentVersion", info.currentVersion);
+                payload.put("latestVersion", info.latestVersion);
+                payload.put("mandatory", info.mandatory);
+                payload.put("fileSizeLabel", info.fileSizeLabel);
+                payload.put("name", info.name);
+                emitEvent("update-available", payload);
+                context.getNotificationManager().show(
+                    "Update Available",
+                    "KOMA Launcher " + info.latestVersion + " is available. Open About to update.",
+                    NotificationManager.Type.INFO
+                );
+            }
+        });
     }
 
     public boolean downloadUpdate() {
@@ -962,6 +1011,54 @@ public final class KomaWebBridge {
             emitEvent("update-error", Map.of("status", "error", "error", String.valueOf(e.getMessage())));
             return false;
         }
+    }
+
+    // --- Startup Bootstrapper, Differential Updater & System Metrics ---
+
+    public void runBootstrapChecks(String optionalManifestUrl, String optionalStatusUrl) {
+        LauncherSettings s = context.getSettingsManager().getSettings();
+        String manifestUrl = (optionalManifestUrl != null && !optionalManifestUrl.isBlank())
+            ? optionalManifestUrl.trim()
+            : DifferentialUpdateService.DEFAULT_MANIFEST_URL;
+        String statusUrl = (optionalStatusUrl != null && !optionalStatusUrl.isBlank())
+            ? optionalStatusUrl.trim()
+            : s.getUpdateStatusUrl();
+        diffUpdateService.configure(s.getDownloadConcurrency(), s.getDownloadRetryCount());
+        bootstrapperService.runChecksAsync(manifestUrl, statusUrl, this::emitEvent);
+    }
+
+    public String checkDifferentialUpdates(String optionalManifestUrl, boolean forceRehash) {
+        LauncherSettings s = context.getSettingsManager().getSettings();
+        String manifestUrl = (optionalManifestUrl != null && !optionalManifestUrl.isBlank())
+            ? optionalManifestUrl.trim()
+            : DifferentialUpdateService.DEFAULT_MANIFEST_URL;
+        diffUpdateService.configure(s.getDownloadConcurrency(), s.getDownloadRetryCount());
+        return JsonUtils.toJson(diffUpdateService.computeUpdatePlan(manifestUrl, forceRehash));
+    }
+
+    public boolean startDifferentialUpdate() {
+        return diffUpdateService.startUpdateAsync(this::emitEvent);
+    }
+
+    public void cancelDifferentialUpdate() {
+        diffUpdateService.cancelDownload();
+    }
+
+    public boolean installDifferentialUpdateAndRestart() {
+        try {
+            boolean scheduled = diffUpdateService.scheduleInstallAfterExit();
+            if (scheduled) {
+                Platform.runLater(onClose);
+            }
+            return scheduled;
+        } catch (Exception e) {
+            emitEvent("update-error", Map.of("status", "error", "error", String.valueOf(e.getMessage())));
+            return false;
+        }
+    }
+
+    public String getSystemMetrics() {
+        return JsonUtils.toJson(metricsService.snapshot());
     }
 
     private String resolveMsClientId() {

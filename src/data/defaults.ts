@@ -72,6 +72,9 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
   gcType: 'G1GC',
   vsync: true,
   fpsLimit: 165,
+  updateManifestUrl: 'https://mahdyuugglandy.github.io/komalauncher/data/releases.json',
+  updateStatusUrl: 'https://mahdyuugglandy.github.io/komalauncher/data/status.json',
+  developerMode: false,
 };
 
 // Clean slate: no pre-populated test/mock user data

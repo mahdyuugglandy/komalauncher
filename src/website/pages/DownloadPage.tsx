@@ -5,7 +5,7 @@ import { safeExternalHref } from '../api';
 
 interface DownloadPageProps {
   releases: LauncherRelease[];
-  source: 'api' | 'static';
+  source: 'cloud' | 'api' | 'static';
 }
 
 export function DownloadPage({ releases, source }: DownloadPageProps) {
@@ -35,7 +35,12 @@ export function DownloadPage({ releases, source }: DownloadPageProps) {
     <div className="max-w-5xl mx-auto px-5 sm:px-8 py-14 space-y-12">
       <div className="space-y-3">
         <p className="text-xs text-purple-300/90 font-medium">
-          توزیع رسمی از طریق GitHub Releases · {source === 'api' ? 'متصل به API' : 'حالت استاتیک'}
+          توزیع رسمی از طریق GitHub Releases ·{' '}
+          {source === 'cloud'
+            ? 'همگام‌سازی ابری فعال'
+            : source === 'api'
+              ? 'متصل به API'
+              : 'نسخه پایه استاتیک'}
         </p>
         <h1 className="text-3xl sm:text-4xl font-bold text-white">دانلود KOMA Launcher</h1>
         <p className="text-sm sm:text-base text-slate-400 max-w-2xl leading-relaxed">

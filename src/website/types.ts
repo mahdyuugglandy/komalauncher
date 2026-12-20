@@ -7,6 +7,7 @@ export interface WebUser {
   role: UserRole;
   createdAt: string;
   createdAtFa: string;
+  provider?: 'google' | 'api';
 }
 
 export interface LauncherRelease {
@@ -40,6 +41,15 @@ export interface NewsArticle {
   summary: string;
   content: string[];
   pinned: boolean;
+}
+
+export interface SiteStatusConfig {
+  online: boolean;
+  maintenance: boolean;
+  maintenanceMessage: string;
+  estimatedReturn: string;
+  latestVersion: string;
+  minimumVersion: string;
 }
 
 export type WebsiteRoute =

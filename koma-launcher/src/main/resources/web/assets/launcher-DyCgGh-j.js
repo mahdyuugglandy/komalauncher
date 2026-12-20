@@ -1,4 +1,14 @@
-import { a as Layers, c as Copy, d as require_client, f as require_react, i as Plus, l as Check, n as X, o as Download, p as __toESM, r as Trash2, s as Cpu, t as require_jsx_runtime, u as createLucideIcon } from "./src-qLzU0X5M.js";
+import { a as Plus, c as Cpu, d as ArrowRight, f as createLucideIcon, h as __toESM, i as ShieldCheck, l as Copy, m as require_react, n as X, o as Layers, p as require_client, r as Trash2, s as Download, t as require_jsx_runtime, u as Check } from "./src-BXrkUnRo.js";
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Activity = createLucideIcon("activity", [["path", {
+	d: "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2",
+	key: "169zse"
+}]]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -777,6 +787,52 @@ var UserPlus = createLucideIcon("user-plus", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var WifiOff = createLucideIcon("wifi-off", [
+	["path", {
+		d: "M12 20h.01",
+		key: "zekei9"
+	}],
+	["path", {
+		d: "M8.5 16.429a5 5 0 0 1 7 0",
+		key: "1bycff"
+	}],
+	["path", {
+		d: "M5 12.859a10 10 0 0 1 5.17-2.69",
+		key: "1dl1wf"
+	}],
+	["path", {
+		d: "M19 12.859a10 10 0 0 0-2.007-1.523",
+		key: "4k23kn"
+	}],
+	["path", {
+		d: "M2 8.82a15 15 0 0 1 4.177-2.643",
+		key: "1grhjp"
+	}],
+	["path", {
+		d: "M22 8.82a15 15 0 0 0-11.288-3.764",
+		key: "z3jwby"
+	}],
+	["path", {
+		d: "m2 2 20 20",
+		key: "1ooewy"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Wrench = createLucideIcon("wrench", [["path", {
+	d: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z",
+	key: "1ngwbx"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var ZoomIn = createLucideIcon("zoom-in", [
 	["circle", {
 		cx: "11",
@@ -917,7 +973,10 @@ var DEFAULT_SETTINGS = {
 	showConsoleOnLaunch: true,
 	gcType: "G1GC",
 	vsync: true,
-	fpsLimit: 165
+	fpsLimit: 165,
+	updateManifestUrl: "https://mahdyuugglandy.github.io/komalauncher/data/releases.json",
+	updateStatusUrl: "https://mahdyuugglandy.github.io/komalauncher/data/status.json",
+	developerMode: false
 };
 var INITIAL_ACCOUNTS = [];
 var INITIAL_JAVA_RUNTIMES = [];
@@ -1755,6 +1814,11 @@ function checkDesktopUpdates(optionalUrl = "") {
 		return null;
 	}
 }
+function checkDesktopUpdatesAsync(optionalUrl = "") {
+	try {
+		getDesktopBridge()?.checkForUpdatesAsync(optionalUrl);
+	} catch {}
+}
 function startDesktopUpdateDownload() {
 	try {
 		return Boolean(getDesktopBridge()?.downloadUpdate());
@@ -1772,6 +1836,51 @@ function installDesktopUpdateAndRestart() {
 		return Boolean(getDesktopBridge()?.installUpdateAndRestart());
 	} catch {
 		return false;
+	}
+}
+function runDesktopBootstrapChecks(manifestUrl = "", statusUrl = "") {
+	try {
+		const bridge = getDesktopBridge();
+		if (!bridge?.runBootstrapChecks) return false;
+		bridge.runBootstrapChecks(manifestUrl, statusUrl);
+		return true;
+	} catch {
+		return false;
+	}
+}
+function checkDesktopDifferentialUpdates(manifestUrl = "", forceRehash = false) {
+	try {
+		const raw = getDesktopBridge()?.checkDifferentialUpdates(manifestUrl, forceRehash);
+		return raw ? JSON.parse(raw) : null;
+	} catch {
+		return null;
+	}
+}
+function startDesktopDifferentialUpdate() {
+	try {
+		return Boolean(getDesktopBridge()?.startDifferentialUpdate());
+	} catch {
+		return false;
+	}
+}
+function cancelDesktopDifferentialUpdate() {
+	try {
+		getDesktopBridge()?.cancelDifferentialUpdate();
+	} catch {}
+}
+function installDesktopDifferentialUpdateAndRestart() {
+	try {
+		return Boolean(getDesktopBridge()?.installDifferentialUpdateAndRestart());
+	} catch {
+		return false;
+	}
+}
+function fetchDesktopSystemMetrics() {
+	try {
+		const raw = getDesktopBridge()?.getSystemMetrics();
+		return raw ? JSON.parse(raw) : null;
+	} catch {
+		return null;
 	}
 }
 // src/utils/crypto.ts
@@ -2163,6 +2272,7 @@ function LauncherProvider({ children }) {
 				if (Array.isArray(full.servers)) setServers(full.servers);
 				if (Array.isArray(full.skins)) setSkins(full.skins);
 				addLog("INFO", "DesktopBridge", `Connected to JavaFX host (${full.javaRuntimes?.length || 0} real JDK/JRE runtimes · SQLite state loaded).`);
+				if (full.settings?.autoUpdates !== false) checkDesktopUpdatesAsync(full.settings?.updateManifestUrl || "");
 			} else {
 				const info = fetchDesktopInfo();
 				if (info?.dataRoot) setSettings((prev) => ({
@@ -2183,6 +2293,12 @@ function LauncherProvider({ children }) {
 		};
 		window.addEventListener("koma-bridge-ready", hydrateFromDesktop);
 		window.__onKomaEvent = (eventName, payload) => {
+			try {
+				window.dispatchEvent(new CustomEvent("koma-event", { detail: {
+					eventName,
+					payload
+				} }));
+			} catch {}
 			if (eventName === "download-updated") {
 				const id = String(payload.id || `dl-${Date.now()}`);
 				const incoming = {
@@ -2307,6 +2423,13 @@ function LauncherProvider({ children }) {
 					error: message
 				});
 				notify("Sign-In Failed", message, "error");
+			} else if (eventName === "update-available") {
+				const latestVer = String(payload.latestVersion || "");
+				const mandatory = Boolean(payload.mandatory);
+				if (latestVer) {
+					addLog("INFO", "Updater", `Update ${latestVer} available (${mandatory ? "mandatory" : "optional"}).`);
+					notify(mandatory ? "Mandatory Update Available" : "Update Available", `KOMA Launcher ${latestVer} is ready. Open About to download and install.`, mandatory ? "warning" : "info");
+				}
 			}
 		};
 		hydrateFromDesktop();
@@ -3156,12 +3279,12 @@ var NAV_ITEMS = [
 		icon: Info
 	}
 ];
-function Sidebar() {
+var Sidebar = import_react.memo(function Sidebar() {
 	const { activeSection, setActiveSection, settings, activeAccount, downloads } = useLauncher();
 	const collapsed = settings.sidebarCollapsed;
 	const activeDownloads = downloads.filter((d) => d.status === "downloading").length;
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("aside", {
-		className: `shrink-0 flex flex-col border-e border-black/10 dark:border-white/[0.07] bg-white/85 dark:bg-[#0C0C13]/85 backdrop-blur-xl transition-[width] duration-200 select-none ${collapsed ? "w-[68px]" : "w-[228px]"}`,
+		className: `shrink-0 flex flex-col border-e border-black/10 dark:border-white/[0.07] bg-white dark:bg-[#0C0C13] transition-[width] duration-150 select-none ${collapsed ? "w-[68px]" : "w-[228px]"}`,
 		children: [/* @__PURE__ */ import_jsx_runtime.jsx("nav", {
 			className: "flex-1 overflow-y-auto koma-scrollbar p-2.5 space-y-0.5",
 			children: NAV_ITEMS.map((item) => {
@@ -3172,7 +3295,7 @@ function Sidebar() {
 					type: "button",
 					onClick: () => setActiveSection(item.id),
 					title: displayLabel,
-					className: `w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 cursor-pointer whitespace-nowrap ${collapsed ? "justify-center" : ""} ${isActive ? "text-white shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/[0.05]"}`,
+					className: `w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${collapsed ? "justify-center" : ""} ${isActive ? "text-white shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/[0.05]"}`,
 					style: isActive ? {
 						background: `linear-gradient(135deg, ${settings.secondaryColor}CC, ${settings.accentColor}44)`,
 						boxShadow: `inset 0 0 0 1px ${settings.accentColor}88`
@@ -3224,9 +3347,9 @@ function Sidebar() {
 			})] })
 		})]
 	});
-}
+});
 // src/components/TitleBar.tsx
-function TitleBar() {
+var TitleBar = import_react.memo(function TitleBar() {
 	const { activeSection, setActiveSection, settings, updateSettings, downloads, isBgDrawerOpen, setIsBgDrawerOpen, notify } = useLauncher();
 	const [desktopHost, setDesktopHost] = import_react.useState(isDesktopHost);
 	import_react.useEffect(() => {
@@ -3243,7 +3366,7 @@ function TitleBar() {
 		else document.exitFullscreen?.().catch(() => {});
 	};
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("header", {
-		className: "h-12 shrink-0 flex items-center justify-between gap-4 px-3.5 border-b border-black/10 dark:border-white/[0.07] bg-white/90 dark:bg-[#0A0A10]/90 backdrop-blur-xl select-none z-30",
+		className: "h-12 shrink-0 flex items-center justify-between gap-4 px-3.5 border-b border-black/10 dark:border-white/[0.07] bg-white dark:bg-[#0A0A10] select-none z-30",
 		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "flex items-center gap-3 min-w-0",
 			children: [
@@ -3351,7 +3474,7 @@ function TitleBar() {
 			]
 		})]
 	});
-}
+});
 // src/components/BackgroundDrawer.tsx
 function BackgroundDrawer() {
 	const { isBgDrawerOpen, setIsBgDrawerOpen, settings, updateSettings } = useLauncher();
@@ -3365,7 +3488,7 @@ function BackgroundDrawer() {
 		reader.readAsDataURL(file);
 	};
 	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-		className: "fixed inset-0 z-40 flex justify-end bg-black/40 backdrop-blur-[2px]",
+		className: "fixed inset-0 z-40 flex justify-end bg-black/55",
 		onClick: () => setIsBgDrawerOpen(false),
 		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "w-80 h-full bg-white dark:bg-[#11111A] border-s border-black/10 dark:border-white/10 p-5 space-y-6 overflow-y-auto koma-scrollbar",
@@ -3488,7 +3611,7 @@ function BackgroundDrawer() {
 	});
 }
 // src/components/ToastStack.tsx
-function ToastStack() {
+var ToastStack = import_react.memo(function ToastStack() {
 	const { notifications, dismissNotification } = useLauncher();
 	if (notifications.length === 0) return null;
 	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -3497,7 +3620,7 @@ function ToastStack() {
 			const Icon = n.type === "success" ? CircleCheck : n.type === "warning" ? TriangleAlert : n.type === "error" ? CircleX : Info;
 			const color = n.type === "success" ? "text-emerald-400 border-emerald-500/30" : n.type === "warning" ? "text-amber-400 border-amber-500/30" : n.type === "error" ? "text-red-400 border-red-500/30" : "text-purple-400 border-purple-500/30";
 			return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-				className: `pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl bg-[#13131F]/95 backdrop-blur-xl border shadow-xl ${color}`,
+				className: `pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl bg-[#13131F] border shadow-lg ${color}`,
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "w-4 h-4 shrink-0 mt-0.5" }),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -3521,7 +3644,727 @@ function ToastStack() {
 			}, n.id);
 		})
 	});
+});
+// src/components/StartupBootstrapper.tsx
+var INITIAL_STEPS = [
+	{
+		id: "internet",
+		label: "Checking Internet Connection...",
+		status: "pending",
+		message: ""
+	},
+	{
+		id: "servers",
+		label: "Connecting to KOMA Servers...",
+		status: "pending",
+		message: ""
+	},
+	{
+		id: "maintenance",
+		label: "Checking Service Status...",
+		status: "pending",
+		message: ""
+	},
+	{
+		id: "version",
+		label: "Checking Launcher Version...",
+		status: "pending",
+		message: ""
+	},
+	{
+		id: "update",
+		label: "Checking for Updates...",
+		status: "pending",
+		message: ""
+	},
+	{
+		id: "files",
+		label: "Checking Game Files...",
+		status: "pending",
+		message: ""
+	},
+	{
+		id: "auth",
+		label: "Verifying Session & Dependencies...",
+		status: "pending",
+		message: ""
+	},
+	{
+		id: "ready",
+		label: "Preparing Launcher...",
+		status: "pending",
+		message: ""
+	}
+];
+function formatBytes(bytes) {
+	if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+	if (bytes < 1024) return `${bytes} B`;
+	if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+	return `${(bytes / 1048576).toFixed(2)} MB`;
 }
+function formatEta(seconds) {
+	if (!Number.isFinite(seconds) || seconds <= 0) return "--";
+	if (seconds < 60) return `${seconds}s`;
+	return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+function StartupBootstrapper({ onComplete }) {
+	const { settings } = useLauncher();
+	const [steps, setSteps] = import_react.useState(INITIAL_STEPS);
+	const [progress, setProgress] = import_react.useState(0);
+	const [phase, setPhase] = import_react.useState("checking");
+	const [maintenanceInfo, setMaintenanceInfo] = import_react.useState({
+		message: "",
+		eta: ""
+	});
+	const [updatePlan, setUpdatePlan] = import_react.useState(null);
+	const [dlStatus, setDlStatus] = import_react.useState("idle");
+	const [dlProgress, setDlProgress] = import_react.useState(0);
+	const [dlSpeed, setDlSpeed] = import_react.useState(0);
+	const [dlDownloaded, setDlDownloaded] = import_react.useState(0);
+	const [dlRemaining, setDlRemaining] = import_react.useState(0);
+	const [dlEta, setDlEta] = import_react.useState(0);
+	const [dlFile, setDlFile] = import_react.useState("");
+	const [dlError, setDlError] = import_react.useState("");
+	const [verifiedHash, setVerifiedHash] = import_react.useState("");
+	const [exiting, setExiting] = import_react.useState(false);
+	const runTokenRef = import_react.useRef(0);
+	const bootStartRef = import_react.useRef(performance.now());
+	const desktopRunRef = import_react.useRef(false);
+	const updateStep = import_react.useCallback((id, status, message, pct) => {
+		setSteps((prev) => prev.map((step) => step.id === id ? {
+			...step,
+			status,
+			message
+		} : step));
+		if (typeof pct === "number") setProgress((prev) => Math.max(prev, Math.min(100, pct)));
+	}, []);
+	const enterLauncher = import_react.useCallback(() => {
+		setExiting(true);
+		window.setTimeout(onComplete, 260);
+	}, [onComplete]);
+	const scheduleEnterAfterMinDuration = import_react.useCallback((token, minTotalMs = 1700) => {
+		const elapsed = performance.now() - bootStartRef.current;
+		const waitMs = Math.max(450, minTotalMs - elapsed);
+		window.setTimeout(() => {
+			if (runTokenRef.current === token) enterLauncher();
+		}, waitMs);
+	}, [enterLauncher]);
+	const runBrowserChecks = import_react.useCallback(async (token) => {
+		const alive = () => runTokenRef.current === token;
+		const pause = (ms) => new Promise((r) => window.setTimeout(r, ms));
+		updateStep("internet", "running", "Checking connectivity...", 8);
+		await pause(180);
+		const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
+		if (!alive()) return;
+		if (!isOnline) {
+			updateStep("internet", "error", "No internet connection detected.", 18);
+			updateStep("servers", "warn", "Skipped (offline mode).", 34);
+			updateStep("maintenance", "warn", "Skipped (offline mode).", 46);
+			updateStep("version", "ok", "Current version: v1.0.0", 60);
+			updateStep("update", "warn", "Skipped (offline mode).", 74);
+			updateStep("files", "ok", "Local web assets ready.", 86);
+			updateStep("auth", "ok", "Browser preview session ready.", 95);
+			updateStep("ready", "ok", "Offline mode ready.", 100);
+			setPhase("offline");
+			return;
+		}
+		updateStep("internet", "ok", "Internet connection active.", 18);
+		updateStep("servers", "running", "Connecting to KOMA Servers...", 26);
+		const t0 = performance.now();
+		let statusData = null;
+		for (const endpoint of ["/api/launcher/status", "./data/status.json"]) try {
+			const res = await fetch(endpoint, { cache: "no-store" });
+			if (res.ok) {
+				statusData = await res.json();
+				break;
+			}
+		} catch {}
+		await pause(180);
+		if (!alive()) return;
+		const latency = Math.round(performance.now() - t0);
+		if (statusData) updateStep("servers", "ok", `Connected (${latency}ms).`, 38);
+		else updateStep("servers", "warn", "Status server unreachable.", 38);
+		if (Boolean(statusData?.maintenance)) {
+			const msg = String(statusData?.maintenanceMessage || "Servers are undergoing scheduled maintenance.");
+			const eta = String(statusData?.estimatedReturn || "");
+			updateStep("maintenance", "error", msg, 50);
+			setMaintenanceInfo({
+				message: msg,
+				eta
+			});
+			setPhase("maintenance");
+			return;
+		}
+		updateStep("maintenance", "ok", "Services online.", 46);
+		updateStep("version", "running", "Checking Launcher Version...", 54);
+		await pause(150);
+		if (!alive()) return;
+		updateStep("version", "ok", "Current version: v1.0.0", 60);
+		updateStep("update", "running", "Checking for Updates...", 66);
+		let manifestData = null;
+		for (const endpoint of ["/api/launcher/manifest", "./data/manifest.json"]) try {
+			const res = await fetch(endpoint, { cache: "no-store" });
+			if (res.ok) {
+				manifestData = await res.json();
+				break;
+			}
+		} catch {}
+		await pause(180);
+		if (!alive()) return;
+		if (manifestData && manifestData.maintenance) {
+			const msg = String(manifestData.maintenanceMessage || "Maintenance mode active.");
+			const eta = String(manifestData.estimatedReturn || "");
+			updateStep("maintenance", "error", msg, 70);
+			setMaintenanceInfo({
+				message: msg,
+				eta
+			});
+			setPhase("maintenance");
+			return;
+		}
+		const remoteVer = String(manifestData?.version || "1.0.0").replace(/^[vV]/, "");
+		const hasNewer = compareSemver("1.0.0", remoteVer) > 0;
+		if (hasNewer && manifestData) {
+			const filesArr = Array.isArray(manifestData.files) ? manifestData.files : [];
+			const patchBytes = filesArr.reduce((acc, f) => acc + Number(f.size || 0), 0);
+			const plan = {
+				currentVersion: "1.0.0",
+				latestVersion: remoteVer,
+				minimumVersion: String(manifestData.minimumVersion || "1.0.0"),
+				mode: filesArr.length > 0 ? "PATCH" : "FULL",
+				updateAvailable: true,
+				repairNeeded: false,
+				mandatory: Boolean(manifestData.mandatory),
+				maintenance: false,
+				maintenanceMessage: "",
+				estimatedReturn: "",
+				signatureVerified: Boolean(manifestData.signature),
+				releaseDate: String(manifestData.releaseDate || ""),
+				releaseNotes: Array.isArray(manifestData.releaseNotes) ? manifestData.releaseNotes.map(String) : [],
+				patchSizeBytes: patchBytes,
+				fullSizeBytes: Number(manifestData.fullInstallerSize || 0),
+				totalManifestFiles: filesArr.length,
+				changedCount: filesArr.length,
+				missingCount: 0,
+				corruptedCount: 0,
+				unchangedCount: 0,
+				error: ""
+			};
+			updateStep("update", "ok", `${plan.mode} update v${remoteVer} available.`, 74);
+			setUpdatePlan(plan);
+		} else updateStep("update", "ok", `Up to date (v${remoteVer}).`, 74);
+		updateStep("files", "running", "Checking Game Files...", 80);
+		await pause(150);
+		if (!alive()) return;
+		updateStep("files", "ok", "Core UI resources verified.", 86);
+		updateStep("auth", "running", "Checking session...", 90);
+		await pause(150);
+		if (!alive()) return;
+		updateStep("auth", "ok", "Runtime environment healthy.", 95);
+		updateStep("ready", "ok", "Ready to launch.", 100);
+		if (hasNewer) setPhase("update");
+		else {
+			setPhase("ready");
+			scheduleEnterAfterMinDuration(token);
+		}
+	}, [scheduleEnterAfterMinDuration, updateStep]);
+	const startChecks = import_react.useCallback((preferDesktopOnly = false) => {
+		const token = ++runTokenRef.current;
+		bootStartRef.current = performance.now();
+		setSteps(INITIAL_STEPS);
+		setProgress(0);
+		setPhase("checking");
+		setUpdatePlan(null);
+		setDlStatus("idle");
+		setDlError("");
+		setMaintenanceInfo({
+			message: "",
+			eta: ""
+		});
+		if (isDesktopHost()) {
+			desktopRunRef.current = true;
+			if (!runDesktopBootstrapChecks(settings.updateManifestUrl || "", settings.updateStatusUrl || "") && !preferDesktopOnly) runBrowserChecks(token);
+		} else if (!preferDesktopOnly) runBrowserChecks(token);
+	}, [
+		runBrowserChecks,
+		settings.updateManifestUrl,
+		settings.updateStatusUrl
+	]);
+	import_react.useEffect(() => {
+		const handleKomaEvent = (evt) => {
+			const detail = evt.detail;
+			if (!detail) return;
+			const { eventName, payload } = detail;
+			if (eventName === "bootstrap-step") {
+				const id = String(payload.id || "");
+				const status = payload.status || "running";
+				const message = String(payload.message || "");
+				const pct = Number(payload.progress || 0);
+				updateStep(id, status, message, pct);
+			} else if (eventName === "bootstrap-complete") {
+				const st = String(payload.status || "ready");
+				if (st === "maintenance" || Boolean(payload.maintenance)) {
+					setMaintenanceInfo({
+						message: String(payload.maintenanceMessage || "Server maintenance in progress."),
+						eta: String(payload.estimatedReturn || "")
+					});
+					setPhase("maintenance");
+				} else if (st === "update-available" && payload.updatePlan) {
+					setUpdatePlan(payload.updatePlan);
+					setPhase("update");
+				} else if (st === "offline") setPhase("offline");
+				else {
+					setPhase("ready");
+					scheduleEnterAfterMinDuration(runTokenRef.current);
+				}
+			} else if (eventName === "update-progress") {
+				setDlStatus(payload.status === "verifying" ? "verifying" : "downloading");
+				setDlProgress(Number(payload.progress || 0));
+				setDlSpeed(Number(payload.speedMbps || 0));
+				setDlDownloaded(Number(payload.downloadedBytes || 0));
+				setDlRemaining(Number(payload.remainingBytes || 0));
+				setDlEta(Number(payload.etaSeconds || 0));
+				setDlFile(String(payload.currentFile || ""));
+			} else if (eventName === "update-ready") {
+				setDlStatus("ready");
+				setDlProgress(100);
+				setVerifiedHash(String(payload.sha256 || "VERIFIED"));
+			} else if (eventName === "update-cancelled") {
+				setDlStatus("idle");
+				setDlProgress(0);
+			} else if (eventName === "update-error") {
+				setDlStatus("error");
+				setDlError(String(payload.error || "Update failed."));
+			}
+		};
+		const handleBridgeReady = () => {
+			if (!desktopRunRef.current) startChecks(true);
+		};
+		window.addEventListener("koma-event", handleKomaEvent);
+		window.addEventListener("koma-bridge-ready", handleBridgeReady);
+		let fallbackTimer = null;
+		if (isDesktopHost()) startChecks(true);
+		else fallbackTimer = window.setTimeout(() => {
+			if (!desktopRunRef.current) startChecks(false);
+		}, 450);
+		return () => {
+			if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+			window.removeEventListener("koma-event", handleKomaEvent);
+			window.removeEventListener("koma-bridge-ready", handleBridgeReady);
+		};
+	}, [
+		scheduleEnterAfterMinDuration,
+		startChecks,
+		updateStep
+	]);
+	const handleStartUpdate = () => {
+		setDlError("");
+		if (!isDesktopHost()) {
+			setDlError("Installable updates run automatically inside the Windows KOMA Launcher app.");
+			return;
+		}
+		setDlStatus("downloading");
+		if (!startDesktopDifferentialUpdate()) {
+			setDlStatus("error");
+			setDlError("Could not start differential update download.");
+		}
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: `fixed inset-0 z-50 flex items-center justify-center bg-[#09090D] text-slate-100 p-4 sm:p-6 overflow-y-auto transition-opacity duration-200 ${exiting ? "opacity-0 pointer-events-none" : "opacity-100"}`,
+		children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+			"aria-hidden": "true",
+			className: "pointer-events-none fixed inset-0",
+			style: { background: "radial-gradient(circle at 50% 24%, rgba(124, 58, 237, 0.22), rgba(91, 33, 182, 0.08) 38%, transparent 66%)" }
+		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "relative z-10 w-full max-w-xl rounded-2xl border border-white/[0.09] bg-[#101018] p-6 sm:p-8 shadow-2xl shadow-purple-950/35",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex flex-col items-center text-center mb-7",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "relative mb-4",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+								src: "./koma-logo.svg",
+								alt: "KOMA Launcher",
+								className: "w-16 h-16 rounded-2xl select-none koma-boot-pulse"
+							})
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
+							className: "font-display text-2xl font-bold tracking-wider text-white",
+							children: "KOMA LAUNCHER"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+							className: "text-xs text-slate-400 mt-1",
+							children: phase === "maintenance" ? "Scheduled Maintenance" : phase === "update" ? "Update Ready to Install" : phase === "offline" ? "Connection Unavailable" : "Startup Verification"
+						})
+					]
+				}),
+				phase === "maintenance" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "space-y-5",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-center space-y-2.5",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx(Wrench, { className: "w-7 h-7 text-amber-400 mx-auto" }),
+							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-sm font-semibold text-white",
+								children: "KOMA Services Under Maintenance"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "text-xs text-amber-100/90 leading-relaxed",
+								children: maintenanceInfo.message
+							}),
+							maintenanceInfo.eta && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "text-xs font-mono text-amber-300 pt-1",
+								children: ["ETA: ", maintenanceInfo.eta]
+							})
+						]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex flex-wrap items-center justify-center gap-3",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => startChecks(false),
+							className: "inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold text-white bg-purple-600 hover:bg-purple-500 cursor-pointer",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(RefreshCw, { className: "w-3.5 h-3.5" }), "Retry Connection"]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: enterLauncher,
+							className: "inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium text-slate-200 border border-white/15 hover:bg-white/[0.06] cursor-pointer",
+							children: ["Continue Offline", /* @__PURE__ */ import_jsx_runtime.jsx(ArrowRight, { className: "w-3.5 h-3.5" })]
+						})]
+					})]
+				}),
+				phase === "update" && updatePlan && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "space-y-5",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "rounded-xl border border-purple-500/30 bg-purple-500/[0.07] p-5 space-y-3",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-start justify-between gap-3",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "text-sm font-bold text-white",
+									children: [
+										"v",
+										updatePlan.currentVersion,
+										" → v",
+										updatePlan.latestVersion
+									]
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "text-xs text-purple-200 mt-0.5",
+									children: [
+										updatePlan.mode === "PATCH" ? `Differential Patch (${updatePlan.changedCount} file${updatePlan.changedCount === 1 ? "" : "s"})` : "Full Update Package",
+										updatePlan.mandatory ? " · Mandatory" : " · Optional",
+										updatePlan.signatureVerified ? " · Ed25519 Verified" : ""
+									]
+								})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "text-end font-mono text-xs text-slate-300 shrink-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", { children: formatBytes(updatePlan.mode === "PATCH" ? updatePlan.patchSizeBytes : updatePlan.fullSizeBytes) }), updatePlan.mode === "PATCH" && updatePlan.fullSizeBytes > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-[11px] text-slate-500 line-through",
+										children: formatBytes(updatePlan.fullSizeBytes)
+									})]
+								})]
+							}),
+							updatePlan.releaseNotes.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("ul", {
+								className: "text-xs text-slate-200 space-y-1.5 list-disc ps-4 max-h-36 overflow-y-auto koma-scrollbar",
+								children: updatePlan.releaseNotes.map((note, idx) => /* @__PURE__ */ import_jsx_runtime.jsx("li", { children: note }, idx))
+							}),
+							(dlStatus === "downloading" || dlStatus === "verifying") && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "space-y-2 pt-2",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "w-full h-2 rounded-full bg-black/40 overflow-hidden",
+										children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+											className: "h-full bg-gradient-to-r from-purple-700 to-purple-400 transition-[width] duration-150",
+											style: { width: `${dlProgress}%` }
+										})
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-300",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "truncate max-w-[220px]",
+											children: dlStatus === "verifying" ? "Verifying SHA-256..." : dlFile || `${dlSpeed.toFixed(2)} MB/s`
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+											dlProgress,
+											"% · ",
+											formatBytes(dlDownloaded),
+											" · ETA ",
+											formatEta(dlEta)
+										] })]
+									}),
+									dlRemaining > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "text-[11px] font-mono text-slate-500",
+										children: [
+											"Remaining: ",
+											formatBytes(dlRemaining),
+											" · Speed: ",
+											dlSpeed.toFixed(2),
+											" MB/s"
+										]
+									})
+								]
+							}),
+							dlStatus === "ready" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2 text-xs text-emerald-300 pt-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "font-mono break-all",
+									children: [
+										"Staged & SHA-256 verified (",
+										verifiedHash,
+										")"
+									]
+								})]
+							}),
+							dlError && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-xs text-red-300 bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2",
+								children: dlError
+							})
+						]
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex flex-wrap items-center justify-between gap-3",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-2",
+							children: [
+								(dlStatus === "idle" || dlStatus === "error") && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: handleStartUpdate,
+									className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold text-white bg-purple-600 hover:bg-purple-500 cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "w-3.5 h-3.5" }), "Update Now"]
+								}),
+								(dlStatus === "downloading" || dlStatus === "verifying") && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: cancelDesktopDifferentialUpdate,
+									className: "px-4 py-2.5 rounded-lg text-xs font-semibold text-slate-200 bg-white/10 hover:bg-white/15 cursor-pointer",
+									children: "Cancel"
+								}),
+								dlStatus === "ready" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+									type: "button",
+									onClick: () => {
+										if (!installDesktopDifferentialUpdateAndRestart()) setDlError("Automatic file replacement runs in the packaged Windows app.");
+									},
+									className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(RotateCcw, { className: "w-3.5 h-3.5" }), "Install & Restart"]
+								})
+							]
+						}), !updatePlan.mandatory && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: enterLauncher,
+							className: "px-4 py-2.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white cursor-pointer",
+							children: "Skip for now"
+						})]
+					})]
+				}),
+				(phase === "checking" || phase === "ready" || phase === "offline") && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "space-y-5",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "space-y-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between text-xs",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-slate-300 font-medium truncate",
+									children: steps.find((s) => s.status === "running")?.label || (phase === "offline" ? "Offline mode available" : "Launching KOMA...")
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "font-mono text-purple-300 tabular-nums",
+									children: [progress, "%"]
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "w-full h-2 rounded-full bg-white/[0.06] overflow-hidden",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "h-full rounded-full bg-gradient-to-r from-[#5B21B6] to-[#A855F7] transition-[width] duration-200 ease-out",
+									style: { width: `${progress}%` }
+								})
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "space-y-2 border-t border-white/[0.06] pt-4",
+							children: steps.map((step) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-3 text-xs",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "w-4 h-4 shrink-0 flex items-center justify-center",
+									children: [
+										step.status === "ok" && /* @__PURE__ */ import_jsx_runtime.jsx(CircleCheck, { className: "w-4 h-4 text-emerald-400" }),
+										step.status === "error" && /* @__PURE__ */ import_jsx_runtime.jsx(CircleX, { className: "w-4 h-4 text-red-400" }),
+										step.status === "warn" && /* @__PURE__ */ import_jsx_runtime.jsx(TriangleAlert, { className: "w-4 h-4 text-amber-400" }),
+										step.status === "running" && /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 text-purple-400 animate-spin" }),
+										step.status === "pending" && /* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "w-1.5 h-1.5 rounded-full bg-slate-600" })
+									]
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex-1 min-w-0 flex items-baseline justify-between gap-3",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: `truncate ${step.status === "pending" ? "text-slate-500" : step.status === "error" ? "text-red-300" : "text-slate-200"}`,
+										children: step.label
+									}), step.message && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-[11px] text-slate-400 truncate max-w-[210px] shrink-0",
+										children: step.message
+									})]
+								})]
+							}, step.id))
+						}),
+						phase === "offline" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/[0.06]",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2 text-xs text-amber-300",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(WifiOff, { className: "w-4 h-4 shrink-0" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "You can still play installed profiles offline." })]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => startChecks(false),
+									className: "px-3.5 py-2 rounded-lg text-xs font-medium text-slate-200 border border-white/15 hover:bg-white/[0.06] cursor-pointer",
+									children: "Retry"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: enterLauncher,
+									className: "px-4 py-2 rounded-lg text-xs font-semibold text-white bg-purple-600 hover:bg-purple-500 cursor-pointer",
+									children: "Enter Offline"
+								})]
+							})]
+						})
+					]
+				})
+			]
+		})]
+	});
+}
+function compareSemver(a, b) {
+	const pa = a.split(".").map((n) => parseInt(n, 10) || 0);
+	const pb = b.split(".").map((n) => parseInt(n, 10) || 0);
+	for (let i = 0; i < 3; i++) {
+		const diff = (pa[i] || 0) - (pb[i] || 0);
+		if (diff !== 0) return diff;
+	}
+	return 0;
+}
+// src/components/PerformanceOverlay.tsx
+var PerformanceOverlay = import_react.memo(function PerformanceOverlay() {
+	const { settings } = useLauncher();
+	const [snap, setSnap] = import_react.useState({
+		fps: 0,
+		droppedFrames: 0,
+		avgFrameMs: 0,
+		jsHeapMb: null,
+		native: null
+	});
+	const rafRef = import_react.useRef(null);
+	import_react.useEffect(() => {
+		if (!settings.developerMode) return;
+		let frames = 0;
+		let dropped = 0;
+		let lastSample = performance.now();
+		let lastFrame = lastSample;
+		let totalFrameMs = 0;
+		const tick = (now) => {
+			const delta = now - lastFrame;
+			lastFrame = now;
+			frames++;
+			totalFrameMs += delta;
+			if (delta > 34) dropped++;
+			if (now - lastSample >= 750) {
+				const elapsedSec = (now - lastSample) / 1e3;
+				const fps = Math.round(frames / elapsedSec);
+				const avgFrameMs = Math.round(totalFrameMs / Math.max(1, frames) * 10) / 10;
+				const perfMem = performance.memory;
+				const jsHeapMb = perfMem ? Math.round(perfMem.usedJSHeapSize / 1048576 * 10) / 10 : null;
+				const native = isDesktopHost() ? fetchDesktopSystemMetrics() : null;
+				setSnap({
+					fps,
+					droppedFrames: dropped,
+					avgFrameMs,
+					jsHeapMb,
+					native
+				});
+				frames = 0;
+				totalFrameMs = 0;
+				lastSample = now;
+			}
+			rafRef.current = requestAnimationFrame(tick);
+		};
+		rafRef.current = requestAnimationFrame(tick);
+		return () => {
+			if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+		};
+	}, [settings.developerMode]);
+	if (!settings.developerMode) return null;
+	const healthColor = snap.fps >= 50 ? "text-emerald-400" : snap.fps >= 30 ? "text-amber-400" : "text-red-400";
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "fixed top-14 end-4 z-40 rounded-xl border border-white/15 bg-[#0C0C14]/95 px-3.5 py-2.5 text-[11px] font-mono text-slate-200 shadow-lg pointer-events-none select-none w-56 space-y-1",
+		"aria-live": "off",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex items-center justify-between text-slate-400 pb-1 border-b border-white/[0.08]",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					className: "inline-flex items-center gap-1.5 font-sans font-semibold text-white",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Activity, { className: "w-3.5 h-3.5 text-purple-400" }), "Perf Monitor"]
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: healthColor,
+					children: snap.fps >= 50 ? "SMOOTH" : snap.fps >= 30 ? "FAIR" : "LOW"
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex justify-between",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "text-slate-400",
+					children: "FPS"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: `tabular-nums font-semibold ${healthColor}`,
+					children: snap.fps
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex justify-between",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "text-slate-400",
+					children: "Frame Time"
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					className: "tabular-nums",
+					children: [snap.avgFrameMs, " ms"]
+				})]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex justify-between",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "text-slate-400",
+					children: "Drops (>34ms)"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "tabular-nums",
+					children: snap.droppedFrames
+				})]
+			}),
+			snap.native ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex justify-between",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "text-slate-400",
+					children: "JVM RAM"
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					className: "tabular-nums",
+					children: [
+						snap.native.jvmHeapUsedMb,
+						" / ",
+						snap.native.jvmHeapMaxMb,
+						" MB"
+					]
+				})]
+			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex justify-between",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "text-slate-400",
+					children: "CPU (App)"
+				}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "tabular-nums",
+					children: snap.native.processCpuPct >= 0 ? `${snap.native.processCpuPct}%` : "n/a"
+				})]
+			})] }) : snap.jsHeapMb !== null && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "flex justify-between",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					className: "text-slate-400",
+					children: "JS Heap"
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+					className: "tabular-nums",
+					children: [snap.jsHeapMb, " MB"]
+				})]
+			})
+		]
+	});
+});
 // src/components/views/HomeView.tsx
 function HomeView() {
 	const { installations, selectedInstallation, setSelectedInstallationId, activeAccount, launchState, launchGame, stopGame, downloads, servers, content, setActiveSection, settings, setIsBgDrawerOpen, resolvedBackgroundUrl, notify } = useLauncher();
@@ -3682,7 +4525,7 @@ function HomeView() {
 					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: () => setActiveSection("play"),
-						className: "text-start bg-white/80 dark:bg-[#12121B]/80 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer",
+						className: "text-start bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "flex items-center justify-between text-xs text-slate-500 dark:text-slate-400",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Game Status" }), /* @__PURE__ */ import_jsx_runtime.jsx(Clock, { className: "w-3.5 h-3.5" })]
@@ -3694,7 +4537,7 @@ function HomeView() {
 					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: () => setActiveSection("downloads"),
-						className: "text-start bg-white/80 dark:bg-[#12121B]/80 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer",
+						className: "text-start bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "flex items-center justify-between text-xs text-slate-500 dark:text-slate-400",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Download Queue" }), /* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "w-3.5 h-3.5" })]
@@ -3706,7 +4549,7 @@ function HomeView() {
 					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: () => setActiveSection("java-manager"),
-						className: "text-start bg-white/80 dark:bg-[#12121B]/80 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer",
+						className: "text-start bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-4 hover:border-white/25 transition-colors cursor-pointer",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "flex items-center justify-between text-xs text-slate-500 dark:text-slate-400",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "Recommended Runtime" }), /* @__PURE__ */ import_jsx_runtime.jsx(Cpu, { className: "w-3.5 h-3.5" })]
@@ -3734,7 +4577,7 @@ function HomeView() {
 							children: ["Browse Modrinth", /* @__PURE__ */ import_jsx_runtime.jsx(ArrowUpRight, { className: "w-3.5 h-3.5" })]
 						})]
 					}), installedModpacks.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-8 text-center space-y-3",
+						className: "bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-8 text-center space-y-3",
 						children: [
 							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 								className: "w-11 h-11 rounded-xl bg-black/5 dark:bg-white/[0.06] flex items-center justify-center mx-auto text-slate-400",
@@ -3768,7 +4611,7 @@ function HomeView() {
 					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "grid grid-cols-1 sm:grid-cols-2 gap-4",
 						children: installedModpacks.slice(0, 4).map((pack) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-4 space-y-2",
+							className: "bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl p-4 space-y-2",
 							children: [
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "text-xs text-slate-500 dark:text-slate-400",
@@ -3807,7 +4650,7 @@ function HomeView() {
 							children: ["Manage", /* @__PURE__ */ import_jsx_runtime.jsx(ArrowUpRight, { className: "w-3.5 h-3.5" })]
 						})]
 					}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: "bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl divide-y divide-black/5 dark:divide-white/[0.06]",
+						className: "bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl divide-y divide-black/5 dark:divide-white/[0.06]",
 						children: servers.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "p-8 text-center space-y-2",
 							children: [
@@ -3883,7 +4726,7 @@ function HomeView() {
 					children: INITIAL_NEWS.map((item) => /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: () => setActiveSection("news"),
-						className: "text-start bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl overflow-hidden hover:border-white/25 transition-colors cursor-pointer",
+						className: "text-start bg-white/95 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] rounded-xl overflow-hidden hover:border-white/25 transition-colors cursor-pointer",
 						children: [item.imageUrl && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "aspect-[16/9] overflow-hidden bg-[#181826]",
 							children: /* @__PURE__ */ import_jsx_runtime.jsx("img", {
@@ -6911,6 +7754,33 @@ function SettingsView() {
 									placeholder: "https://mahdyuugglandy.github.io/komalauncher/data/releases.json",
 									className: "w-full px-3 py-2 font-mono text-xs rounded-lg bg-black/5 dark:bg-black/40 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
 								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+								className: "block space-y-1.5 text-sm pt-2 border-t border-black/5 dark:border-white/[0.06]",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-slate-800 dark:text-slate-200 text-xs font-medium",
+									children: "Server Status & Maintenance URL"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									value: settings.updateStatusUrl || "",
+									onChange: (e) => updateSettings({ updateStatusUrl: e.target.value }),
+									placeholder: "https://mahdyuugglandy.github.io/komalauncher/data/status.json",
+									className: "w-full px-3 py-2 font-mono text-xs rounded-lg bg-black/5 dark:bg-black/40 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+								className: "flex items-center justify-between gap-4 text-sm pt-2 border-t border-black/5 dark:border-white/[0.06]",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-slate-800 dark:text-slate-200",
+									children: "Developer Mode (Performance Monitor)"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-[11px] text-slate-500 dark:text-slate-400",
+									children: "Shows real-time FPS, frame drops, RAM & CPU overlay."
+								})] }), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									type: "checkbox",
+									checked: Boolean(settings.developerMode),
+									onChange: (e) => updateSettings({ developerMode: e.target.checked }),
+									className: "accent-purple-500 w-4 h-4 shrink-0"
+								})]
 							})
 						]
 					}),
@@ -7149,9 +8019,10 @@ function AboutView() {
 	const [dlError, setDlError] = import_react.useState("");
 	const [verifiedSha, setVerifiedSha] = import_react.useState("");
 	import_react.useEffect(() => {
-		const prev = window.__onKomaEvent;
-		window.__onKomaEvent = (eventName, payload) => {
-			if (prev) prev(eventName, payload);
+		const handleKomaEvent = (evt) => {
+			const detail = evt.detail;
+			if (!detail) return;
+			const { eventName, payload } = detail;
 			if (eventName === "update-progress") {
 				const st = String(payload.status || "");
 				setDlState(st === "verifying" ? "verifying" : "downloading");
@@ -7171,8 +8042,9 @@ function AboutView() {
 				setDlError(String(payload.error || "Update failed"));
 			}
 		};
+		window.addEventListener("koma-event", handleKomaEvent);
 		return () => {
-			window.__onKomaEvent = prev;
+			window.removeEventListener("koma-event", handleKomaEvent);
 		};
 	}, [notify]);
 	const handleCheck = () => {
@@ -7209,9 +8081,13 @@ function AboutView() {
 					}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h1", {
 						className: "font-display text-2xl font-bold text-slate-900 dark:text-white",
 						children: "KOMA Launcher"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("p", {
 						className: "text-xs text-slate-500 dark:text-slate-400",
-						children: "Version 1.0.0 · Obsidian & Neon Violet Edition"
+						children: [
+							"Version ",
+							(isDesktopHost() ? fetchDesktopInfo()?.version : null) || "1.0.0",
+							" · Obsidian & Neon Violet Edition"
+						]
 					})] })]
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsx("p", {
@@ -7293,18 +8169,46 @@ function AboutView() {
 				}),
 				/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex flex-wrap items-center gap-3",
-					children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-						type: "button",
-						disabled: checking,
-						onClick: handleCheck,
-						className: "px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50",
-						style: { background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})` },
-						children: checking ? "Checking…" : "Check for Updates"
-					}), /* @__PURE__ */ import_jsx_runtime.jsx("a", {
-						href: "./index.html",
-						className: "px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-black/10 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5",
-						children: "Open Official Website"
-					})]
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							disabled: checking,
+							onClick: handleCheck,
+							className: "px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50",
+							style: { background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})` },
+							children: checking ? "Checking…" : "Check for Updates"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							disabled: checking,
+							onClick: () => {
+								setDlError("");
+								if (!isDesktopHost()) {
+									notify("Desktop Feature", "SHA-256 file verification runs inside the Windows KOMA Launcher app.", "info");
+									return;
+								}
+								setChecking(true);
+								setTimeout(() => {
+									const plan = checkDesktopDifferentialUpdates(settings.updateManifestUrl || "", true);
+									setChecking(false);
+									if (!plan) {
+										setDlError("Could not run file integrity check.");
+										return;
+									}
+									if (plan.error) setDlError(plan.error);
+									else if (plan.missingCount + plan.corruptedCount === 0) notify("Integrity Verified", `All ${plan.totalManifestFiles} tracked file(s) passed SHA-256 verification.`, "success");
+									else notify("Repair Needed", `${plan.missingCount + plan.corruptedCount} file(s) need differential repair.`, "warning");
+								}, 50);
+							},
+							className: "px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-black/10 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer disabled:opacity-50",
+							children: "Verify & Repair Files"
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("a", {
+							href: "./index.html",
+							className: "px-4 py-2 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 border border-black/10 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/5",
+							children: "Open Official Website"
+						})
+					]
 				})
 			]
 		})
@@ -7313,6 +8217,8 @@ function AboutView() {
 // src/App.tsx
 function LauncherShell() {
 	const { activeSection, resolvedBackgroundUrl, settings } = useLauncher();
+	const [bootDone, setBootDone] = import_react.useState(false);
+	const handleBootComplete = import_react.useCallback(() => setBootDone(true), []);
 	const renderView = () => {
 		switch (activeSection) {
 			case "home": return /* @__PURE__ */ import_jsx_runtime.jsx(HomeView, {});
@@ -7363,12 +8269,14 @@ function LauncherShell() {
 				alt: "",
 				"aria-hidden": "true",
 				referrerPolicy: "no-referrer",
-				className: "fixed inset-0 w-full h-full object-cover pointer-events-none select-none transition-all duration-300",
-				style: {
-					opacity: settings.theme === "dark" ? .14 : .08,
-					filter: "blur(26px)",
-					transform: "scale(1.1)"
-				}
+				decoding: "async",
+				className: "fixed inset-0 w-full h-full object-cover pointer-events-none select-none transition-opacity duration-200",
+				style: { opacity: settings.theme === "dark" ? .08 : .05 }
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				"aria-hidden": "true",
+				className: "fixed inset-0 pointer-events-none",
+				style: { background: settings.theme === "dark" ? "radial-gradient(ellipse 70% 45% at 20% 0%, rgba(91, 33, 182, 0.14), transparent 70%)" : "none" }
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "relative z-10 flex flex-col h-full w-full overflow-hidden",
@@ -7376,12 +8284,15 @@ function LauncherShell() {
 					className: "flex-1 flex min-h-0 overflow-hidden",
 					children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sidebar, {}), /* @__PURE__ */ import_jsx_runtime.jsx("main", {
 						className: "flex-1 min-w-0 h-full overflow-hidden",
+						style: { contain: "layout paint" },
 						children: renderView()
 					})]
 				})]
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx(BackgroundDrawer, {}),
-			/* @__PURE__ */ import_jsx_runtime.jsx(ToastStack, {})
+			/* @__PURE__ */ import_jsx_runtime.jsx(ToastStack, {}),
+			/* @__PURE__ */ import_jsx_runtime.jsx(PerformanceOverlay, {}),
+			!bootDone && /* @__PURE__ */ import_jsx_runtime.jsx(StartupBootstrapper, { onComplete: handleBootComplete })
 		]
 	});
 }

@@ -66,9 +66,16 @@ interface KomaNativeBridge {
   windowToggleFullscreen(): void;
   windowClose(): void;
   checkForUpdates(optionalUrl: string): string;
+  checkForUpdatesAsync(optionalUrl: string): void;
   downloadUpdate(): boolean;
   cancelUpdateDownload(): void;
   installUpdateAndRestart(): boolean;
+  runBootstrapChecks(optionalManifestUrl: string, optionalStatusUrl: string): void;
+  checkDifferentialUpdates(optionalManifestUrl: string, forceRehash: boolean): string;
+  startDifferentialUpdate(): boolean;
+  cancelDifferentialUpdate(): void;
+  installDifferentialUpdateAndRestart(): boolean;
+  getSystemMetrics(): string;
 }
 
 export interface DesktopLauncherInfo {
@@ -536,6 +543,14 @@ export function checkDesktopUpdates(optionalUrl = ''): DesktopUpdateInfo | null 
   }
 }
 
+export function checkDesktopUpdatesAsync(optionalUrl = ''): void {
+  try {
+    getDesktopBridge()?.checkForUpdatesAsync(optionalUrl);
+  } catch {
+    // ignore
+  }
+}
+
 export function startDesktopUpdateDownload(): boolean {
   try {
     return Boolean(getDesktopBridge()?.downloadUpdate());
@@ -557,5 +572,94 @@ export function installDesktopUpdateAndRestart(): boolean {
     return Boolean(getDesktopBridge()?.installUpdateAndRestart());
   } catch {
     return false;
+  }
+}
+
+export interface DesktopUpdatePlan {
+  currentVersion: string;
+  latestVersion: string;
+  minimumVersion: string;
+  mode: 'NONE' | 'PATCH' | 'FULL';
+  updateAvailable: boolean;
+  repairNeeded: boolean;
+  mandatory: boolean;
+  maintenance: boolean;
+  maintenanceMessage: string;
+  estimatedReturn: string;
+  signatureVerified: boolean;
+  releaseDate: string;
+  releaseNotes: string[];
+  patchSizeBytes: number;
+  fullSizeBytes: number;
+  totalManifestFiles: number;
+  changedCount: number;
+  missingCount: number;
+  corruptedCount: number;
+  unchangedCount: number;
+  error: string;
+}
+
+export interface DesktopSystemMetrics {
+  jvmHeapUsedMb: number;
+  jvmHeapMaxMb: number;
+  jvmNonHeapMb: number;
+  processCpuPct: number;
+  systemCpuPct: number;
+  systemRamTotalMb: number;
+  systemRamFreeMb: number;
+  availableProcessors: number;
+  uptimeSeconds: number;
+}
+
+export function runDesktopBootstrapChecks(manifestUrl = '', statusUrl = ''): boolean {
+  try {
+    const bridge = getDesktopBridge();
+    if (!bridge?.runBootstrapChecks) return false;
+    bridge.runBootstrapChecks(manifestUrl, statusUrl);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function checkDesktopDifferentialUpdates(manifestUrl = '', forceRehash = false): DesktopUpdatePlan | null {
+  try {
+    const raw = getDesktopBridge()?.checkDifferentialUpdates(manifestUrl, forceRehash);
+    return raw ? (JSON.parse(raw) as DesktopUpdatePlan) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function startDesktopDifferentialUpdate(): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.startDifferentialUpdate());
+  } catch {
+    return false;
+  }
+}
+
+export function cancelDesktopDifferentialUpdate(): void {
+  try {
+    getDesktopBridge()?.cancelDifferentialUpdate();
+  } catch {
+    // ignore
+  }
+}
+
+export function installDesktopDifferentialUpdateAndRestart(): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.installDifferentialUpdateAndRestart());
+  } catch {
+    return false;
+  }
+}
+
+export function fetchDesktopSystemMetrics(): DesktopSystemMetrics | null {
+  try {
+    const raw = getDesktopBridge()?.getSystemMetrics();
+    return raw ? (JSON.parse(raw) as DesktopSystemMetrics) : null;
+  } catch {
+    return null;
   }
 }

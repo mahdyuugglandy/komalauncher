@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+.koma-signing-keys/
+*.pem
+.koma-server-data/

@@ -29,7 +29,9 @@ public class LauncherSettings {
     private boolean vsync = true;
     private int fpsLimit = 144;
     private String msClientId = "";
-    private String updateManifestUrl = "";
+    private String updateManifestUrl = "https://mahdyuugglandy.github.io/komalauncher/data/releases.json";
+    private String updateStatusUrl = "https://mahdyuugglandy.github.io/komalauncher/data/status.json";
+    private boolean developerMode = false;
     private String defaultMcDir = "";
     private boolean minimizeToTray = false;
     private WindowBounds windowBounds = new WindowBounds();
@@ -237,11 +239,31 @@ public class LauncherSettings {
     }
 
     public String getUpdateManifestUrl() {
-        return updateManifestUrl == null ? "" : updateManifestUrl;
+        return (updateManifestUrl == null || updateManifestUrl.isBlank())
+            ? "https://mahdyuugglandy.github.io/komalauncher/data/releases.json"
+            : updateManifestUrl;
     }
 
     public void setUpdateManifestUrl(String updateManifestUrl) {
         this.updateManifestUrl = updateManifestUrl == null ? "" : updateManifestUrl.trim();
+    }
+
+    public String getUpdateStatusUrl() {
+        return (updateStatusUrl == null || updateStatusUrl.isBlank())
+            ? "https://mahdyuugglandy.github.io/komalauncher/data/status.json"
+            : updateStatusUrl;
+    }
+
+    public void setUpdateStatusUrl(String updateStatusUrl) {
+        this.updateStatusUrl = updateStatusUrl == null ? "" : updateStatusUrl.trim();
+    }
+
+    public boolean isDeveloperMode() {
+        return developerMode;
+    }
+
+    public void setDeveloperMode(boolean developerMode) {
+        this.developerMode = developerMode;
     }
 
     public String getDefaultMcDir() {

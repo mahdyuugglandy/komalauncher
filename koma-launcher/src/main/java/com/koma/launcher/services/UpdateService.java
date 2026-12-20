@@ -37,7 +37,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class UpdateService {
 
-    public static final String CURRENT_VERSION = "1.0.0";
+    public static final String DEFAULT_MANIFEST_URL = "https://mahdyuugglandy.github.io/komalauncher/data/releases.json";
+    public static final String CURRENT_VERSION = resolveCurrentVersion();
+
+    private static String resolveCurrentVersion() {
+        try {
+            Package pkg = UpdateService.class.getPackage();
+            if (pkg != null && pkg.getImplementationVersion() != null && !pkg.getImplementationVersion().isBlank()) {
+                return pkg.getImplementationVersion().trim();
+            }
+        } catch (Exception ignored) {
+        }
+        return "1.0.0";
+    }
 
     public interface UpdateListener {
         void onEvent(String eventName, Map<String, Object> payload);
@@ -80,11 +92,9 @@ public final class UpdateService {
 
     public UpdateInfo checkForUpdates(String manifestUrl) {
         UpdateInfo info = new UpdateInfo();
-        String trimmed = manifestUrl == null ? "" : manifestUrl.trim();
-        if (trimmed.isBlank()) {
-            info.error = "Update source URL is not configured in Settings.";
-            return info;
-        }
+        String trimmed = (manifestUrl == null || manifestUrl.isBlank())
+            ? DEFAULT_MANIFEST_URL
+            : manifestUrl.trim();
         try {
             URI uri = validateUpdateUri(trimmed);
             HttpRequest req = HttpRequest.newBuilder()

@@ -133,7 +133,7 @@ public final class LocalWebAssetServer implements AutoCloseable {
             headers.set("Content-Type", mime);
             headers.set("X-Content-Type-Options", "nosniff");
             headers.set("X-Frame-Options", "DENY");
-            if (resourcePath.endsWith("/index.html")) {
+            if (resourcePath.endsWith("/index.html") || resourcePath.endsWith("/launcher.html")) {
                 headers.set("Cache-Control", "no-cache");
             } else {
                 headers.set("Cache-Control", "public, max-age=3600");

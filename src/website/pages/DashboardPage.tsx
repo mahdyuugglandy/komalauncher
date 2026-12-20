@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { LogOut, Shield, ArrowLeft } from 'lucide-react';
 import { authApi } from '../api';
+import { updateCloudUsername } from '../cloudService';
+import { getFriendlyFirebaseError } from '../firebase';
 import type { NewsArticle, WebUser, WebsiteRoute } from '../types';
 
 interface DashboardPageProps {
@@ -20,6 +22,7 @@ export function DashboardPage({
   onLogout,
   onNavigate,
 }: DashboardPageProps) {
+  const isGoogle = user.provider === 'google' || token === 'firebase';
   const [username, setUsername] = useState(user.username);
   const [email, setEmail] = useState(user.email);
   const [profileMsg, setProfileMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -35,14 +38,28 @@ export function DashboardPage({
     e.preventDefault();
     setProfileMsg(null);
     setSavingProfile(true);
-    const res = await authApi.updateProfile(token, { username: username.trim(), email: email.trim() });
-    setSavingProfile(false);
-    if (!res.ok || !res.data) {
-      setProfileMsg({ type: 'err', text: res.error || 'خطا در ذخیره اطلاعات.' });
-      return;
+    try {
+      if (isGoogle) {
+        const updatedName = await updateCloudUsername(user.id, username);
+        onUserUpdated({ ...user, username: updatedName });
+        setProfileMsg({ type: 'ok', text: 'نام کاربری در دیتابیس ابری ذخیره شد.' });
+      } else {
+        const res = await authApi.updateProfile(token, { username: username.trim(), email: email.trim() });
+        if (!res.ok || !res.data) {
+          setProfileMsg({ type: 'err', text: res.error || 'خطا در ذخیره اطلاعات.' });
+        } else {
+          onUserUpdated(res.data.user);
+          setProfileMsg({ type: 'ok', text: res.data.message });
+        }
+      }
+    } catch (err) {
+      setProfileMsg({
+        type: 'err',
+        text: getFriendlyFirebaseError(err, err instanceof Error ? err.message : 'خطا در ذخیره اطلاعات.'),
+      });
+    } finally {
+      setSavingProfile(false);
     }
-    onUserUpdated(res.data.user);
-    setProfileMsg({ type: 'ok', text: res.data.message });
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -70,7 +87,7 @@ export function DashboardPage({
   };
 
   const inputClass =
-    'w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B11] border border-white/10 text-sm text-white focus:outline-none focus:border-purple-500';
+    'w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B11] border border-white/10 text-sm text-white focus:outline-none focus:border-purple-500 disabled:opacity-60';
 
   return (
     <div className="max-w-5xl mx-auto px-5 sm:px-8 py-14 space-y-10">
@@ -103,8 +120,7 @@ export function DashboardPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Edit Account */}
+      <div className={`grid grid-cols-1 ${isGoogle ? 'lg:grid-cols-1 max-w-xl' : 'lg:grid-cols-2'} gap-6`}>
         <form
           onSubmit={handleSaveProfile}
           className="rounded-2xl border border-white/[0.08] bg-[#111119] p-6 space-y-4"
@@ -127,7 +143,18 @@ export function DashboardPage({
           </label>
           <label className="block space-y-1.5">
             <span className="text-xs text-slate-300">ایمیل</span>
-            <input value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" className={inputClass} />
+            <input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              dir="ltr"
+              disabled={isGoogle}
+              className={inputClass}
+            />
+            {isGoogle && (
+              <span className="block text-[11px] text-slate-500">
+                ایمیل و رمز عبور توسط حساب گوگل شما مدیریت می‌شود.
+              </span>
+            )}
           </label>
           <button
             type="submit"
@@ -138,64 +165,64 @@ export function DashboardPage({
           </button>
         </form>
 
-        {/* Change Password */}
-        <form
-          onSubmit={handleChangePassword}
-          className="rounded-2xl border border-white/[0.08] bg-[#111119] p-6 space-y-4"
-        >
-          <h2 className="text-lg font-bold text-white">تغییر رمز عبور</h2>
-          {pwdMsg && (
-            <div
-              className={`rounded-lg px-3 py-2 text-xs ${
-                pwdMsg.type === 'ok'
-                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'
-                  : 'bg-red-500/10 border border-red-500/30 text-red-200'
-              }`}
-            >
-              {pwdMsg.text}
-            </div>
-          )}
-          <label className="block space-y-1.5">
-            <span className="text-xs text-slate-300">رمز عبور فعلی</span>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              dir="ltr"
-              className={inputClass}
-            />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-xs text-slate-300">رمز عبور جدید</span>
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              dir="ltr"
-              className={inputClass}
-            />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-xs text-slate-300">تکرار رمز عبور جدید</span>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              dir="ltr"
-              className={inputClass}
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={savingPwd}
-            className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-semibold text-white cursor-pointer"
+        {!isGoogle && (
+          <form
+            onSubmit={handleChangePassword}
+            className="rounded-2xl border border-white/[0.08] bg-[#111119] p-6 space-y-4"
           >
-            {savingPwd ? 'در حال تغییر...' : 'به‌روزرسانی رمز عبور'}
-          </button>
-        </form>
+            <h2 className="text-lg font-bold text-white">تغییر رمز عبور</h2>
+            {pwdMsg && (
+              <div
+                className={`rounded-lg px-3 py-2 text-xs ${
+                  pwdMsg.type === 'ok'
+                    ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'
+                    : 'bg-red-500/10 border border-red-500/30 text-red-200'
+                }`}
+              >
+                {pwdMsg.text}
+              </div>
+            )}
+            <label className="block space-y-1.5">
+              <span className="text-xs text-slate-300">رمز عبور فعلی</span>
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                dir="ltr"
+                className={inputClass}
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs text-slate-300">رمز عبور جدید</span>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                dir="ltr"
+                className={inputClass}
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs text-slate-300">تکرار رمز عبور جدید</span>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                dir="ltr"
+                className={inputClass}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={savingPwd}
+              className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-semibold text-white cursor-pointer"
+            >
+              {savingPwd ? 'در حال تغییر...' : 'به‌روزرسانی رمز عبور'}
+            </button>
+          </form>
+        )}
       </div>
 
-      {/* Latest News Preview */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-white">آخرین اطلاعیه‌ها</h2>

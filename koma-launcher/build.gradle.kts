@@ -44,6 +44,10 @@ application {
     applicationDefaultJvmArgs = listOf(
         "-Dfile.encoding=UTF-8",
         "-XX:+UseG1GC",
+        "-XX:MaxGCPauseMillis=20",
+        "-Dprism.order=d3d,sw",
+        "-Dprism.vsync=true",
+        "-Dprism.lcdtext=true",
         "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED",
         "--add-opens=javafx.controls/javafx.scene.control=ALL-UNNAMED",
         "--add-opens=javafx.controls/com.sun.javafx.scene.control.behavior=ALL-UNNAMED",
@@ -160,6 +164,10 @@ tasks.register<Exec>("packageWindowsAppImage") {
         "--main-class", "com.koma.launcher.Main",
         "--java-options", "-Dfile.encoding=UTF-8",
         "--java-options", "-XX:+UseG1GC",
+        "--java-options", "-XX:MaxGCPauseMillis=20",
+        "--java-options", "-Dprism.order=d3d,sw",
+        "--java-options", "-Dprism.vsync=true",
+        "--java-options", "-Dprism.lcdtext=true",
         "--java-options", "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED",
         "--java-options", "--add-opens=javafx.web/javafx.scene.web=ALL-UNNAMED"
     )
@@ -197,6 +205,10 @@ tasks.register<Exec>("packageWindowsExe") {
         "--win-shortcut",
         "--java-options", "-Dfile.encoding=UTF-8",
         "--java-options", "-XX:+UseG1GC",
+        "--java-options", "-XX:MaxGCPauseMillis=20",
+        "--java-options", "-Dprism.order=d3d,sw",
+        "--java-options", "-Dprism.vsync=true",
+        "--java-options", "-Dprism.lcdtext=true",
         "--java-options", "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED",
         "--java-options", "--add-opens=javafx.web/javafx.scene.web=ALL-UNNAMED"
     )

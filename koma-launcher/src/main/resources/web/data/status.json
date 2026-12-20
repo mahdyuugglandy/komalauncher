@@ -1,0 +1,12 @@
+{
+  "online": true,
+  "apiVersion": "1.0.0",
+  "maintenance": false,
+  "maintenanceMessage": "",
+  "estimatedReturn": "",
+  "latestVersion": "1.0.0",
+  "minimumVersion": "1.0.0",
+  "channel": "stable",
+  "manifestUrl": "https://mahdyuugglandy.github.io/komalauncher/data/manifest.json",
+  "releasesUrl": "https://mahdyuugglandy.github.io/komalauncher/data/releases.json"
+}

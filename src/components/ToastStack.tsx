@@ -2,7 +2,7 @@ import React from 'react';
 import { X, CheckCircle2, AlertTriangle, Info, XCircle } from 'lucide-react';
 import { useLauncher } from '../context/LauncherContext';
 
-export function ToastStack() {
+export const ToastStack = React.memo(function ToastStack() {
   const { notifications, dismissNotification } = useLauncher();
 
   if (notifications.length === 0) return null;
@@ -30,7 +30,7 @@ export function ToastStack() {
         return (
           <div
             key={n.id}
-            className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl bg-[#13131F]/95 backdrop-blur-xl border shadow-xl ${color}`}
+            className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-xl bg-[#13131F] border shadow-lg ${color}`}
           >
             <Icon className="w-4 h-4 shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
@@ -50,4 +50,4 @@ export function ToastStack() {
       })}
     </div>
   );
-}
+});
