@@ -210,10 +210,10 @@ export function WebsiteLayout({ route, onNavigate, user, latestVersion, children
                 <li>
                   <button
                     type="button"
-                    onClick={() => navClick({ page: 'auth', mode: 'register' })}
+                    onClick={() => navClick({ page: 'auth', mode: 'login' })}
                     className="hover:text-white cursor-pointer"
                   >
-                    ایجاد حساب جدید
+                    پنل مدیریت (GitHub)
                   </button>
                 </li>
               )}

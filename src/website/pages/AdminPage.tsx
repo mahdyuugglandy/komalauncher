@@ -1,46 +1,69 @@
 import React, { useEffect, useState } from 'react';
-import { Trash2, Plus, Copy, Download, Database, Check } from 'lucide-react';
-import { adminApi } from '../api';
+import { Trash2, Plus, Copy, Download, Check, ExternalLink, LogOut, Database } from 'lucide-react';
+import { getFriendlyAppwriteError } from '../appwrite';
 import {
-  adminCloudCreateNews,
-  adminCloudCreateRelease,
-  adminCloudDeleteNews,
-  adminCloudDeleteRelease,
-  adminCloudListUsers,
-  adminCloudSaveStatus,
-  adminCloudSeedFromStatic,
-  adminCloudSetUserRole,
-  adminCloudUpdateNews,
-  fetchCloudStatus,
-} from '../cloudService';
-import { getFriendlyFirebaseError } from '../firebase';
+  appwriteCreateRelease,
+  appwriteDeleteNews,
+  appwriteDeleteRelease,
+  appwriteSaveNews,
+  appwriteSaveStatus,
+  appwriteSeedFromStatic,
+  fetchAppwriteStatus,
+} from '../appwriteService';
+import {
+  DEFAULT_GITHUB_REPO,
+  ghCreateRelease,
+  ghDeleteNews,
+  ghDeleteRelease,
+  ghFetchStatus,
+  ghSaveNews,
+  ghSaveStatus,
+  type GitHubSession,
+} from '../githubCms';
 import type { LauncherRelease, NewsArticle, SiteStatusConfig, WebUser } from '../types';
 
 interface AdminPageProps {
-  token: string;
   currentUser: WebUser;
+  ghSession: GitHubSession | null;
   news: NewsArticle[];
   releases: LauncherRelease[];
-  releasesSource: 'cloud' | 'api' | 'static';
-  newsSource: 'cloud' | 'api' | 'static';
+  releasesSource: 'appwrite' | 'github' | 'api' | 'static';
+  newsSource: 'appwrite' | 'github' | 'api' | 'static';
+  onReleasesChange: (next: LauncherRelease[], src: 'appwrite' | 'github') => void;
+  onNewsChange: (next: NewsArticle[], src: 'appwrite' | 'github') => void;
   onRefreshData: () => Promise<void>;
+  onLogout: () => void;
 }
 
 export function AdminPage({
-  token,
   currentUser,
+  ghSession,
   news,
   releases,
   releasesSource,
   newsSource,
+  onReleasesChange,
+  onNewsChange,
   onRefreshData,
+  onLogout,
 }: AdminPageProps) {
-  const isCloud = currentUser.provider === 'google' || token === 'firebase';
-  const [tab, setTab] = useState<'releases' | 'news' | 'users' | 'status'>('releases');
-  const [users, setUsers] = useState<WebUser[]>([]);
+  const isAppwrite = currentUser.provider === 'appwrite';
+  const activeRepo = ghSession?.repo || DEFAULT_GITHUB_REPO;
+
+  const [tab, setTab] = useState<'releases' | 'news' | 'status'>('releases');
   const [busy, setBusy] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Release form
+  const [relVersion, setRelVersion] = useState('');
+  const [relUrl, setRelUrl] = useState(
+    `https://github.com/${activeRepo}/releases/download/v1.0.1/KOMA-Launcher-Setup.exe`
+  );
+  const [relSha256, setRelSha256] = useState('');
+  const [relSizeLabel, setRelSizeLabel] = useState('');
+  const [relMandatory, setRelMandatory] = useState(false);
+  const [relChangelog, setRelChangelog] = useState('');
 
   // News form
   const [editingNewsId, setEditingNewsId] = useState<string | null>(null);
@@ -51,15 +74,7 @@ export function AdminPage({
   const [newsContent, setNewsContent] = useState('');
   const [newsPinned, setNewsPinned] = useState(false);
 
-  // Release form
-  const [relVersion, setRelVersion] = useState('');
-  const [relUrl, setRelUrl] = useState('');
-  const [relSha256, setRelSha256] = useState('');
-  const [relSizeLabel, setRelSizeLabel] = useState('');
-  const [relMandatory, setRelMandatory] = useState(false);
-  const [relChangelog, setRelChangelog] = useState('');
-
-  // Status / Maintenance form
+  // Status form
   const [siteStatus, setSiteStatus] = useState<SiteStatusConfig>({
     online: true,
     maintenance: false,
@@ -69,34 +84,42 @@ export function AdminPage({
     minimumVersion: '1.0.0',
   });
 
-  const loadUsers = async () => {
-    try {
-      if (isCloud) {
-        const list = await adminCloudListUsers();
-        setUsers(list);
-      } else {
-        const res = await adminApi.listUsers(token);
-        if (res.ok && Array.isArray(res.data)) {
-          setUsers(res.data);
-        } else if (!res.ok) {
-          setStatusMsg({ type: 'err', text: res.error || 'خطا در دریافت لیست کاربران.' });
-        }
-      }
-    } catch (err) {
-      setStatusMsg({ type: 'err', text: getFriendlyFirebaseError(err, 'خطا در دریافت لیست کاربران.') });
-    }
-  };
-
   useEffect(() => {
-    if (tab === 'users') {
-      void loadUsers();
-    }
-    if (tab === 'status' && isCloud) {
-      fetchCloudStatus().then((cfg) => {
+    if (tab !== 'status') return;
+    if (isAppwrite) {
+      fetchAppwriteStatus().then((cfg) => {
         if (cfg) setSiteStatus(cfg);
       });
+    } else if (ghSession) {
+      ghFetchStatus(ghSession)
+        .then((cfg) => {
+          if (cfg) setSiteStatus(cfg);
+        })
+        .catch(() => {
+          // ignore
+        });
     }
-  }, [tab, isCloud]);
+  }, [tab, isAppwrite, ghSession]);
+
+  if (currentUser.role !== 'ADMIN') {
+    return (
+      <div className="max-w-xl mx-auto px-5 py-20 text-center space-y-4">
+        <h1 className="text-2xl font-bold text-white">عدم دسترسی به پنل مدیریت</h1>
+        <p className="text-sm text-slate-400 leading-relaxed">
+          برای دسترسی به پنل مدیریت در <strong>Appwrite Console → Auth → Users</strong> روی حساب خودت بزن و برچسب (Label) با نام{' '}
+          <span dir="ltr" className="font-mono text-purple-300">admin</span> را اضافه کن (یا عضو تیم{' '}
+          <span dir="ltr" className="font-mono text-purple-300">admins</span> شو)، سپس یک بار رفرش بزن.
+        </p>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="px-4 py-2 rounded-xl border border-white/15 hover:bg-white/[0.06] text-xs text-slate-200 cursor-pointer"
+        >
+          خروج از حساب
+        </button>
+      </div>
+    );
+  }
 
   const clearNewsForm = () => {
     setEditingNewsId(null);
@@ -108,19 +131,99 @@ export function AdminPage({
     setNewsPinned(false);
   };
 
-  const handleSeedInitialData = async () => {
-    if (!isCloud) return;
+  const handleSeedInitial = async () => {
     setStatusMsg(null);
     setBusy(true);
     try {
-      const result = await adminCloudSeedFromStatic(currentUser.id);
+      const result = await appwriteSeedFromStatic();
       await onRefreshData();
       setStatusMsg({
         type: 'ok',
-        text: `${result.releasesCount} نسخه و ${result.newsCount} خبر اولیه با موفقیت در دیتابیس ابری ذخیره شد.`,
+        text: `${result.releasesCount} نسخه و ${result.newsCount} خبر اولیه با موفقیت در Appwrite ذخیره شد.`,
       });
     } catch (err) {
-      setStatusMsg({ type: 'err', text: getFriendlyFirebaseError(err, 'خطا در انتقال داده‌های اولیه.') });
+      setStatusMsg({ type: 'err', text: getFriendlyAppwriteError(err, 'خطا در انتقال داده‌ها.') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReleaseSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    setBusy(true);
+    try {
+      if (isAppwrite) {
+        const next = await appwriteCreateRelease({
+          version: relVersion,
+          downloadUrl: relUrl,
+          sha256: relSha256,
+          fileSizeLabel: relSizeLabel,
+          mandatory: relMandatory,
+          isLatest: true,
+          changelog: relChangelog,
+        });
+        onReleasesChange(next, 'appwrite');
+        setStatusMsg({
+          type: 'ok',
+          text: `نسخه ${relVersion} در دیتابیس ابری Appwrite ذخیره شد و بلافاصله برای همه کاربران نمایش داده می‌شود!`,
+        });
+      } else if (ghSession) {
+        const next = await ghCreateRelease(ghSession, {
+          version: relVersion,
+          downloadUrl: relUrl,
+          sha256: relSha256,
+          fileSizeLabel: relSizeLabel,
+          mandatory: relMandatory,
+          isLatest: true,
+          changelog: relChangelog,
+        });
+        onReleasesChange(next, 'github');
+        setStatusMsg({
+          type: 'ok',
+          text: 'نسخه جدید مستقیماً در مخزن GitHub ذخیره شد! ظرف ۱ تا ۲ دقیقه سایت و آپدیت خودکار لانچر به‌روز می‌شوند.',
+        });
+      }
+      setRelVersion('');
+      setRelSha256('');
+      setRelSizeLabel('');
+      setRelMandatory(false);
+      setRelChangelog('');
+    } catch (err) {
+      setStatusMsg({
+        type: 'err',
+        text: isAppwrite
+          ? getFriendlyAppwriteError(err, 'خطا در ثبت نسخه.')
+          : err instanceof Error
+            ? err.message
+            : 'خطا در ثبت نسخه.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteRelease = async (id: string) => {
+    setStatusMsg(null);
+    setBusy(true);
+    try {
+      if (isAppwrite) {
+        const next = await appwriteDeleteRelease(id);
+        onReleasesChange(next, 'appwrite');
+      } else if (ghSession) {
+        const next = await ghDeleteRelease(ghSession, id);
+        onReleasesChange(next, 'github');
+      }
+      setStatusMsg({ type: 'ok', text: 'نسخه حذف شد.' });
+    } catch (err) {
+      setStatusMsg({
+        type: 'err',
+        text: isAppwrite
+          ? getFriendlyAppwriteError(err, 'خطا در حذف نسخه.')
+          : err instanceof Error
+            ? err.message
+            : 'خطا در حذف نسخه.',
+      });
     } finally {
       setBusy(false);
     }
@@ -132,37 +235,33 @@ export function AdminPage({
     setBusy(true);
     try {
       const payload = {
-        title: newsTitle.trim(),
-        category: newsCategory.trim() || 'اطلاعیه',
-        summary: newsSummary.trim(),
-        imageUrl: newsImage.trim(),
-        content: newsContent.trim(),
+        title: newsTitle,
+        category: newsCategory,
+        summary: newsSummary,
+        imageUrl: newsImage,
+        content: newsContent,
         pinned: newsPinned,
       };
-      if (isCloud) {
-        if (editingNewsId) {
-          await adminCloudUpdateNews(editingNewsId, payload);
-        } else {
-          await adminCloudCreateNews(currentUser.id, payload);
-        }
-      } else {
-        const res = editingNewsId
-          ? await adminApi.updateNews(token, editingNewsId, payload)
-          : await adminApi.createNews(token, payload);
-        if (!res.ok) throw new Error(res.error || 'خطا در ثبت خبر.');
+      if (isAppwrite) {
+        const next = await appwriteSaveNews(editingNewsId, payload);
+        onNewsChange(next, 'appwrite');
+      } else if (ghSession) {
+        const next = await ghSaveNews(ghSession, editingNewsId, payload);
+        onNewsChange(next, 'github');
       }
       clearNewsForm();
-      await onRefreshData();
       setStatusMsg({
         type: 'ok',
-        text: editingNewsId
-          ? 'خبر با موفقیت ویرایش و برای همه کاربران ذخیره شد.'
-          : 'خبر جدید منتشر شد و برای همه کاربران قابل مشاهده است.',
+        text: editingNewsId ? 'خبر با موفقیت ویرایش شد.' : 'خبر جدید منتشر شد.',
       });
     } catch (err) {
       setStatusMsg({
         type: 'err',
-        text: getFriendlyFirebaseError(err, err instanceof Error ? err.message : 'خطا در ثبت خبر.'),
+        text: isAppwrite
+          ? getFriendlyAppwriteError(err, 'خطا در ذخیره خبر.')
+          : err instanceof Error
+            ? err.message
+            : 'خطا در ذخیره خبر.',
       });
     } finally {
       setBusy(false);
@@ -173,107 +272,22 @@ export function AdminPage({
     setStatusMsg(null);
     setBusy(true);
     try {
-      if (isCloud) {
-        await adminCloudDeleteNews(id);
-      } else {
-        const res = await adminApi.deleteNews(token, id);
-        if (!res.ok) throw new Error(res.error || 'خطا در حذف خبر.');
+      if (isAppwrite) {
+        const next = await appwriteDeleteNews(id);
+        onNewsChange(next, 'appwrite');
+      } else if (ghSession) {
+        const next = await ghDeleteNews(ghSession, id);
+        onNewsChange(next, 'github');
       }
-      await onRefreshData();
       setStatusMsg({ type: 'ok', text: 'خبر حذف شد.' });
     } catch (err) {
       setStatusMsg({
         type: 'err',
-        text: getFriendlyFirebaseError(err, err instanceof Error ? err.message : 'خطا در حذف خبر.'),
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleReleaseSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatusMsg(null);
-    setBusy(true);
-    try {
-      const payload = {
-        version: relVersion.trim(),
-        downloadUrl: relUrl.trim(),
-        sha256: relSha256.trim(),
-        fileSizeLabel: relSizeLabel.trim(),
-        mandatory: relMandatory,
-        isLatest: true,
-        changelog: relChangelog,
-      };
-      if (isCloud) {
-        await adminCloudCreateRelease(currentUser.id, payload);
-      } else {
-        const res = await adminApi.createRelease(token, payload);
-        if (!res.ok) throw new Error(res.error || 'خطا در انتشار نسخه.');
-      }
-      setRelVersion('');
-      setRelUrl('');
-      setRelSha256('');
-      setRelSizeLabel('');
-      setRelMandatory(false);
-      setRelChangelog('');
-      await onRefreshData();
-      setStatusMsg({
-        type: 'ok',
-        text: `نسخه ${payload.version} با موفقیت در دیتابیس ابری ذخیره شد و بلافاصله برای همه کاربران نمایش داده می‌شود.`,
-      });
-    } catch (err) {
-      setStatusMsg({
-        type: 'err',
-        text: getFriendlyFirebaseError(err, err instanceof Error ? err.message : 'خطا در انتشار نسخه.'),
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDeleteRelease = async (id: string) => {
-    setStatusMsg(null);
-    setBusy(true);
-    try {
-      if (isCloud) {
-        await adminCloudDeleteRelease(id);
-      } else {
-        const res = await adminApi.deleteRelease(token, id);
-        if (!res.ok) throw new Error(res.error || 'خطا در حذف نسخه.');
-      }
-      await onRefreshData();
-      setStatusMsg({ type: 'ok', text: 'نسخه حذف شد.' });
-    } catch (err) {
-      setStatusMsg({
-        type: 'err',
-        text: getFriendlyFirebaseError(err, err instanceof Error ? err.message : 'خطا در حذف نسخه.'),
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleRoleToggle = async (u: WebUser) => {
-    const nextRole = u.role === 'ADMIN' ? 'USER' : 'ADMIN';
-    setStatusMsg(null);
-    setBusy(true);
-    try {
-      if (isCloud) {
-        await adminCloudSetUserRole(currentUser.id, u, nextRole);
-      } else {
-        const res = await adminApi.setUserRole(token, u.id, nextRole);
-        if (!res.ok) throw new Error(res.error || 'خطا در تغییر دسترسی.');
-      }
-      await loadUsers();
-      setStatusMsg({
-        type: 'ok',
-        text: `نقش ${u.username} به ${nextRole === 'ADMIN' ? 'مدیر' : 'کاربر عادی'} تغییر کرد.`,
-      });
-    } catch (err) {
-      setStatusMsg({
-        type: 'err',
-        text: getFriendlyFirebaseError(err, err instanceof Error ? err.message : 'خطا در تغییر دسترسی.'),
+        text: isAppwrite
+          ? getFriendlyAppwriteError(err, 'خطا در حذف خبر.')
+          : err instanceof Error
+            ? err.message
+            : 'خطا در حذف خبر.',
       });
     } finally {
       setBusy(false);
@@ -285,12 +299,20 @@ export function AdminPage({
     setStatusMsg(null);
     setBusy(true);
     try {
-      await adminCloudSaveStatus(currentUser.id, siteStatus);
-      setStatusMsg({ type: 'ok', text: 'وضعیت سرور و تنظیمات نگهداری ذخیره شد.' });
+      if (isAppwrite) {
+        await appwriteSaveStatus(siteStatus);
+      } else if (ghSession) {
+        await ghSaveStatus(ghSession, siteStatus);
+      }
+      setStatusMsg({ type: 'ok', text: 'وضعیت سرور و حالت نگهداری ذخیره شد.' });
     } catch (err) {
       setStatusMsg({
         type: 'err',
-        text: getFriendlyFirebaseError(err, err instanceof Error ? err.message : 'خطا در ذخیره وضعیت.'),
+        text: isAppwrite
+          ? getFriendlyAppwriteError(err, 'خطا در ذخیره وضعیت.')
+          : err instanceof Error
+            ? err.message
+            : 'خطا در ذخیره وضعیت.',
       });
     } finally {
       setBusy(false);
@@ -317,21 +339,9 @@ export function AdminPage({
     URL.revokeObjectURL(url);
   };
 
+  const showSeedButton = isAppwrite && (releasesSource === 'static' || newsSource === 'static');
   const inputClass =
     'w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B11] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500';
-
-  if (currentUser.role !== 'ADMIN') {
-    return (
-      <div className="max-w-xl mx-auto px-5 py-20 text-center space-y-3">
-        <h1 className="text-2xl font-bold text-white">عدم دسترسی</h1>
-        <p className="text-sm text-slate-400">
-          این بخش فقط برای مدیران سیستم فعال است.
-        </p>
-      </div>
-    );
-  }
-
-  const showSeedBanner = isCloud && (releasesSource === 'static' || newsSource === 'static');
 
   return (
     <div className="max-w-6xl mx-auto px-5 sm:px-8 py-14 space-y-8">
@@ -339,21 +349,44 @@ export function AdminPage({
         <div className="space-y-2">
           <h1 className="text-3xl font-bold text-white">پنل مدیریت KOMA</h1>
           <p className="text-sm text-slate-400">
-            تمامی تغییرات در دیتابیس ابری ذخیره می‌شوند و بلافاصله برای تمام بازدیدکنندگان سایت و GitHub Pages نمایش داده می‌شوند.
+            {isAppwrite
+              ? 'متصل به دیتابیس ابری Appwrite — تمامی تغییرات بلافاصله برای همه کاربران ذخیره و نمایش داده می‌شوند.'
+              : `متصل مستقیم به مخزن ${activeRepo} روی GitHub.`}
           </p>
         </div>
 
-        {showSeedBanner && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {showSeedButton && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleSeedInitial}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 disabled:opacity-50 text-xs font-semibold text-purple-200 cursor-pointer"
+            >
+              <Database className="w-3.5 h-3.5" />
+              وارد کردن داده‌های اولیه
+            </button>
+          )}
+          {!isAppwrite && ghSession && (
+            <a
+              href={`https://github.com/${ghSession.repo}/actions`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-white/15 hover:bg-white/[0.06] text-xs text-slate-200"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              مشاهده Deploy در Actions
+            </a>
+          )}
           <button
             type="button"
-            disabled={busy}
-            onClick={handleSeedInitialData}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 disabled:opacity-50 text-xs font-semibold text-purple-200 cursor-pointer shrink-0"
+            onClick={onLogout}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-white/15 hover:bg-white/[0.06] text-xs text-slate-200 cursor-pointer"
           >
-            <Database className="w-4 h-4" />
-            وارد کردن نسخه‌ها و اخبار اولیه به دیتابیس ابری
+            <LogOut className="w-3.5 h-3.5" />
+            خروج
           </button>
-        )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#111119] border border-white/[0.08] w-fit">
@@ -361,8 +394,7 @@ export function AdminPage({
           [
             { id: 'releases', label: 'نسخه‌های لانچر' },
             { id: 'news', label: 'مدیریت اخبار' },
-            { id: 'users', label: 'کاربران' },
-            ...(isCloud ? [{ id: 'status', label: 'وضعیت سرور' } as const] : []),
+            { id: 'status', label: 'وضعیت سرور' },
           ] as const
         ).map((t) => (
           <button
@@ -402,7 +434,15 @@ export function AdminPage({
             <h2 className="text-base font-bold text-white">انتشار نسخه جدید</h2>
             <input
               value={relVersion}
-              onChange={(e) => setRelVersion(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setRelVersion(v);
+                if (v.trim()) {
+                  setRelUrl(
+                    `https://github.com/${activeRepo}/releases/download/v${v.trim().replace(/^v/, '')}/KOMA-Launcher-Setup.exe`
+                  );
+                }
+              }}
               placeholder="شماره نسخه (مثلاً 1.0.1)"
               dir="ltr"
               className={inputClass}
@@ -450,14 +490,19 @@ export function AdminPage({
               disabled={busy}
               className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-semibold text-white cursor-pointer"
             >
-              {busy ? 'در حال ذخیره...' : 'ثبت و انتشار نسخه'}
+              {busy ? 'در حال ذخیره...' : isAppwrite ? 'ذخیره و انتشار در Appwrite' : 'ذخیره و انتشار در GitHub'}
             </button>
           </form>
 
           <div className="lg:col-span-7 space-y-4 h-fit">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-slate-400">
-                منبع فعلی: {releasesSource === 'cloud' ? 'دیتابیس ابری (ذخیره دائمی)' : releasesSource === 'api' ? 'سرور API' : 'فایل اولیه releases.json'}
+                منبع فعلی:{' '}
+                {releasesSource === 'appwrite'
+                  ? 'دیتابیس ابری Appwrite'
+                  : releasesSource === 'github'
+                    ? 'مخزن GitHub'
+                    : 'فایل اولیه releases.json'}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -466,7 +511,7 @@ export function AdminPage({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/[0.06] text-xs text-slate-200 cursor-pointer"
                 >
                   {copiedJson ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedJson ? 'کپی شد' : 'کپی releases.json'}
+                  {copiedJson ? 'کپی شد' : 'کپی JSON'}
                 </button>
                 <button
                   type="button"
@@ -567,7 +612,7 @@ export function AdminPage({
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-semibold text-white cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                {editingNewsId ? 'ذخیره ویرایش' : 'انتشار خبر'}
+                {busy ? 'در حال ذخیره...' : editingNewsId ? 'ذخیره ویرایش' : 'انتشار خبر'}
               </button>
               {editingNewsId && (
                 <button
@@ -622,56 +667,12 @@ export function AdminPage({
         </div>
       )}
 
-      {tab === 'users' && (
-        <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#111119]">
-          <table className="w-full text-sm text-right">
-            <thead className="border-b border-white/[0.07] text-xs text-slate-400">
-              <tr>
-                <th className="py-3.5 px-4 font-medium">نام کاربری</th>
-                <th className="py-3.5 px-4 font-medium">ایمیل</th>
-                <th className="py-3.5 px-4 font-medium">تاریخ عضویت</th>
-                <th className="py-3.5 px-4 font-medium">نقش</th>
-                <th className="py-3.5 px-4 font-medium">عملیات</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.06]">
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td className="py-3.5 px-4 text-white font-medium">{u.username}</td>
-                  <td className="py-3.5 px-4 text-slate-400 font-mono text-xs" dir="ltr">
-                    {u.email}
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-300">{u.createdAtFa}</td>
-                  <td className="py-3.5 px-4 text-slate-300">
-                    {u.role === 'ADMIN' ? 'مدیر' : 'کاربر'}
-                  </td>
-                  <td className="py-3.5 px-4">
-                    {u.id !== currentUser.id ? (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleRoleToggle(u)}
-                        className="text-xs text-purple-400 hover:text-purple-300 disabled:opacity-40 cursor-pointer"
-                      >
-                        {u.role === 'ADMIN' ? 'تغییر به کاربر' : 'ارتقا به مدیر'}
-                      </button>
-                    ) : (
-                      <span className="text-xs text-slate-500">حساب فعلی</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {tab === 'status' && isCloud && (
+      {tab === 'status' && (
         <form
           onSubmit={handleStatusSubmit}
           className="max-w-xl rounded-2xl border border-white/[0.08] bg-[#111119] p-6 space-y-4"
         >
-          <h2 className="text-base font-bold text-white">وضعیت سرور و حالت تعمیر</h2>
+          <h2 className="text-base font-bold text-white">وضعیت سرور و حالت نگهداری لانچر</h2>
           <label className="flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer">
             <input
               type="checkbox"

@@ -1,8 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
 import { authApi, fetchNews, fetchReleases } from './api';
-import { auth } from './firebase';
-import { signOutCloud, syncFirebaseUserProfile } from './cloudService';
+import { isAppwriteConfigured } from './appwrite';
+import { getCurrentAppwriteUser, signOutAppwrite } from './appwriteService';
+import {
+  clearGitHubSession,
+  ghFetchNews,
+  ghFetchReleases,
+  loadSavedGitHubSession,
+  type GitHubSession,
+} from './githubCms';
 import { WebsiteLayout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
 import { DownloadPage } from './pages/DownloadPage';
@@ -50,45 +56,59 @@ function routeToHash(route: WebsiteRoute): string {
 export default function WebsiteApp() {
   const [route, setRoute] = useState<WebsiteRoute>(() => parseHashRoute());
   const [releases, setReleases] = useState<LauncherRelease[]>([]);
-  const [releasesSource, setReleasesSource] = useState<'cloud' | 'api' | 'static'>('static');
+  const [releasesSource, setReleasesSource] = useState<'appwrite' | 'github' | 'api' | 'static'>('static');
   const [news, setNews] = useState<NewsArticle[]>([]);
-  const [newsSource, setNewsSource] = useState<'cloud' | 'api' | 'static'>('static');
+  const [newsSource, setNewsSource] = useState<'appwrite' | 'github' | 'api' | 'static'>('static');
 
-  const [token, setToken] = useState<string | null>(null);
-  const [user, setUser] = useState<WebUser | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [ghSession, setGhSession] = useState<GitHubSession | null>(() => loadSavedGitHubSession());
+  const [apiToken, setApiToken] = useState<string | null>(null);
+  const [user, setUser] = useState<WebUser | null>(() => loadSavedGitHubSession()?.user || null);
+  const [authReady, setAuthReady] = useState(() => !isAppwriteConfigured());
 
-  const loadPublicData = useCallback(async () => {
+  const loadPublicData = useCallback(async (activeGhSession?: GitHubSession | null) => {
+    const session = activeGhSession !== undefined ? activeGhSession : ghSession;
+    if (session && !isAppwriteConfigured()) {
+      try {
+        const [ghRels, ghNews] = await Promise.all([
+          ghFetchReleases(session),
+          ghFetchNews(session),
+        ]);
+        setReleases(ghRels);
+        setNews(ghNews);
+        setReleasesSource('github');
+        setNewsSource('github');
+        return;
+      } catch {
+        // Fallback to public JSON
+      }
+    }
     const [relRes, newsRes] = await Promise.all([fetchReleases(), fetchNews()]);
     setReleases(relRes.items);
     setReleasesSource(relRes.source);
     setNews(newsRes.items);
     setNewsSource(newsRes.source);
-  }, []);
+  }, [ghSession]);
 
   useEffect(() => {
-    loadPublicData();
+    void loadPublicData();
   }, [loadPublicData]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      if (fbUser) {
-        try {
-          const synced = await syncFirebaseUserProfile(fbUser);
-          setUser(synced);
-          setToken('firebase');
-        } catch (err) {
-          console.error('Failed to sync Firebase user profile:', err);
-          setUser(null);
-          setToken(null);
-        }
-      } else {
-        setUser((prev) => (prev?.provider === 'api' ? prev : null));
-        setToken((prev) => (prev && prev !== 'firebase' ? prev : null));
+    if (!isAppwriteConfigured()) {
+      setAuthReady(true);
+      return;
+    }
+    let cancelled = false;
+    getCurrentAppwriteUser().then((awUser) => {
+      if (cancelled) return;
+      if (awUser) {
+        setUser(awUser);
       }
       setAuthReady(true);
     });
-    return unsubscribe;
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -113,29 +133,80 @@ export default function WebsiteApp() {
     }
   }, []);
 
-  const handleAuthSuccess = (nextToken: string, nextUser: WebUser) => {
-    setToken(nextToken);
+  const handleAppwriteAuth = (nextUser: WebUser) => {
+    setUser(nextUser);
+    void loadPublicData(null);
+  };
+
+  const handleGitHubLogin = (session: GitHubSession) => {
+    setGhSession(session);
+    setUser(session.user);
+    void loadPublicData(session);
+  };
+
+  const handleApiLogin = (token: string, nextUser: WebUser) => {
+    setApiToken(token);
     setUser(nextUser);
   };
 
   const handleLogout = async () => {
-    if (user?.provider === 'google' || token === 'firebase') {
-      await signOutCloud();
-    } else if (token) {
-      await authApi.logout(token);
+    if (user?.provider === 'appwrite') {
+      await signOutAppwrite();
     }
-    setToken(null);
+    if (ghSession) {
+      clearGitHubSession();
+      setGhSession(null);
+    }
+    if (apiToken) {
+      await authApi.logout(apiToken);
+      setApiToken(null);
+    }
     setUser(null);
     navigate({ page: 'home' });
   };
 
   const latestRelease = releases.find((r) => r.isLatest) || releases[0] || null;
 
-  const renderAuthGateLoading = () => (
+  const renderLoading = () => (
     <div className="max-w-md mx-auto px-5 py-24 text-center text-sm text-slate-400">
       در حال بررسی وضعیت حساب کاربری...
     </div>
   );
+
+  const renderAdminOrAuth = () => {
+    if (!authReady) return renderLoading();
+    if (user?.provider === 'appwrite' || ghSession) {
+      return (
+        <AdminPage
+          currentUser={user || ghSession!.user}
+          ghSession={user?.provider === 'github' ? ghSession : null}
+          news={news}
+          releases={releases}
+          releasesSource={releasesSource}
+          newsSource={newsSource}
+          onReleasesChange={(next, src) => {
+            setReleases(next);
+            setReleasesSource(src);
+          }}
+          onNewsChange={(next, src) => {
+            setNews(next);
+            setNewsSource(src);
+          }}
+          onRefreshData={() => loadPublicData()}
+          onLogout={handleLogout}
+        />
+      );
+    }
+    return (
+      <AuthPage
+        initialMode="login"
+        onAppwriteAuth={handleAppwriteAuth}
+        onGitHubLogin={handleGitHubLogin}
+        onApiLogin={handleApiLogin}
+        onNavigate={navigate}
+      />
+    );
+  };
 
   const renderPage = () => {
     switch (route.page) {
@@ -154,7 +225,7 @@ export default function WebsiteApp() {
           return (
             <DashboardPage
               user={user}
-              token={token || 'firebase'}
+              repo={ghSession?.repo || null}
               news={news}
               onUserUpdated={setUser}
               onLogout={handleLogout}
@@ -165,17 +236,21 @@ export default function WebsiteApp() {
         return (
           <AuthPage
             initialMode={route.mode}
-            onAuthSuccess={handleAuthSuccess}
+            onAppwriteAuth={handleAppwriteAuth}
+            onGitHubLogin={handleGitHubLogin}
+            onApiLogin={handleApiLogin}
             onNavigate={navigate}
           />
         );
       case 'dashboard':
-        if (!authReady) return renderAuthGateLoading();
-        if (!user || !token) {
+        if (!authReady) return renderLoading();
+        if (!user) {
           return (
             <AuthPage
               initialMode="login"
-              onAuthSuccess={handleAuthSuccess}
+              onAppwriteAuth={handleAppwriteAuth}
+              onGitHubLogin={handleGitHubLogin}
+              onApiLogin={handleApiLogin}
               onNavigate={navigate}
             />
           );
@@ -183,7 +258,7 @@ export default function WebsiteApp() {
         return (
           <DashboardPage
             user={user}
-            token={token}
+            repo={ghSession?.repo || null}
             news={news}
             onUserUpdated={setUser}
             onLogout={handleLogout}
@@ -191,27 +266,7 @@ export default function WebsiteApp() {
           />
         );
       case 'admin':
-        if (!authReady) return renderAuthGateLoading();
-        if (!user || !token) {
-          return (
-            <AuthPage
-              initialMode="login"
-              onAuthSuccess={handleAuthSuccess}
-              onNavigate={navigate}
-            />
-          );
-        }
-        return (
-          <AdminPage
-            token={token}
-            currentUser={user}
-            news={news}
-            releases={releases}
-            releasesSource={releasesSource}
-            newsSource={newsSource}
-            onRefreshData={loadPublicData}
-          />
-        );
+        return renderAdminOrAuth();
     }
   };
 

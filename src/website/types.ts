@@ -7,7 +7,7 @@ export interface WebUser {
   role: UserRole;
   createdAt: string;
   createdAtFa: string;
-  provider?: 'google' | 'api';
+  provider?: 'appwrite' | 'github' | 'api';
 }
 
 export interface LauncherRelease {

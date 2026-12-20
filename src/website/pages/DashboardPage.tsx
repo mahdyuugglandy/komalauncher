@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
-import { LogOut, Shield, ArrowLeft } from 'lucide-react';
-import { authApi } from '../api';
-import { updateCloudUsername } from '../cloudService';
-import { getFriendlyFirebaseError } from '../firebase';
+import { LogOut, Shield, ArrowLeft, ExternalLink } from 'lucide-react';
+import { getFriendlyAppwriteError } from '../appwrite';
+import { updateAppwritePassword, updateAppwriteUsername } from '../appwriteService';
 import type { NewsArticle, WebUser, WebsiteRoute } from '../types';
 
 interface DashboardPageProps {
   user: WebUser;
-  token: string;
+  repo: string | null;
   news: NewsArticle[];
   onUserUpdated: (user: WebUser) => void;
   onLogout: () => void;
@@ -16,15 +15,14 @@ interface DashboardPageProps {
 
 export function DashboardPage({
   user,
-  token,
+  repo,
   news,
   onUserUpdated,
   onLogout,
   onNavigate,
 }: DashboardPageProps) {
-  const isGoogle = user.provider === 'google' || token === 'firebase';
+  const isAppwrite = user.provider === 'appwrite';
   const [username, setUsername] = useState(user.username);
-  const [email, setEmail] = useState(user.email);
   const [profileMsg, setProfileMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -39,23 +37,13 @@ export function DashboardPage({
     setProfileMsg(null);
     setSavingProfile(true);
     try {
-      if (isGoogle) {
-        const updatedName = await updateCloudUsername(user.id, username);
-        onUserUpdated({ ...user, username: updatedName });
-        setProfileMsg({ type: 'ok', text: 'نام کاربری در دیتابیس ابری ذخیره شد.' });
-      } else {
-        const res = await authApi.updateProfile(token, { username: username.trim(), email: email.trim() });
-        if (!res.ok || !res.data) {
-          setProfileMsg({ type: 'err', text: res.error || 'خطا در ذخیره اطلاعات.' });
-        } else {
-          onUserUpdated(res.data.user);
-          setProfileMsg({ type: 'ok', text: res.data.message });
-        }
-      }
+      const updated = await updateAppwriteUsername(username);
+      onUserUpdated({ ...user, username: updated });
+      setProfileMsg({ type: 'ok', text: 'نام کاربری با موفقیت به‌روزرسانی شد.' });
     } catch (err) {
       setProfileMsg({
         type: 'err',
-        text: getFriendlyFirebaseError(err, err instanceof Error ? err.message : 'خطا در ذخیره اطلاعات.'),
+        text: getFriendlyAppwriteError(err, err instanceof Error ? err.message : 'خطا در ذخیره نام.'),
       });
     } finally {
       setSavingProfile(false);
@@ -74,16 +62,20 @@ export function DashboardPage({
       return;
     }
     setSavingPwd(true);
-    const res = await authApi.changePassword(token, { currentPassword, newPassword, confirmPassword });
-    setSavingPwd(false);
-    if (!res.ok || !res.data) {
-      setPwdMsg({ type: 'err', text: res.error || 'خطا در تغییر رمز عبور.' });
-      return;
+    try {
+      await updateAppwritePassword(newPassword, currentPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwdMsg({ type: 'ok', text: 'رمز عبور با موفقیت تغییر کرد.' });
+    } catch (err) {
+      setPwdMsg({
+        type: 'err',
+        text: getFriendlyAppwriteError(err, 'خطا در تغییر رمز عبور.'),
+      });
+    } finally {
+      setSavingPwd(false);
     }
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setPwdMsg({ type: 'ok', text: res.data.message });
   };
 
   const inputClass =
@@ -97,8 +89,13 @@ export function DashboardPage({
             نقش حساب: {user.role === 'ADMIN' ? 'مدیر سیستم' : 'کاربر عادی'} · عضویت: {user.createdAtFa}
           </p>
           <h1 className="text-3xl font-bold text-white">خوش آمدید، {user.username}</h1>
+          {repo && (
+            <p className="text-xs text-purple-300 font-mono" dir="ltr">
+              {repo}
+            </p>
+          )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {user.role === 'ADMIN' && (
             <button
               type="button"
@@ -108,6 +105,17 @@ export function DashboardPage({
               <Shield className="w-4 h-4" />
               پنل مدیریت
             </button>
+          )}
+          {repo && (
+            <a
+              href={`https://github.com/${repo}/actions`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-white/15 hover:bg-white/[0.06] text-xs font-medium text-slate-200"
+            >
+              <ExternalLink className="w-4 h-4" />
+              وضعیت بیلد GitHub Pages
+            </a>
           )}
           <button
             type="button"
@@ -120,52 +128,41 @@ export function DashboardPage({
         </div>
       </div>
 
-      <div className={`grid grid-cols-1 ${isGoogle ? 'lg:grid-cols-1 max-w-xl' : 'lg:grid-cols-2'} gap-6`}>
-        <form
-          onSubmit={handleSaveProfile}
-          className="rounded-2xl border border-white/[0.08] bg-[#111119] p-6 space-y-4"
-        >
-          <h2 className="text-lg font-bold text-white">اطلاعات حساب کاربری</h2>
-          {profileMsg && (
-            <div
-              className={`rounded-lg px-3 py-2 text-xs ${
-                profileMsg.type === 'ok'
-                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'
-                  : 'bg-red-500/10 border border-red-500/30 text-red-200'
-              }`}
-            >
-              {profileMsg.text}
-            </div>
-          )}
-          <label className="block space-y-1.5">
-            <span className="text-xs text-slate-300">نام کاربری</span>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} className={inputClass} />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-xs text-slate-300">ایمیل</span>
-            <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              dir="ltr"
-              disabled={isGoogle}
-              className={inputClass}
-            />
-            {isGoogle && (
-              <span className="block text-[11px] text-slate-500">
-                ایمیل و رمز عبور توسط حساب گوگل شما مدیریت می‌شود.
-              </span>
-            )}
-          </label>
-          <button
-            type="submit"
-            disabled={savingProfile}
-            className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-semibold text-white cursor-pointer"
+      {isAppwrite && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <form
+            onSubmit={handleSaveProfile}
+            className="rounded-2xl border border-white/[0.08] bg-[#111119] p-6 space-y-4"
           >
-            {savingProfile ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
-          </button>
-        </form>
+            <h2 className="text-lg font-bold text-white">اطلاعات حساب کاربری</h2>
+            {profileMsg && (
+              <div
+                className={`rounded-lg px-3 py-2 text-xs ${
+                  profileMsg.type === 'ok'
+                    ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'
+                    : 'bg-red-500/10 border border-red-500/30 text-red-200'
+                }`}
+              >
+                {profileMsg.text}
+              </div>
+            )}
+            <label className="block space-y-1.5">
+              <span className="text-xs text-slate-300">نام کاربری</span>
+              <input value={username} onChange={(e) => setUsername(e.target.value)} className={inputClass} />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs text-slate-300">ایمیل</span>
+              <input value={user.email} dir="ltr" disabled className={inputClass} />
+            </label>
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-semibold text-white cursor-pointer"
+            >
+              {savingProfile ? 'در حال ذخیره...' : 'ذخیره تغییرات'}
+            </button>
+          </form>
 
-        {!isGoogle && (
           <form
             onSubmit={handleChangePassword}
             className="rounded-2xl border border-white/[0.08] bg-[#111119] p-6 space-y-4"
@@ -220,8 +217,8 @@ export function DashboardPage({
               {savingPwd ? 'در حال تغییر...' : 'به‌روزرسانی رمز عبور'}
             </button>
           </form>
-        )}
-      </div>
+        </div>
+      )}
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">

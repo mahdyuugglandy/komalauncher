@@ -1,4 +1,5 @@
-import { fetchCloudNews, fetchCloudReleases } from './cloudService';
+import { isAppwriteConfigured } from './appwrite';
+import { fetchAppwriteNews, fetchAppwriteReleases } from './appwriteService';
 import type { LauncherRelease, NewsArticle, WebUser } from './types';
 
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '')
@@ -56,7 +57,7 @@ async function requestJson<T>(
         ok: false,
         status: res.status,
         backendOffline: true,
-        error: 'سرور بک‌اند متصل نیست (حالت استاتیک GitHub Pages فعال است).',
+        error: 'سرور بک‌اند متصل نیست.',
       };
     }
     const body = await res.json();
@@ -80,11 +81,13 @@ async function requestJson<T>(
 
 export async function fetchReleases(): Promise<{
   items: LauncherRelease[];
-  source: 'cloud' | 'api' | 'static';
+  source: 'appwrite' | 'github' | 'api' | 'static';
 }> {
-  const cloudItems = await fetchCloudReleases();
-  if (cloudItems.length > 0) {
-    return { items: cloudItems, source: 'cloud' };
+  if (isAppwriteConfigured()) {
+    const cloudItems = await fetchAppwriteReleases();
+    if (cloudItems.length > 0) {
+      return { items: cloudItems, source: 'appwrite' };
+    }
   }
   if (isExternalApiConfigured()) {
     const apiRes = await requestJson<LauncherRelease[]>('/api/launcher/releases');
@@ -93,7 +96,7 @@ export async function fetchReleases(): Promise<{
     }
   }
   try {
-    const staticRes = await fetch('./data/releases.json', { cache: 'no-cache' });
+    const staticRes = await fetch(`./data/releases.json?t=${Date.now()}`, { cache: 'no-store' });
     if (staticRes.ok) {
       const data = (await staticRes.json()) as LauncherRelease[];
       return { items: Array.isArray(data) ? data : [], source: 'static' };
@@ -106,11 +109,13 @@ export async function fetchReleases(): Promise<{
 
 export async function fetchNews(): Promise<{
   items: NewsArticle[];
-  source: 'cloud' | 'api' | 'static';
+  source: 'appwrite' | 'github' | 'api' | 'static';
 }> {
-  const cloudItems = await fetchCloudNews();
-  if (cloudItems.length > 0) {
-    return { items: cloudItems, source: 'cloud' };
+  if (isAppwriteConfigured()) {
+    const cloudItems = await fetchAppwriteNews();
+    if (cloudItems.length > 0) {
+      return { items: cloudItems, source: 'appwrite' };
+    }
   }
   if (isExternalApiConfigured()) {
     const apiRes = await requestJson<NewsArticle[]>('/api/news');
@@ -119,7 +124,7 @@ export async function fetchNews(): Promise<{
     }
   }
   try {
-    const staticRes = await fetch('./data/news.json', { cache: 'no-cache' });
+    const staticRes = await fetch(`./data/news.json?t=${Date.now()}`, { cache: 'no-store' });
     if (staticRes.ok) {
       const data = (await staticRes.json()) as NewsArticle[];
       return { items: Array.isArray(data) ? data : [], source: 'static' };
@@ -131,102 +136,11 @@ export async function fetchNews(): Promise<{
 }
 
 export const authApi = {
-  checkAdminSetup: () =>
-    requestJson<{ setupRequired: boolean }>('/api/auth/admin-setup-status'),
-  setupAdmin: (payload: { username: string; email: string; password: string }) =>
-    requestJson<{ token: string; user: WebUser; message: string }>('/api/auth/setup-admin', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  register: (payload: {
-    username: string;
-    email: string;
-    password: string;
-    confirmPassword: string;
-    rememberMe?: boolean;
-  }) =>
-    requestJson<{ token: string; user: WebUser; message: string }>('/api/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  logout: (token: string) =>
+    requestJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }, token),
   login: (payload: { identifier: string; password: string; rememberMe: boolean }) =>
     requestJson<{ token: string; user: WebUser; message: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  logout: (token: string) =>
-    requestJson<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }, token),
-  me: (token: string) =>
-    requestJson<{ user: WebUser }>('/api/auth/me', { method: 'GET' }, token),
-  forgotPassword: (email: string) =>
-    requestJson<{ ok: boolean; message: string }>('/api/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify({ email }),
-    }),
-  updateProfile: (token: string, payload: { username: string; email: string }) =>
-    requestJson<{ user: WebUser; message: string }>(
-      '/api/auth/profile',
-      { method: 'PUT', body: JSON.stringify(payload) },
-      token
-    ),
-  changePassword: (
-    token: string,
-    payload: { currentPassword: string; newPassword: string; confirmPassword: string }
-  ) =>
-    requestJson<{ ok: boolean; message: string }>(
-      '/api/auth/password',
-      { method: 'PUT', body: JSON.stringify(payload) },
-      token
-    ),
-};
-
-export const adminApi = {
-  createNews: (
-    token: string,
-    payload: Omit<Partial<NewsArticle>, 'content'> & { content: string | string[] }
-  ) =>
-    requestJson<NewsArticle>(
-      '/api/admin/news',
-      { method: 'POST', body: JSON.stringify(payload) },
-      token
-    ),
-  updateNews: (
-    token: string,
-    id: string,
-    payload: Omit<Partial<NewsArticle>, 'content'> & { content?: string | string[] }
-  ) =>
-    requestJson<NewsArticle>(
-      `/api/admin/news/${encodeURIComponent(id)}`,
-      { method: 'PUT', body: JSON.stringify(payload) },
-      token
-    ),
-  deleteNews: (token: string, id: string) =>
-    requestJson<{ ok: boolean }>(
-      `/api/admin/news/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-      token
-    ),
-  createRelease: (
-    token: string,
-    payload: Omit<Partial<LauncherRelease>, 'changelog'> & { changelog: string | string[] }
-  ) =>
-    requestJson<LauncherRelease>(
-      '/api/admin/releases',
-      { method: 'POST', body: JSON.stringify(payload) },
-      token
-    ),
-  deleteRelease: (token: string, id: string) =>
-    requestJson<{ ok: boolean }>(
-      `/api/admin/releases/${encodeURIComponent(id)}`,
-      { method: 'DELETE' },
-      token
-    ),
-  listUsers: (token: string) =>
-    requestJson<WebUser[]>('/api/admin/users', { method: 'GET' }, token),
-  setUserRole: (token: string, id: string, role: 'USER' | 'ADMIN') =>
-    requestJson<{ user: WebUser; message: string }>(
-      `/api/admin/users/${encodeURIComponent(id)}/role`,
-      { method: 'PATCH', body: JSON.stringify({ role }) },
-      token
-    ),
 };
