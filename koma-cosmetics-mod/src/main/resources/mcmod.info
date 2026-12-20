@@ -1,0 +1,11 @@
+[
+  {
+    "modid": "komacosmetics",
+    "name": "KOMA Cosmetics",
+    "description": "Visual-only 3D capes, glasses, hats, wings, and accessories synchronized with KOMA Clothes via player UUIDs.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "authorList": ["KOMA Launcher"],
+    "clientSideOnly": true
+  }
+]

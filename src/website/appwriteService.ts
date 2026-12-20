@@ -226,11 +226,20 @@ function mapNewsDoc(doc: Record<string, unknown>): NewsArticle {
 export async function fetchAppwriteReleases(): Promise<LauncherRelease[]> {
   if (!appwriteDatabases) return [];
   try {
-    const res = await appwriteDatabases.listDocuments(
-      APPWRITE_DATABASE_ID,
-      APPWRITE_COLLECTIONS.releases,
-      [Query.orderDesc('releaseDate'), Query.limit(50)]
-    );
+    let res;
+    try {
+      res = await appwriteDatabases.listDocuments(
+        APPWRITE_DATABASE_ID,
+        APPWRITE_COLLECTIONS.releases,
+        [Query.orderDesc('releaseDate'), Query.limit(50)]
+      );
+    } catch {
+      res = await appwriteDatabases.listDocuments(
+        APPWRITE_DATABASE_ID,
+        APPWRITE_COLLECTIONS.releases,
+        [Query.limit(50)]
+      );
+    }
     const items = res.documents.map((d) => mapReleaseDoc(d as unknown as Record<string, unknown>));
     items.sort((a, b) => {
       if (a.isLatest !== b.isLatest) return a.isLatest ? -1 : 1;
@@ -245,11 +254,20 @@ export async function fetchAppwriteReleases(): Promise<LauncherRelease[]> {
 export async function fetchAppwriteNews(): Promise<NewsArticle[]> {
   if (!appwriteDatabases) return [];
   try {
-    const res = await appwriteDatabases.listDocuments(
-      APPWRITE_DATABASE_ID,
-      APPWRITE_COLLECTIONS.news,
-      [Query.orderDesc('date'), Query.limit(50)]
-    );
+    let res;
+    try {
+      res = await appwriteDatabases.listDocuments(
+        APPWRITE_DATABASE_ID,
+        APPWRITE_COLLECTIONS.news,
+        [Query.orderDesc('date'), Query.limit(50)]
+      );
+    } catch {
+      res = await appwriteDatabases.listDocuments(
+        APPWRITE_DATABASE_ID,
+        APPWRITE_COLLECTIONS.news,
+        [Query.limit(50)]
+      );
+    }
     const items = res.documents.map((d) => mapNewsDoc(d as unknown as Record<string, unknown>));
     items.sort((a, b) => {
       if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -323,14 +341,15 @@ export async function appwriteCreateRelease(payload: {
     );
   }
 
-  const data = {
+  const sizeBytes = Math.max(0, Math.round(payload.fileSizeBytes || 0));
+  const data: Record<string, unknown> = {
     version,
     name: clampText(payload.name || `KOMA Launcher ${version}`, 120),
     channel: payload.channel === 'beta' ? 'beta' : 'stable',
     releaseDate: now.toISOString().slice(0, 10),
     releaseDateFa: clampText(formatPersianDate(now), 60),
     fileName: clampText(payload.fileName || 'KOMA-Launcher-Setup.exe', 120),
-    fileSizeBytes: Math.max(0, Math.round(payload.fileSizeBytes || 0)),
+    ...(sizeBytes > 0 ? { fileSizeBytes: sizeBytes } : {}),
     fileSizeLabel: clampText(payload.fileSizeLabel || 'GitHub Releases', 80),
     os: clampText(payload.os || 'Windows 10 / 11 (x64)', 80),
     downloadUrl,
@@ -342,8 +361,14 @@ export async function appwriteCreateRelease(payload: {
 
   try {
     await databases.updateDocument(APPWRITE_DATABASE_ID, APPWRITE_COLLECTIONS.releases, docId, data);
-  } catch {
-    await databases.createDocument(APPWRITE_DATABASE_ID, APPWRITE_COLLECTIONS.releases, docId, data);
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? Number((err as { code: unknown }).code) : 0;
+    const msg = err instanceof Error ? err.message.toLowerCase() : '';
+    if (code === 404 || msg.includes('not found')) {
+      await databases.createDocument(APPWRITE_DATABASE_ID, APPWRITE_COLLECTIONS.releases, docId, data);
+    } else {
+      throw err;
+    }
   }
 
   return fetchAppwriteReleases();
@@ -455,14 +480,15 @@ export async function appwriteSeedFromStatic(): Promise<{ releasesCount: number;
       const downloadUrl = normalizeHttpUrl(item.downloadUrl, false);
       if (!downloadUrl) continue;
       const docId = sanitizeDocId(item.version, 'rel');
-      const data = {
+      const sizeBytes = Math.max(0, Math.round(item.fileSizeBytes || 0));
+      const data: Record<string, unknown> = {
         version: clampText(item.version, 32),
         name: clampText(item.name || `KOMA Launcher ${item.version}`, 120),
         channel: item.channel === 'beta' ? 'beta' : 'stable',
         releaseDate: clampText(item.releaseDate || new Date().toISOString().slice(0, 10), 32),
         releaseDateFa: clampText(item.releaseDateFa || formatPersianDate(new Date()), 60),
         fileName: clampText(item.fileName || 'KOMA-Launcher-Setup.exe', 120),
-        fileSizeBytes: Math.max(0, Math.round(item.fileSizeBytes || 0)),
+        ...(sizeBytes > 0 ? { fileSizeBytes: sizeBytes } : {}),
         fileSizeLabel: clampText(item.fileSizeLabel || 'GitHub Releases', 80),
         os: clampText(item.os || 'Windows 10 / 11 (x64)', 80),
         downloadUrl,
@@ -473,8 +499,14 @@ export async function appwriteSeedFromStatic(): Promise<{ releasesCount: number;
       };
       try {
         await databases.updateDocument(APPWRITE_DATABASE_ID, APPWRITE_COLLECTIONS.releases, docId, data);
-      } catch {
-        await databases.createDocument(APPWRITE_DATABASE_ID, APPWRITE_COLLECTIONS.releases, docId, data);
+      } catch (err) {
+        const code = typeof err === 'object' && err !== null && 'code' in err ? Number((err as { code: unknown }).code) : 0;
+        const msg = err instanceof Error ? err.message.toLowerCase() : '';
+        if (code === 404 || msg.includes('not found')) {
+          await databases.createDocument(APPWRITE_DATABASE_ID, APPWRITE_COLLECTIONS.releases, docId, data);
+        } else {
+          throw err;
+        }
       }
       releasesCount++;
     }

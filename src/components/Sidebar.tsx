@@ -32,7 +32,7 @@ export const NAV_ITEMS: { id: NavSectionId; label: string; faLabel: string; icon
   { id: 'shader-packs', label: 'Shader Packs', faLabel: 'شیدرها', icon: Sparkles },
   { id: 'worlds', label: 'Worlds', faLabel: 'جهان‌ها', icon: Globe },
   { id: 'servers', label: 'Servers', faLabel: 'سرورها', icon: Server },
-  { id: 'skins', label: 'Skins', faLabel: 'اسکین‌ها', icon: Shirt },
+  { id: 'clothes', label: 'Clothes', faLabel: 'لباس و اسکین', icon: Shirt },
   { id: 'accounts', label: 'Accounts', faLabel: 'حساب‌ها', icon: UserCheck },
   { id: 'java-manager', label: 'Java Manager', faLabel: 'مدیریت جاوا', icon: Cpu },
   { id: 'downloads', label: 'Downloads', faLabel: 'دانلودها', icon: Download },

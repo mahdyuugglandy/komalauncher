@@ -43,6 +43,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class MinecraftInstaller {
 
+    public static final String KOMA_CLIENT_INSTALLATION_ID = "koma-client-1.8.9";
+    public static final String KOMA_CLIENT_VERSION_ID = "koma-Client 1.8.9";
+    public static final String KOMA_CLIENT_BASE_MC = "1.8.9";
+    public static final String KOMA_CLIENT_FORGE_VERSION = "11.15.1.2318-1.8.9";
+    public static final String KOMA_CLIENT_FORGE_PROFILE_ID = "1.8.9-forge1.8.9-11.15.1.2318-1.8.9";
+
     public record InstallProgress(String stage, int percent) {}
 
     public record InstalledVersionPlan(
@@ -139,24 +145,43 @@ public final class MinecraftInstaller {
         AtomicBoolean cancelFlag,
         ProgressCallback callback
     ) throws IOException, InterruptedException {
+        String resolvedMcVersion = mcVersion == null ? "" : mcVersion.trim();
+        String cleanLoader = loader == null ? "Vanilla" : loader.trim();
+        String resolvedRequestedLoaderVer = loaderVersion;
+        if (KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(resolvedMcVersion)) {
+            resolvedMcVersion = KOMA_CLIENT_BASE_MC;
+            cleanLoader = "Forge";
+            resolvedRequestedLoaderVer = KOMA_CLIENT_FORGE_VERSION;
+        }
+
         report(callback, "Fetching Mojang version manifest…", 4);
-        JsonNode vanillaJson = loadOrDownloadVanillaVersionJson(mcVersion, cancelFlag);
+        JsonNode vanillaJson = loadOrDownloadVanillaVersionJson(resolvedMcVersion, cancelFlag);
 
         JsonNode effectiveJson = vanillaJson;
-        String effectiveId = mcVersion;
-        String cleanLoader = loader == null ? "Vanilla" : loader.trim();
+        String effectiveId = resolvedMcVersion;
 
         if ("Fabric".equalsIgnoreCase(cleanLoader) || "Quilt".equalsIgnoreCase(cleanLoader)) {
             report(callback, "Resolving " + cleanLoader + " loader profile…", 10);
-            String resolvedLoaderVer = resolveLoaderVersion(cleanLoader, mcVersion, loaderVersion);
+            String resolvedLoaderVer = resolveLoaderVersion(cleanLoader, resolvedMcVersion, resolvedRequestedLoaderVer);
             if (resolvedLoaderVer != null && !resolvedLoaderVer.isBlank()) {
-                JsonNode loaderProfile = loadOrDownloadFabricLikeProfile(cleanLoader, mcVersion, resolvedLoaderVer, cancelFlag);
-                effectiveId = loaderProfile.path("id").asText(mcVersion + "-" + cleanLoader.toLowerCase(Locale.ROOT) + "-" + resolvedLoaderVer);
+                JsonNode loaderProfile = loadOrDownloadFabricLikeProfile(cleanLoader, resolvedMcVersion, resolvedLoaderVer, cancelFlag);
+                effectiveId = loaderProfile.path("id").asText(resolvedMcVersion + "-" + cleanLoader.toLowerCase(Locale.ROOT) + "-" + resolvedLoaderVer);
                 effectiveJson = mergeVersionProfiles(vanillaJson, loaderProfile);
             } else {
-                logManager.warn("Installer", "No " + cleanLoader + " version available for " + mcVersion + "; falling back to Vanilla.");
+                logManager.warn("Installer", "No " + cleanLoader + " version available for " + resolvedMcVersion + "; falling back to Vanilla.");
             }
+        } else if ("Forge".equalsIgnoreCase(cleanLoader) && resolvedMcVersion.startsWith("1.8")) {
+            report(callback, "Installing Forge " + resolvedMcVersion + " profile…", 10);
+            String resolvedLoaderVer = resolveLoaderVersion("Forge", resolvedMcVersion, resolvedRequestedLoaderVer);
+            if (resolvedLoaderVer == null || resolvedLoaderVer.isBlank()) {
+                resolvedLoaderVer = KOMA_CLIENT_FORGE_VERSION;
+            }
+            JsonNode forgeProfile = loadOrDownloadLegacyForgeProfile(resolvedMcVersion, resolvedLoaderVer, cancelFlag);
+            effectiveId = forgeProfile.path("id").asText(resolvedMcVersion + "-forge" + resolvedMcVersion + "-" + resolvedLoaderVer);
+            effectiveJson = mergeVersionProfiles(vanillaJson, forgeProfile);
         }
+
+        mcVersion = resolvedMcVersion;
 
         // Save merged profile JSON locally
         Path effectiveDir = appPaths.getVersionsDirectory().resolve(effectiveId);
@@ -276,10 +301,206 @@ public final class MinecraftInstaller {
         return JsonUtils.mapper().readTree(Files.readString(localProfile));
     }
 
+    private JsonNode loadOrDownloadLegacyForgeProfile(String mcVersion, String forgeVersionRaw, AtomicBoolean cancelFlag)
+        throws IOException, InterruptedException {
+        String forgeFullVersion = forgeVersionRaw.startsWith(mcVersion + "-")
+            ? forgeVersionRaw.trim()
+            : mcVersion + "-" + forgeVersionRaw.trim();
+        String profileId = mcVersion + "-forge" + forgeFullVersion;
+
+        Path localProfile = appPaths.getVersionsDirectory().resolve(profileId).resolve(profileId + ".json");
+        if (Files.isRegularFile(localProfile)) {
+            try {
+                JsonNode existing = JsonUtils.mapper().readTree(Files.readString(localProfile));
+                if (existing.has("mainClass") && existing.has("libraries")) {
+                    ensureLegacyForgeUniversalJar(forgeFullVersion, cancelFlag);
+                    return existing;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        // Reuse existing official .minecraft Forge profile if user already installed it on Windows
+        String appData = System.getenv("APPDATA");
+        if (appData != null && !appData.isBlank()) {
+            Path officialProfile = Path.of(appData, ".minecraft", "versions", profileId, profileId + ".json");
+            if (Files.isRegularFile(officialProfile)) {
+                try {
+                    String json = Files.readString(officialProfile);
+                    JsonNode existing = JsonUtils.mapper().readTree(json);
+                    if (existing.has("mainClass") && existing.has("libraries")) {
+                        Files.createDirectories(localProfile.getParent());
+                        FileUtils.writeStringAtomic(localProfile, json);
+                        Path officialLib = Path.of(appData, ".minecraft", "libraries", mavenCoordinateToPath("net.minecraftforge:forge:" + forgeFullVersion));
+                        Path targetLib = appPaths.getLibrariesDirectory().resolve(mavenCoordinateToPath("net.minecraftforge:forge:" + forgeFullVersion));
+                        if (Files.isRegularFile(officialLib) && (!Files.isRegularFile(targetLib) || Files.size(targetLib) == 0L)) {
+                            Files.createDirectories(targetLib.getParent());
+                            Files.copy(officialLib, targetLib, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        } else {
+                            ensureLegacyForgeUniversalJar(forgeFullVersion, cancelFlag);
+                        }
+                        return existing;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
+        // Download official Forge installer JAR and extract install_profile.json + bundled universal JAR
+        String installerFileName = "forge-" + forgeFullVersion + "-installer.jar";
+        String installerUrl = "https://maven.minecraftforge.net/net/minecraftforge/forge/"
+            + enc(forgeFullVersion) + "/" + enc(installerFileName);
+        Path installerJar = appPaths.getDownloadsCacheDirectory().resolve(installerFileName);
+        downloadManager.downloadFileVerified(installerUrl, installerJar, "", "", 0L, cancelFlag, null, null);
+
+        JsonNode versionInfo = null;
+        String universalEntryName = "forge-" + forgeFullVersion + "-universal.jar";
+        String forgeLibCoord = "net.minecraftforge:forge:" + forgeFullVersion;
+        String forgeRelPath = mavenCoordinateToPath(forgeLibCoord);
+        Path forgeLibTarget = forgeRelPath != null
+            ? FileUtils.resolveSafe(appPaths.getLibrariesDirectory(), forgeRelPath)
+            : null;
+
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(installerJar.toFile())) {
+            java.util.zip.ZipEntry profileEntry = zip.getEntry("install_profile.json");
+            if (profileEntry == null) {
+                throw new IOException("Forge installer JAR is missing install_profile.json: " + installerFileName);
+            }
+            try (var is = zip.getInputStream(profileEntry)) {
+                JsonNode installProfile = JsonUtils.mapper().readTree(is);
+                if (installProfile.has("install")) {
+                    String fp = installProfile.path("install").path("filePath").asText("");
+                    if (!fp.isBlank()) universalEntryName = fp;
+                    String coord = installProfile.path("install").path("path").asText("");
+                    if (!coord.isBlank()) {
+                        String rp = mavenCoordinateToPath(coord);
+                        if (rp != null) {
+                            forgeLibTarget = FileUtils.resolveSafe(appPaths.getLibrariesDirectory(), rp);
+                        }
+                    }
+                }
+                if (installProfile.has("versionInfo")) {
+                    versionInfo = installProfile.get("versionInfo");
+                }
+            }
+            if (versionInfo == null || !versionInfo.isObject()) {
+                throw new IOException("Forge install_profile.json did not contain versionInfo.");
+            }
+            if (forgeLibTarget != null) {
+                java.util.zip.ZipEntry universalEntry = zip.getEntry(universalEntryName);
+                if (universalEntry == null) {
+                    var entries = zip.entries();
+                    while (entries.hasMoreElements()) {
+                        java.util.zip.ZipEntry ze = entries.nextElement();
+                        if (ze.getName().endsWith("-universal.jar")) {
+                            universalEntry = ze;
+                            break;
+                        }
+                    }
+                }
+                if (universalEntry != null) {
+                    Files.createDirectories(forgeLibTarget.getParent());
+                    try (var in = zip.getInputStream(universalEntry)) {
+                        Files.copy(in, forgeLibTarget, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+            }
+        }
+
+        if (forgeLibTarget != null && (!Files.isRegularFile(forgeLibTarget) || Files.size(forgeLibTarget) == 0L)) {
+            ensureLegacyForgeUniversalJar(forgeFullVersion, cancelFlag);
+        }
+
+        Files.createDirectories(localProfile.getParent());
+        FileUtils.writeStringAtomic(localProfile, JsonUtils.toJson(versionInfo));
+        return versionInfo;
+    }
+
+    private void ensureLegacyForgeUniversalJar(String forgeFullVersion, AtomicBoolean cancelFlag)
+        throws IOException, InterruptedException {
+        String relPath = mavenCoordinateToPath("net.minecraftforge:forge:" + forgeFullVersion);
+        if (relPath == null) return;
+        Path target = FileUtils.resolveSafe(appPaths.getLibrariesDirectory(), relPath);
+        if (Files.isRegularFile(target) && Files.size(target) > 0L) return;
+        String universalUrl = "https://maven.minecraftforge.net/net/minecraftforge/forge/"
+            + enc(forgeFullVersion) + "/forge-" + enc(forgeFullVersion) + "-universal.jar";
+        downloadManager.downloadFileVerified(universalUrl, target, "", "", 0L, cancelFlag, null, null);
+    }
+
+    /**
+     * Copies any bundled KOMA Client mod JARs into `<gameDir>/mods/` without overwriting user-added mods.
+     * Supports:
+     * 1. Packaged launcher resources under `koma-client/mods/*.jar`
+     * 2. External drop-in folder `<dataRoot>/koma-client/mods/*.jar`
+     * 3. App-directory drop-in folder `<user.dir>/koma-client/mods/*.jar`
+     */
+    public void syncKomaClientMods(Path gameDir) {
+        if (gameDir == null) return;
+        Path modsDir = gameDir.resolve("mods");
+        try {
+            Files.createDirectories(modsDir);
+            Files.createDirectories(appPaths.getDataRoot().resolve("koma-client").resolve("mods"));
+        } catch (IOException ignored) {
+        }
+
+        // 1. Copy from classpath JAR resources (`koma-client/mods/*.jar`)
+        try {
+            java.net.URL codeSource = getClass().getProtectionDomain().getCodeSource().getLocation();
+            if (codeSource != null) {
+                Path location = Path.of(codeSource.toURI());
+                if (Files.isRegularFile(location) && location.toString().toLowerCase(Locale.ROOT).endsWith(".jar")) {
+                    try (java.util.zip.ZipFile jar = new java.util.zip.ZipFile(location.toFile())) {
+                        var entries = jar.entries();
+                        while (entries.hasMoreElements()) {
+                            java.util.zip.ZipEntry ze = entries.nextElement();
+                            String name = ze.getName();
+                            if (!ze.isDirectory() && name.startsWith("koma-client/mods/") && name.toLowerCase(Locale.ROOT).endsWith(".jar")) {
+                                String fileName = FileUtils.sanitizeFilename(name.substring("koma-client/mods/".length()));
+                                Path dest = FileUtils.resolveSafe(modsDir, fileName);
+                                if (!Files.isRegularFile(dest) || Files.size(dest) != ze.getSize()) {
+                                    try (var in = jar.getInputStream(ze)) {
+                                        Files.copy(in, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                                    }
+                                    logManager.info("KomaClient", "Synced bundled mod: " + fileName);
+                                }
+                            }
+                        }
+                    }
+                } else if (Files.isDirectory(location)) {
+                    copyModJarsFromDir(location.resolve("koma-client").resolve("mods"), modsDir);
+                }
+            }
+        } catch (Exception ex) {
+            logManager.warn("KomaClient", "Could not inspect bundled mods: " + ex.getMessage());
+        }
+
+        // 2. Copy from external drop-in folders if user placed mods there
+        copyModJarsFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods"), modsDir);
+        copyModJarsFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods"), modsDir);
+    }
+
+    private void copyModJarsFromDir(Path sourceDir, Path modsDir) {
+        if (!Files.isDirectory(sourceDir)) return;
+        try (var stream = Files.list(sourceDir)) {
+            for (Path src : stream.filter(Files::isRegularFile).toList()) {
+                String name = src.getFileName().toString();
+                if (!name.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
+                Path dest = FileUtils.resolveSafe(modsDir, FileUtils.sanitizeFilename(name));
+                if (!Files.isRegularFile(dest) || Files.size(dest) != Files.size(src)) {
+                    Files.copy(src, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    logManager.info("KomaClient", "Synced mod to instance: " + name);
+                }
+            }
+        } catch (Exception ex) {
+            logManager.warn("KomaClient", "Failed copying mods from " + sourceDir + ": " + ex.getMessage());
+        }
+    }
+
     private JsonNode mergeVersionProfiles(JsonNode base, JsonNode overlay) {
         ObjectNode merged = base.deepCopy();
         if (overlay.has("id")) merged.set("id", overlay.get("id"));
         if (overlay.has("mainClass")) merged.set("mainClass", overlay.get("mainClass"));
+        if (overlay.has("minecraftArguments")) merged.set("minecraftArguments", overlay.get("minecraftArguments"));
 
         ArrayNode libraries = JsonUtils.mapper().createArrayNode();
         if (overlay.path("libraries").isArray()) {
@@ -323,7 +544,10 @@ public final class MinecraftInstaller {
             if (!rulesAllow(lib.path("rules"))) {
                 continue;
             }
-            // Keep overlay (Fabric/Quilt) libraries first and skip older duplicate coordinates.
+            if (lib.has("clientreq") && !lib.path("clientreq").asBoolean(true)) {
+                continue;
+            }
+            // Keep overlay (Fabric/Quilt/Forge) libraries first and skip older duplicate coordinates.
             // Keep native-only entries distinct from regular JAR entries of the same coordinate.
             String baseCoordKey = mavenGroupArtifactClassifier(lib.path("name").asText(""));
             boolean isNativeOnly = lib.has("natives") && !lib.path("downloads").has("artifact");
@@ -462,15 +686,19 @@ public final class MinecraftInstaller {
     ) throws IOException, InterruptedException {
         List<String> mirrors = new ArrayList<>();
         if (primaryBaseUrl != null && !primaryBaseUrl.isBlank()) {
-            mirrors.add(primaryBaseUrl.endsWith("/") ? primaryBaseUrl : primaryBaseUrl + "/");
+            String normalizedBase = primaryBaseUrl.trim();
+            if (normalizedBase.toLowerCase(Locale.ROOT).startsWith("http://")) {
+                normalizedBase = "https://" + normalizedBase.substring("http://".length());
+            }
+            mirrors.add(normalizedBase.endsWith("/") ? normalizedBase : normalizedBase + "/");
         }
         for (String fallback : List.of(
+            "https://maven.minecraftforge.net/",
             "https://maven.fabricmc.net/",
             "https://maven.quiltmc.org/repository/release/",
             "https://libraries.minecraft.net/",
             "https://repo1.maven.org/maven2/",
-            "https://maven.neoforged.net/releases/",
-            "https://maven.minecraftforge.net/"
+            "https://maven.neoforged.net/releases/"
         )) {
             if (!mirrors.contains(fallback)) {
                 mirrors.add(fallback);

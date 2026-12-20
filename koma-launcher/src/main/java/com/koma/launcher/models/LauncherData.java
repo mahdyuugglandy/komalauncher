@@ -2,7 +2,9 @@ package com.koma.launcher.models;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class LauncherData {
@@ -325,6 +327,7 @@ public class LauncherData {
 
     public String selectedInstallationId = "";
     public String activeAccountId = "";
+    public boolean komaClientSeeded = false;
     public List<Installation> installations = new ArrayList<>();
     public List<AccountProfile> accounts = new ArrayList<>();
     public List<JavaRuntime> javaRuntimes = new ArrayList<>();
@@ -332,4 +335,5 @@ public class LauncherData {
     public List<WorldSave> worlds = new ArrayList<>();
     public List<ServerEntry> servers = new ArrayList<>();
     public List<SkinEntry> skins = new ArrayList<>();
+    public Map<String, String> cosmeticProfiles = new LinkedHashMap<>();
 }

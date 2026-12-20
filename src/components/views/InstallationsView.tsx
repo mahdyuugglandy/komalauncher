@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Play, Copy, Trash2, Pencil, X, Layers } from 'lucide-react';
 import { useLauncher } from '../../context/LauncherContext';
+import {
+  KOMA_CLIENT_BASE_MC,
+  KOMA_CLIENT_FORGE_VERSION,
+  KOMA_CLIENT_VERSION_ID,
+} from '../../data/defaults';
 import type { Installation, LoaderType, VersionType } from '../../types/launcher';
 
 const LOADERS: LoaderType[] = ['Vanilla', 'Fabric', 'Forge', 'NeoForge', 'Quilt'];
@@ -46,6 +51,7 @@ export function InstallationsView() {
         ? versions
         : versions.filter((v) => v.type === versionTypeFilter);
     return {
+      custom: filtered.filter((v) => v.custom || v.type === 'custom'),
       release: filtered.filter((v) => v.type === 'release'),
       snapshot: filtered.filter((v) => v.type === 'snapshot' || v.type === 'rc'),
       old_beta: filtered.filter((v) => v.type === 'old_beta'),
@@ -54,15 +60,20 @@ export function InstallationsView() {
   }, [versions, versionTypeFilter]);
 
   const openCreate = () => {
-    const latestRelease = versions.find((v) => v.type === 'release')?.id || '1.21.4';
+    const topVersion = versions[0];
+    const isCustom = Boolean(topVersion?.custom || topVersion?.type === 'custom');
     setVersionTypeFilter('all');
     setForm({
-      name: '',
-      description: '',
-      minecraftVersion: latestRelease,
-      loader: 'Vanilla',
-      loaderVersion: 'Official',
-      gameDir: settings.defaultMcDir ? `${settings.defaultMcDir}\\instances\\inst-${Date.now().toString().slice(-4)}` : '',
+      name: isCustom ? KOMA_CLIENT_VERSION_ID : '',
+      description: isCustom
+        ? 'کلاینت اختصاصی KOMA — Forge 1.8.9 (11.15.1.2318-1.8.9) با پوشه مود اختصاصی'
+        : '',
+      minecraftVersion: isCustom ? KOMA_CLIENT_VERSION_ID : topVersion?.id || '1.21.4',
+      loader: isCustom ? 'Forge' : 'Vanilla',
+      loaderVersion: isCustom ? KOMA_CLIENT_FORGE_VERSION : 'Official',
+      gameDir: settings.defaultMcDir
+        ? `${settings.defaultMcDir}\\instances\\${isCustom ? 'koma-client-1.8.9' : `inst-${Date.now().toString().slice(-4)}`}`
+        : '',
       javaId: javaRuntimes[0]?.id || '',
       minRamMb: settings.defaultMinRamMb,
       maxRamMb: settings.defaultRamMb,
@@ -77,11 +88,16 @@ export function InstallationsView() {
   };
 
   const openEdit = (inst: Installation) => {
+    const isKomaClient =
+      inst.name === KOMA_CLIENT_VERSION_ID ||
+      (inst.minecraftVersion === KOMA_CLIENT_BASE_MC &&
+        inst.loader === 'Forge' &&
+        inst.loaderVersion === KOMA_CLIENT_FORGE_VERSION);
     setVersionTypeFilter('all');
     setForm({
       name: inst.name,
       description: inst.description,
-      minecraftVersion: inst.minecraftVersion,
+      minecraftVersion: isKomaClient ? KOMA_CLIENT_VERSION_ID : inst.minecraftVersion,
       loader: inst.loader,
       loaderVersion: inst.loaderVersion,
       gameDir: inst.gameDir,
@@ -101,13 +117,21 @@ export function InstallationsView() {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
+    const isCustom = form.minecraftVersion === KOMA_CLIENT_VERSION_ID;
+    const normalized = {
+      ...form,
+      minecraftVersion: isCustom ? KOMA_CLIENT_BASE_MC : form.minecraftVersion,
+      loader: isCustom ? ('Forge' as LoaderType) : form.loader,
+      loaderVersion: isCustom
+        ? KOMA_CLIENT_FORGE_VERSION
+        : form.loader === 'Vanilla'
+        ? 'Official'
+        : form.loaderVersion || 'Latest',
+    };
     if (editing === 'new') {
-      createInstallation({
-        ...form,
-        loaderVersion: form.loader === 'Vanilla' ? 'Official' : form.loaderVersion || 'Latest',
-      });
+      createInstallation(normalized);
     } else if (editing) {
-      updateInstallation(editing.id, form);
+      updateInstallation(editing.id, normalized);
     }
     setEditing(null);
   };
@@ -289,7 +313,7 @@ export function InstallationsView() {
                     Minecraft Version ({versions.length} available)
                   </span>
                   <div className="flex items-center gap-1">
-                    {(['all', 'release', 'snapshot', 'old_beta', 'old_alpha'] as const).map((t) => (
+                    {(['all', 'custom', 'release', 'snapshot', 'old_beta', 'old_alpha'] as const).map((t) => (
                       <button
                         key={t}
                         type="button"
@@ -300,16 +324,48 @@ export function InstallationsView() {
                             : 'text-slate-500 hover:text-slate-300'
                         }`}
                       >
-                        {t === 'all' ? 'All' : t === 'old_beta' ? 'Beta' : t === 'old_alpha' ? 'Alpha' : t === 'release' ? 'Release' : 'Snap'}
+                        {t === 'all'
+                          ? 'All'
+                          : t === 'custom'
+                          ? 'KOMA'
+                          : t === 'old_beta'
+                          ? 'Beta'
+                          : t === 'old_alpha'
+                          ? 'Alpha'
+                          : t === 'release'
+                          ? 'Release'
+                          : 'Snap'}
                       </button>
                     ))}
                   </div>
                 </div>
                 <select
                   value={form.minecraftVersion}
-                  onChange={(e) => setForm({ ...form, minecraftVersion: e.target.value })}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    if (nextVal === KOMA_CLIENT_VERSION_ID) {
+                      setForm({
+                        ...form,
+                        minecraftVersion: nextVal,
+                        loader: 'Forge',
+                        loaderVersion: KOMA_CLIENT_FORGE_VERSION,
+                        name: form.name.trim() ? form.name : KOMA_CLIENT_VERSION_ID,
+                      });
+                    } else {
+                      setForm({ ...form, minecraftVersion: nextVal });
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded-lg bg-black/5 dark:bg-[#0B0B12] border border-black/10 dark:border-white/10 text-slate-900 dark:text-white font-mono"
                 >
+                  {groupedVersions.custom.length > 0 && (
+                    <optgroup label="KOMA Custom Client">
+                      {groupedVersions.custom.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          ★ {v.displayName || v.id} (Forge {v.loaderVersion})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                   {groupedVersions.release.length > 0 && (
                     <optgroup label={`Releases (${groupedVersions.release.length})`}>
                       {groupedVersions.release.map((v) => (

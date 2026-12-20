@@ -1,5 +1,5 @@
 import type { ContentKind, DiscoveredProject, MinecraftVersionItem, VersionType } from '../types/launcher';
-import { FALLBACK_VERSIONS } from '../data/defaults';
+import { FALLBACK_VERSIONS, KOMA_CLIENT_VERSION } from '../data/defaults';
 
 interface MojangManifestResponse {
   versions: Array<{
@@ -171,16 +171,27 @@ export async function fetchMinecraftVersions(): Promise<{
     window.clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as MojangManifestResponse;
-    const versions: MinecraftVersionItem[] = data.versions.map((v) => ({
-      id: v.id,
-      type: mapVersionType(v.type),
-      releaseTime: v.releaseTime.slice(0, 10),
-      url: v.url,
-      installed: false,
-    }));
+    const versions: MinecraftVersionItem[] = [
+      KOMA_CLIENT_VERSION,
+      ...data.versions
+        .filter((v) => v.id !== KOMA_CLIENT_VERSION.id)
+        .map((v) => ({
+          id: v.id,
+          type: mapVersionType(v.type),
+          releaseTime: v.releaseTime.slice(0, 10),
+          url: v.url,
+          installed: false,
+        })),
+    ];
     return { versions, source: 'live' };
   } catch {
-    return { versions: FALLBACK_VERSIONS, source: 'cached' };
+    return {
+      versions: [
+        KOMA_CLIENT_VERSION,
+        ...FALLBACK_VERSIONS.filter((v) => v.id !== KOMA_CLIENT_VERSION.id),
+      ],
+      source: 'cached',
+    };
   }
 }
 
@@ -244,6 +255,7 @@ export async function searchModrinthProjects(
 export function recommendJavaForVersion(mcVersion: string): { major: number; label: string } {
   const clean = (mcVersion || '').trim().toLowerCase();
   if (
+    clean.includes('koma-client') && clean.includes('1.8.9') ||
     clean.startsWith('a1.') ||
     clean.startsWith('b1.') ||
     clean.startsWith('c0.') ||

@@ -88,6 +88,9 @@ public final class LauncherService {
                             if (!dup) parsed.javaRuntimes.add(c);
                         }
                     }
+                    if (ensureKomaClientSeeded(parsed)) {
+                        migrated = true;
+                    }
                     if (migrated) {
                         this.data = parsed;
                         save();
@@ -106,9 +109,77 @@ public final class LauncherService {
 
     private LauncherData createDefaults() {
         LauncherData d = new LauncherData();
-        // Clean slate: only populate genuinely detected local JDK/JRE runtimes
+        // Clean slate: only populate genuinely detected local JDK/JRE runtimes + official koma-Client 1.8.9 profile
         d.javaRuntimes.addAll(JavaDetector.detectInstalledRuntimes(appPaths.getRuntimesDirectory()));
+        ensureKomaClientSeeded(d);
         return d;
+    }
+
+    private boolean ensureKomaClientSeeded(LauncherData d) {
+        if (d.komaClientSeeded) return false;
+        d.komaClientSeeded = true;
+        boolean exists = d.installations.stream().anyMatch(i ->
+            MinecraftInstaller.KOMA_CLIENT_INSTALLATION_ID.equals(i.id)
+                || MinecraftInstaller.KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(i.name)
+                || (MinecraftInstaller.KOMA_CLIENT_BASE_MC.equals(i.minecraftVersion)
+                    && "Forge".equalsIgnoreCase(i.loader)
+                    && MinecraftInstaller.KOMA_CLIENT_FORGE_VERSION.equals(i.loaderVersion))
+        );
+        if (!exists) {
+            Path gameDir = appPaths.getInstancesDirectory().resolve("koma-client-1.8.9").toAbsolutePath().normalize();
+            try {
+                java.nio.file.Files.createDirectories(gameDir.resolve("mods"));
+                installer.syncKomaClientMods(gameDir);
+            } catch (Exception ignored) {
+            }
+            String javaId = pickPreferredJavaId(d.javaRuntimes, 8);
+            LauncherData.Installation komaInst = new LauncherData.Installation(
+                MinecraftInstaller.KOMA_CLIENT_INSTALLATION_ID,
+                MinecraftInstaller.KOMA_CLIENT_VERSION_ID,
+                "کلاینت اختصاصی KOMA — Forge 1.8.9 (11.15.1.2318-1.8.9) با پوشه مود اختصاصی",
+                MinecraftInstaller.KOMA_CLIENT_BASE_MC,
+                "Forge",
+                MinecraftInstaller.KOMA_CLIENT_FORGE_VERSION,
+                gameDir.toString(),
+                javaId,
+                1024,
+                4096,
+                "-XX:+UseG1GC",
+                "#A855F7",
+                "Never",
+                0.0
+            );
+            d.installations.add(0, komaInst);
+            if (d.selectedInstallationId == null || d.selectedInstallationId.isBlank()) {
+                d.selectedInstallationId = komaInst.id;
+            }
+        }
+        return true;
+    }
+
+    private static int recommendedJavaMajor(String mcVersion) {
+        String clean = mcVersion == null ? "" : mcVersion.trim().toLowerCase(java.util.Locale.ROOT);
+        if (clean.contains("koma-client") || clean.startsWith("1.8") || clean.startsWith("1.7")
+            || clean.startsWith("1.6") || clean.startsWith("1.5") || clean.startsWith("1.12")
+            || clean.startsWith("1.16") || clean.startsWith("b1.") || clean.startsWith("a1.")) {
+            return 8;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^1\\.(\\d+)(?:\\.(\\d+))?").matcher(clean);
+        if (!m.find()) return 21;
+        int minor = Integer.parseInt(m.group(1));
+        int patch = m.group(2) != null ? Integer.parseInt(m.group(2)) : 0;
+        if (minor > 20 || (minor == 20 && patch >= 5)) return 21;
+        if (minor >= 17) return 17;
+        return 8;
+    }
+
+    private static String pickPreferredJavaId(List<LauncherData.JavaRuntime> runtimes, int desiredMajor) {
+        if (runtimes == null || runtimes.isEmpty()) return "";
+        return runtimes.stream()
+            .filter(j -> j.major == desiredMajor)
+            .map(j -> j.id)
+            .findFirst()
+            .orElse(runtimes.get(0).id);
     }
 
     public LauncherData getData() {
@@ -200,8 +271,15 @@ public final class LauncherService {
         }
         if (data.javaRuntimes.isEmpty()) return null;
         String targetJavaId = inst != null ? inst.javaId : null;
+        if (targetJavaId != null && !targetJavaId.isBlank()) {
+            Optional<LauncherData.JavaRuntime> exact = data.javaRuntimes.stream()
+                .filter(j -> j.id.equals(targetJavaId))
+                .findFirst();
+            if (exact.isPresent()) return exact.get();
+        }
+        int desiredMajor = recommendedJavaMajor(inst != null ? inst.minecraftVersion : "");
         return data.javaRuntimes.stream()
-            .filter(j -> j.id.equals(targetJavaId))
+            .filter(j -> j.major == desiredMajor)
             .findFirst()
             .orElse(data.javaRuntimes.get(0));
     }
@@ -219,6 +297,9 @@ public final class LauncherService {
             case "Fabric" -> "net.fabricmc.loader.impl.launch.knot.KnotClient";
             case "Quilt" -> "org.quiltmc.loader.impl.launch.knot.KnotClient";
             case "NeoForge" -> "cpw.mods.bootstraplauncher.BootstrapLauncher";
+            case "Forge" -> (inst.minecraftVersion != null && inst.minecraftVersion.startsWith("1.8"))
+                ? "net.minecraft.launchwrapper.Launch"
+                : "net.minecraft.client.main.Main";
             default -> "net.minecraft.client.main.Main";
         };
         return "\"" + java.path + "\" -Xms" + inst.minRamMb + "M -Xmx" + inst.maxRamMb + "M " + inst.jvmArgs

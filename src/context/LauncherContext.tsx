@@ -2,8 +2,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import type {
   AccountProfile,
   ContentKind,
+  CosmeticCategory,
+  CosmeticItem,
+  CosmeticProfile,
+  CosmeticTransform,
   DiscoveredProject,
   DownloadItem,
+  EquippedCosmetic,
   Installation,
   InstalledContentItem,
   JavaRuntime,
@@ -49,6 +54,7 @@ import {
   deleteDesktopServer,
   deleteDesktopSkin,
   deleteDesktopWorld,
+  fetchDesktopCosmeticProfile,
   fetchDesktopDiskUsage,
   fetchDesktopFullState,
   fetchDesktopInfo,
@@ -65,6 +71,7 @@ import {
   removeDesktopAccount,
   restoreDesktopWorldBackup,
   resumeDesktopDownload,
+  saveDesktopCosmeticProfile,
   saveDesktopInstallation,
   saveDesktopServer,
   saveDesktopSkin,
@@ -79,7 +86,12 @@ import {
   toggleDesktopContentFile,
   type DesktopDiskUsage,
 } from '../services/desktopBridge';
+import {
+  fetchCloudCosmeticProfile,
+  syncCosmeticProfileToCloud,
+} from '../services/cosmeticsSync';
 import { computeOfflineUuid } from '../utils/crypto';
+import { DEFAULT_TRANSFORM, findCosmeticById } from '../data/cosmeticsCatalog';
 
 const STORAGE_KEY = 'koma_launcher_state_v2';
 const LEGACY_STORAGE_KEY = 'koma_launcher_state_v1';
@@ -185,6 +197,21 @@ interface LauncherContextValue {
   addSkin: (skin: Omit<SkinEntry, 'id' | 'active' | 'addedAt'>) => void;
   deleteSkin: (id: string) => void;
 
+  cosmeticProfile: CosmeticProfile;
+  cosmeticSaving: boolean;
+  setSkinModel: (model: 'Classic' | 'Slim') => void;
+  equipCosmetic: (item: CosmeticItem, customTransform?: CosmeticTransform) => void;
+  unequipCosmetic: (category: Exclude<CosmeticCategory, 'skin'>) => void;
+  updateEquippedCosmetic: (
+    category: Exclude<CosmeticCategory, 'skin'>,
+    patch: Partial<Omit<EquippedCosmetic, 'category'>>
+  ) => void;
+  setActiveCape: (capeId: string | null, customColor?: string) => void;
+  setCustomCapeTexture: (dataUrl: string | null) => void;
+  addCustomCosmeticAsset: (asset: Omit<CosmeticItem, 'id' | 'addedAt'>) => CosmeticItem;
+  removeCustomCosmeticAsset: (id: string) => void;
+  saveCosmeticProfileChanges: () => Promise<void>;
+
   logs: LogLine[];
   addLog: (level: LogLine['level'], source: string, message: string) => void;
   clearLogs: () => void;
@@ -232,9 +259,12 @@ function mapJavaStatus(raw: string | undefined): DownloadItem['status'] {
 export function LauncherProvider({ children }: { children: React.ReactNode }) {
   const persisted = useMemo(() => loadPersisted(), []);
 
-  const [activeSection, setActiveSection] = useState<NavSectionId>(
-    persisted?.activeSection || 'home'
-  );
+  const [activeSection, setActiveSection] = useState<NavSectionId>(() => {
+    const raw = persisted?.activeSection;
+    if (!raw) return 'home';
+    if (raw === 'skins') return 'clothes';
+    return raw as NavSectionId;
+  });
   const sanitizedPersistedDir = (() => {
     const raw = String(persisted?.settings?.defaultMcDir || '');
     return raw.toLowerCase().replace(/\//g, '\\').startsWith('c:\\users\\player') ? '' : raw;
@@ -295,6 +325,33 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
   const [skins, setSkins] = useState<SkinEntry[]>(
     Array.isArray(persisted?.skins) ? persisted.skins : INITIAL_SKINS
   );
+  const [cosmeticProfile, setCosmeticProfile] = useState<CosmeticProfile>(() => {
+    const existing = persisted?.cosmeticProfile as CosmeticProfile | undefined;
+    if (existing && typeof existing === 'object' && existing.equipped) {
+      return {
+        ...existing,
+        customAssets: Array.isArray(existing.customAssets) ? existing.customAssets : [],
+        recentItemIds: Array.isArray(existing.recentItemIds) ? existing.recentItemIds : [],
+        syncStatus: existing.syncStatus || 'local',
+      };
+    }
+    const defaultSkin = (Array.isArray(persisted?.skins) ? persisted.skins : INITIAL_SKINS).find(
+      (s: SkinEntry) => s.active
+    ) || INITIAL_SKINS[0];
+    return {
+      playerUuid: '',
+      username: 'Player',
+      selectedSkinId: defaultSkin?.id || '',
+      skinModel: defaultSkin?.model || 'Classic',
+      capeId: 'cape-koma-void',
+      equipped: {},
+      customAssets: [],
+      recentItemIds: ['cape-koma-void'],
+      updatedAt: new Date().toISOString(),
+      syncStatus: 'local',
+    };
+  });
+  const [cosmeticSaving, setCosmeticSaving] = useState(false);
   const [diskUsage, setDiskUsage] = useState<DesktopDiskUsage | null>(null);
   const [logs, setLogs] = useState<LogLine[]>(INITIAL_LOGS);
   const [notifications, setNotifications] = useState<ToastNotification[]>([]);
@@ -345,6 +402,7 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
           worlds,
           servers,
           skins,
+          cosmeticProfile,
         })
       );
     } catch {
@@ -363,6 +421,7 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
     worlds,
     servers,
     skins,
+    cosmeticProfile,
   ]);
 
   const notify = useCallback(
@@ -1383,7 +1442,19 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
 
   const setActiveSkin = useCallback(
     (id: string) => {
-      setSkins((prev) => prev.map((s) => ({ ...s, active: s.id === id })));
+      let nextModel: 'Classic' | 'Slim' | undefined;
+      setSkins((prev) =>
+        prev.map((s) => {
+          if (s.id === id) nextModel = s.model;
+          return { ...s, active: s.id === id };
+        })
+      );
+      setCosmeticProfile((prev) => ({
+        ...prev,
+        selectedSkinId: id,
+        skinModel: nextModel || prev.skinModel,
+        updatedAt: new Date().toISOString(),
+      }));
       if (isDesktopHost()) setDesktopActiveSkin(id);
       notify('Skin Applied', 'Updated active Minecraft skin selection.', 'success');
     },
@@ -1400,6 +1471,12 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
         addedAt: new Date().toISOString().slice(0, 10),
       };
       setSkins((prev) => [...prev.map((s) => ({ ...s, active: false })), newSkin]);
+      setCosmeticProfile((prev) => ({
+        ...prev,
+        selectedSkinId: id,
+        skinModel: skin.model,
+        updatedAt: new Date().toISOString(),
+      }));
       if (isDesktopHost()) saveDesktopSkin(newSkin);
       notify('Skin Added', `Saved and applied "${skin.name}".`, 'success');
     },
@@ -1415,6 +1492,259 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
     });
     notify('Skin Deleted', 'Removed skin from library.', 'info');
   }, [notify]);
+
+  // Synchronize cosmetic profile identity with active account UUID (single auth source)
+  useEffect(() => {
+    const uuid = activeAccount
+      ? activeAccount.type === 'Microsoft'
+        ? activeAccount.uuid
+        : computeOfflineUuid(activeAccount.username)
+      : '';
+    const uname = activeAccount?.username || 'Player';
+    setCosmeticProfile((prev) => {
+      if (prev.playerUuid === uuid && prev.username === uname) return prev;
+      return {
+        ...prev,
+        playerUuid: uuid,
+        username: uname,
+      };
+    });
+    if (!uuid) return;
+    if (isDesktopHost()) {
+      const nativeProfile = fetchDesktopCosmeticProfile(uuid);
+      if (nativeProfile && nativeProfile.playerUuid === uuid) {
+        setCosmeticProfile((prev) => ({
+          ...prev,
+          ...nativeProfile,
+          customAssets: Array.isArray(nativeProfile.customAssets) ? nativeProfile.customAssets : prev.customAssets,
+          recentItemIds: Array.isArray(nativeProfile.recentItemIds) ? nativeProfile.recentItemIds : prev.recentItemIds,
+        }));
+      }
+    }
+    fetchCloudCosmeticProfile(uuid).then((res) => {
+      if (res.ok && res.profile) {
+        setCosmeticProfile((prev) => {
+          // Only adopt cloud state if it is strictly newer than local edits
+          if (new Date(res.profile!.updatedAt).getTime() <= new Date(prev.updatedAt).getTime()) {
+            return { ...prev, syncStatus: 'synced' };
+          }
+          return {
+            ...prev,
+            capeId: res.profile!.capeId,
+            capeColor: res.profile!.capeColor ?? prev.capeColor,
+            skinModel: res.profile!.skinModel,
+            equipped: { ...prev.equipped, ...res.profile!.equipped },
+            updatedAt: res.profile!.updatedAt,
+            syncStatus: 'synced',
+          };
+        });
+      }
+    });
+  }, [activeAccount]);
+
+  const setSkinModel = useCallback((model: 'Classic' | 'Slim') => {
+    setCosmeticProfile((prev) => ({
+      ...prev,
+      skinModel: model,
+      updatedAt: new Date().toISOString(),
+    }));
+    setSkins((prev) => prev.map((s) => (s.active ? { ...s, model } : s)));
+  }, []);
+
+  const equipCosmetic = useCallback((item: CosmeticItem, customTransform?: CosmeticTransform) => {
+    setCosmeticProfile((prev) => {
+      const nextRecent = [item.id, ...prev.recentItemIds.filter((id) => id !== item.id)].slice(0, 12);
+      if (item.category === 'capes') {
+        return {
+          ...prev,
+          capeId: item.id,
+          capeColor: item.primaryColor,
+          capeTextureDataUrl: item.textureDataUrl || undefined,
+          recentItemIds: nextRecent,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      // Prevent conflicting accessories on the exact same attachment point
+      const nextEquipped: CosmeticProfile['equipped'] = { ...prev.equipped };
+      if (item.category === 'other' && (item.attachment === 'leftShoulder' || item.attachment === 'rightShoulder')) {
+        const existing = nextEquipped.other;
+        if (existing && existing.attachment === item.attachment) {
+          delete nextEquipped.other;
+        }
+      }
+      nextEquipped[item.category] = {
+        itemId: item.id,
+        category: item.category,
+        attachment: item.attachment,
+        primaryColor: item.primaryColor,
+        secondaryColor: item.secondaryColor,
+        accentColor: item.accentColor,
+        transform: customTransform ? { ...customTransform } : { ...(item.defaultTransform || DEFAULT_TRANSFORM) },
+      };
+      return {
+        ...prev,
+        equipped: nextEquipped,
+        recentItemIds: nextRecent,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
+
+  const unequipCosmetic = useCallback((category: Exclude<CosmeticCategory, 'skin'>) => {
+    setCosmeticProfile((prev) => {
+      if (category === 'capes') {
+        return {
+          ...prev,
+          capeId: null,
+          capeTextureDataUrl: undefined,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      const nextEquipped = { ...prev.equipped };
+      delete nextEquipped[category];
+      return {
+        ...prev,
+        equipped: nextEquipped,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
+
+  const updateEquippedCosmetic = useCallback(
+    (
+      category: Exclude<CosmeticCategory, 'skin'>,
+      patch: Partial<Omit<EquippedCosmetic, 'category'>>
+    ) => {
+      setCosmeticProfile((prev) => {
+        if (category === 'capes') {
+          return {
+            ...prev,
+            capeColor: patch.primaryColor ?? prev.capeColor,
+            updatedAt: new Date().toISOString(),
+          };
+        }
+        const current = prev.equipped[category];
+        if (!current) return prev;
+        return {
+          ...prev,
+          equipped: {
+            ...prev.equipped,
+            [category]: {
+              ...current,
+              ...patch,
+              transform: patch.transform ? { ...patch.transform } : current.transform,
+            },
+          },
+          updatedAt: new Date().toISOString(),
+        };
+      });
+    },
+    []
+  );
+
+  const setActiveCape = useCallback((capeId: string | null, customColor?: string) => {
+    setCosmeticProfile((prev) => {
+      const nextRecent = capeId
+        ? [capeId, ...prev.recentItemIds.filter((id) => id !== capeId)].slice(0, 12)
+        : prev.recentItemIds;
+      const item = findCosmeticById(capeId, prev.customAssets);
+      return {
+        ...prev,
+        capeId,
+        capeColor: customColor ?? item?.primaryColor ?? prev.capeColor,
+        capeTextureDataUrl: item?.textureDataUrl,
+        recentItemIds: nextRecent,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
+
+  const setCustomCapeTexture = useCallback((dataUrl: string | null) => {
+    setCosmeticProfile((prev) => ({
+      ...prev,
+      capeId: dataUrl ? 'cape-custom-private' : prev.capeId === 'cape-custom-private' ? null : prev.capeId,
+      capeTextureDataUrl: dataUrl || undefined,
+      updatedAt: new Date().toISOString(),
+    }));
+  }, []);
+
+  const addCustomCosmeticAsset = useCallback(
+    (asset: Omit<CosmeticItem, 'id' | 'addedAt'>): CosmeticItem => {
+      const created: CosmeticItem = {
+        ...asset,
+        id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        custom: true,
+        privateAsset: true,
+        addedAt: new Date().toISOString().slice(0, 10),
+      };
+      setCosmeticProfile((prev) => ({
+        ...prev,
+        customAssets: [created, ...prev.customAssets],
+        recentItemIds: [created.id, ...prev.recentItemIds.filter((id) => id !== created.id)].slice(0, 12),
+        updatedAt: new Date().toISOString(),
+      }));
+      notify('Private Cosmetic Saved', `Saved "${created.name}" privately to your profile.`, 'success');
+      return created;
+    },
+    [notify]
+  );
+
+  const removeCustomCosmeticAsset = useCallback(
+    (id: string) => {
+      setCosmeticProfile((prev) => {
+        const nextEquipped = { ...prev.equipped };
+        for (const [k, v] of Object.entries(nextEquipped)) {
+          if (v?.itemId === id) {
+            delete nextEquipped[k as Exclude<CosmeticCategory, 'skin'>];
+          }
+        }
+        return {
+          ...prev,
+          capeId: prev.capeId === id ? null : prev.capeId,
+          customAssets: prev.customAssets.filter((a) => a.id !== id),
+          equipped: nextEquipped,
+          recentItemIds: prev.recentItemIds.filter((rid) => rid !== id),
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      notify('Cosmetic Removed', 'Deleted private custom asset from your profile.', 'info');
+    },
+    [notify]
+  );
+
+  const saveCosmeticProfileChanges = useCallback(async () => {
+    setCosmeticSaving(true);
+    const snapshot: CosmeticProfile = {
+      ...cosmeticProfile,
+      updatedAt: new Date().toISOString(),
+    };
+
+    let savedDesktop = false;
+    if (isDesktopHost() && snapshot.playerUuid) {
+      savedDesktop = saveDesktopCosmeticProfile(snapshot);
+    }
+
+    const cloudRes = snapshot.playerUuid
+      ? await syncCosmeticProfileToCloud(snapshot)
+      : { ok: false, status: 'local' as const, error: 'Create or select an account UUID first.' };
+
+    setCosmeticProfile((prev) => ({
+      ...prev,
+      updatedAt: snapshot.updatedAt,
+      syncStatus: cloudRes.status,
+    }));
+    setCosmeticSaving(false);
+
+    if (cloudRes.ok) {
+      notify('KOMA Clothes Saved', 'Profile saved locally & synced to Appwrite for multiplayer.', 'success');
+      addLog('INFO', 'Clothes', `Synced cosmetic profile for UUID ${snapshot.playerUuid}.`);
+    } else if (savedDesktop) {
+      notify('Saved Locally for In-Game', cloudRes.error || 'Saved to koma-cosmetics/<uuid>.json.', 'info');
+      addLog('INFO', 'Clothes', `Saved local cosmetic profile (${snapshot.playerUuid}). ${cloudRes.error || ''}`);
+    } else {
+      notify('Saved Locally', cloudRes.error || 'Profile saved in launcher storage.', 'info');
+    }
+  }, [cosmeticProfile, notify, addLog]);
 
   const clearLogs = useCallback(() => {
     setLogs([
@@ -1471,6 +1801,8 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
           ? 'org.quiltmc.loader.impl.launch.knot.KnotClient'
           : inst.loader === 'NeoForge'
           ? 'cpw.mods.bootstraplauncher.BootstrapLauncher'
+          : inst.loader === 'Forge' && inst.minecraftVersion.startsWith('1.8')
+          ? 'net.minecraft.launchwrapper.Launch'
           : 'net.minecraft.client.main.Main'
       } --username ${activeAccount.username} --version ${inst.minecraftVersion} --gameDir "${inst.gameDir}" --uuid ${realUuid} --width ${inst.resolutionW} --height ${inst.resolutionH}`;
 
@@ -1587,6 +1919,17 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
     setActiveSkin,
     addSkin,
     deleteSkin,
+    cosmeticProfile,
+    cosmeticSaving,
+    setSkinModel,
+    equipCosmetic,
+    unequipCosmetic,
+    updateEquippedCosmetic,
+    setActiveCape,
+    setCustomCapeTexture,
+    addCustomCosmeticAsset,
+    removeCustomCosmeticAsset,
+    saveCosmeticProfileChanges,
     logs,
     addLog,
     clearLogs,

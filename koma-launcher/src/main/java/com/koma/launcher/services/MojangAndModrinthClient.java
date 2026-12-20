@@ -87,8 +87,10 @@ public final class MojangAndModrinthClient {
         JsonNode root = JsonUtils.mapper().readTree(json);
         JsonNode versions = root.path("versions");
         List<LauncherData.MinecraftVersionInfo> out = new ArrayList<>();
+        out.add(komaClientVersionInfo());
         for (JsonNode v : versions) {
             String id = v.path("id").asText();
+            if (MinecraftInstaller.KOMA_CLIENT_VERSION_ID.equals(id)) continue;
             String type = v.path("type").asText("release");
             String rel = v.path("releaseTime").asText("");
             if (rel.length() >= 10) rel = rel.substring(0, 10);
@@ -100,8 +102,28 @@ public final class MojangAndModrinthClient {
         return out;
     }
 
+    private LauncherData.MinecraftVersionInfo komaClientVersionInfo() {
+        return new LauncherData.MinecraftVersionInfo(
+            MinecraftInstaller.KOMA_CLIENT_VERSION_ID,
+            "custom",
+            "Custom Client",
+            isVersionInstalledOnDisk(MinecraftInstaller.KOMA_CLIENT_VERSION_ID),
+            "",
+            ""
+        );
+    }
+
     public boolean isVersionInstalledOnDisk(String versionId) {
         if (appPaths == null || versionId == null || versionId.isBlank()) return false;
+        if (MinecraftInstaller.KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(versionId)) {
+            Path forgeJson = appPaths.getVersionsDirectory()
+                .resolve(MinecraftInstaller.KOMA_CLIENT_FORGE_PROFILE_ID)
+                .resolve(MinecraftInstaller.KOMA_CLIENT_FORGE_PROFILE_ID + ".json");
+            Path vanillaJar = appPaths.getVersionsDirectory()
+                .resolve(MinecraftInstaller.KOMA_CLIENT_BASE_MC)
+                .resolve(MinecraftInstaller.KOMA_CLIENT_BASE_MC + ".jar");
+            return Files.isRegularFile(forgeJson) && Files.isRegularFile(vanillaJar);
+        }
         Path versionJar = appPaths.getVersionsDirectory().resolve(versionId).resolve(versionId + ".jar");
         Path versionJson = appPaths.getVersionsDirectory().resolve(versionId).resolve(versionId + ".json");
         return Files.isRegularFile(versionJar) && Files.isRegularFile(versionJson);
@@ -451,6 +473,7 @@ public final class MojangAndModrinthClient {
 
     public static List<LauncherData.MinecraftVersionInfo> defaultVersions() {
         return List.of(
+            new LauncherData.MinecraftVersionInfo(MinecraftInstaller.KOMA_CLIENT_VERSION_ID, "custom", "Custom Client", false),
             new LauncherData.MinecraftVersionInfo("1.21.4", "release", "2024-12-03", false),
             new LauncherData.MinecraftVersionInfo("1.21.3", "release", "2024-10-23", false),
             new LauncherData.MinecraftVersionInfo("1.21.1", "release", "2024-08-08", false),

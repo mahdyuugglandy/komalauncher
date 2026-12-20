@@ -128,6 +128,15 @@ public final class MinecraftProcessRunner {
                 Files.createDirectories(gameDir.resolve("resourcepacks"));
                 Files.createDirectories(gameDir.resolve("shaderpacks"));
 
+                boolean isKomaClient = MinecraftInstaller.KOMA_CLIENT_INSTALLATION_ID.equals(inst.id)
+                    || MinecraftInstaller.KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(inst.name)
+                    || (MinecraftInstaller.KOMA_CLIENT_BASE_MC.equals(inst.minecraftVersion)
+                        && "Forge".equalsIgnoreCase(inst.loader)
+                        && MinecraftInstaller.KOMA_CLIENT_FORGE_VERSION.equals(inst.loaderVersion));
+                if (isKomaClient) {
+                    installer.syncKomaClientMods(gameDir);
+                }
+
                 // 3. Install/verify version, loader, libraries, natives, and assets
                 MinecraftInstaller.InstalledVersionPlan plan = installer.ensureInstalled(
                     inst.minecraftVersion,

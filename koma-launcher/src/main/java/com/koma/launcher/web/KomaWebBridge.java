@@ -791,6 +791,65 @@ public final class KomaWebBridge {
         return removed;
     }
 
+    // --- KOMA Clothes (Cosmetic Profiles keyed by Player UUID) ---
+
+    public String getCosmeticsDirectory() {
+        try {
+            Path dir = context.getAppPaths().getDataRoot().resolve("koma-cosmetics").toAbsolutePath().normalize();
+            Files.createDirectories(dir);
+            return dir.toString();
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    public String getCosmeticProfile(String playerUuid) {
+        String safe = sanitizeUuidFileName(playerUuid);
+        if (safe.isEmpty()) return "";
+        try {
+            Path file = context.getAppPaths().getDataRoot().resolve("koma-cosmetics").resolve(safe + ".json");
+            if (Files.isRegularFile(file)) {
+                return Files.readString(file);
+            }
+        } catch (IOException ignored) {
+        }
+        String fromDb = launcherService.getData().cosmeticProfiles.get(safe);
+        return fromDb != null ? fromDb : "";
+    }
+
+    public boolean saveCosmeticProfile(String playerUuid, String json) {
+        String safe = sanitizeUuidFileName(playerUuid);
+        if (safe.isEmpty() || json == null || json.isBlank() || json.length() > 16_777_216) {
+            return false;
+        }
+        try {
+            Path dir = context.getAppPaths().getDataRoot().resolve("koma-cosmetics").toAbsolutePath().normalize();
+            Files.createDirectories(dir);
+            Path target = dir.resolve(safe + ".json");
+            Path tmp = dir.resolve(safe + ".json.tmp");
+            Files.writeString(tmp, json);
+            try {
+                Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException atomicFallback) {
+                Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            // Store compact reference in LauncherData (avoid bloating SQLite with multi-MB GLB blobs)
+            if (json.length() <= 512_000) {
+                launcherService.getData().cosmeticProfiles.put(safe, json);
+                launcherService.save();
+            }
+            return true;
+        } catch (Exception e) {
+            context.getLogManager().warn("WebBridge", "Failed to save cosmetic profile: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private String sanitizeUuidFileName(String uuid) {
+        if (uuid == null) return "";
+        return uuid.trim().toLowerCase().replaceAll("[^a-z0-9-]", "");
+    }
+
     public boolean openFolder(String installationId, String subFolder) {
         try {
             LauncherData.Installation inst = findInstallation(installationId);
@@ -803,6 +862,7 @@ public final class KomaWebBridge {
                 case "saves", "worlds" -> base.resolve("saves");
                 case "resourcepacks" -> base.resolve("resourcepacks");
                 case "shaderpacks" -> base.resolve("shaderpacks");
+                case "cosmetics" -> context.getAppPaths().getDataRoot().resolve("koma-cosmetics");
                 case "backups" -> context.getAppPaths().getBackupsDirectory();
                 case "logs" -> context.getAppPaths().getLogsDirectory();
                 default -> base;

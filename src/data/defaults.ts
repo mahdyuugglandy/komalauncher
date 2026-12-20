@@ -77,10 +77,46 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
   developerMode: false,
 };
 
-// Clean slate: no pre-populated test/mock user data
+export const KOMA_CLIENT_VERSION_ID = 'koma-Client 1.8.9';
+export const KOMA_CLIENT_BASE_MC = '1.8.9';
+export const KOMA_CLIENT_FORGE_VERSION = '11.15.1.2318-1.8.9';
+
+export const KOMA_CLIENT_VERSION: MinecraftVersionItem = {
+  id: KOMA_CLIENT_VERSION_ID,
+  displayName: KOMA_CLIENT_VERSION_ID,
+  type: 'custom',
+  releaseTime: 'Custom Client',
+  installed: false,
+  baseVersion: KOMA_CLIENT_BASE_MC,
+  loader: 'Forge',
+  loaderVersion: KOMA_CLIENT_FORGE_VERSION,
+  custom: true,
+};
+
+export const KOMA_CLIENT_INSTALLATION: Installation = {
+  id: 'koma-client-1.8.9',
+  name: KOMA_CLIENT_VERSION_ID,
+  description: 'کلاینت اختصاصی KOMA — Forge 1.8.9 (11.15.1.2318-1.8.9) با پوشه مود اختصاصی',
+  minecraftVersion: KOMA_CLIENT_BASE_MC,
+  loader: 'Forge',
+  loaderVersion: KOMA_CLIENT_FORGE_VERSION,
+  gameDir: '',
+  javaId: '',
+  minRamMb: 1024,
+  maxRamMb: 4096,
+  jvmArgs: '-XX:+UseG1GC',
+  gameArgs: '',
+  resolutionW: 1920,
+  resolutionH: 1080,
+  fullscreen: false,
+  iconColor: '#A855F7',
+  playTimeHours: 0,
+};
+
+// Clean slate for user accounts/servers/worlds; koma-Client 1.8.9 is pre-pinned as the official custom profile
 export const INITIAL_ACCOUNTS: AccountProfile[] = [];
 export const INITIAL_JAVA_RUNTIMES: JavaRuntime[] = [];
-export const INITIAL_INSTALLATIONS: Installation[] = [];
+export const INITIAL_INSTALLATIONS: Installation[] = [KOMA_CLIENT_INSTALLATION];
 export const INITIAL_CONTENT: InstalledContentItem[] = [];
 export const INITIAL_WORLDS: WorldSave[] = [];
 export const INITIAL_SERVERS: ServerEntry[] = [];
@@ -88,6 +124,7 @@ export const INITIAL_SKINS: SkinEntry[] = [];
 export const INITIAL_LOGS: LogLine[] = [];
 
 export const FALLBACK_VERSIONS: MinecraftVersionItem[] = [
+  KOMA_CLIENT_VERSION,
   { id: '1.21.4', type: 'release', releaseTime: '2024-12-03', installed: false },
   { id: '1.21.3', type: 'release', releaseTime: '2024-10-23', installed: false },
   { id: '1.21.1', type: 'release', releaseTime: '2024-08-08', installed: false },

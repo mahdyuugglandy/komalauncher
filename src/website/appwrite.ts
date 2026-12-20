@@ -73,5 +73,8 @@ export function getFriendlyAppwriteError(error: unknown, fallback: string): stri
   if (lower.includes('too many requests') || lower.includes('rate limit')) {
     return 'تعداد درخواست‌ها زیاد است؛ کمی صبر کن و دوباره تلاش کن.';
   }
+  if (raw && fallback) {
+    return `${fallback} (${raw})`;
+  }
   return fallback || raw;
 }

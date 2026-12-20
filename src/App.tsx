@@ -11,7 +11,8 @@ import { PlayView } from './components/views/PlayView';
 import { InstallationsView } from './components/views/InstallationsView';
 import { VersionsView } from './components/views/VersionsView';
 import { ContentBrowserView } from './components/views/ContentBrowserView';
-import { WorldsView, ServersView, SkinsView } from './components/views/WorldsServersSkinsView';
+import { WorldsView, ServersView } from './components/views/WorldsServersSkinsView';
+import { ClothesView } from './components/views/ClothesView';
 import {
   AccountsView,
   JavaManagerView,
@@ -76,8 +77,8 @@ function LauncherShell() {
         return <WorldsView />;
       case 'servers':
         return <ServersView />;
-      case 'skins':
-        return <SkinsView />;
+      case 'clothes':
+        return <ClothesView />;
       case 'accounts':
         return <AccountsView />;
       case 'java-manager':

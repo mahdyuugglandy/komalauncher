@@ -1,0 +1,147 @@
+import { Query } from 'appwrite';
+import {
+  APPWRITE_DATABASE_ID,
+  appwriteDatabases,
+  isAppwriteConfigured,
+} from '../website/appwrite';
+import type { CosmeticProfile } from '../types/launcher';
+
+export const COSMETICS_COLLECTION_ID = 'cosmetics_profiles';
+
+export interface CosmeticSyncResult {
+  ok: boolean;
+  status: 'local' | 'synced' | 'offline';
+  profile?: CosmeticProfile;
+  error?: string;
+}
+
+/**
+ * Strips private local custom asset blobs (GLB/glTF data URLs & private PNG data URLs)
+ * before uploading to Appwrite so private user uploads never become public assets.
+ */
+function buildCloudSafePayload(profile: CosmeticProfile): Record<string, unknown> {
+  const safeEquipped = Object.fromEntries(
+    Object.entries(profile.equipped || {}).filter(([, eq]) => {
+      if (!eq) return false;
+      const isPrivateCustom = profile.customAssets.some((a) => a.id === eq.itemId && a.privateAsset);
+      return !isPrivateCustom;
+    })
+  );
+
+  return {
+    playerUuid: profile.playerUuid.toLowerCase(),
+    username: profile.username,
+    selectedSkinId: profile.selectedSkinId,
+    skinModel: profile.skinModel,
+    capeId: profile.capeId || '',
+    capeColor: profile.capeColor || '',
+    equippedJson: JSON.stringify(safeEquipped),
+    updatedAt: profile.updatedAt,
+  };
+}
+
+/**
+ * Fetches a player's cosmetic profile from Appwrite `cosmetics_profiles` by UUID.
+ * Gracefully degrades to local mode when offline or before the collection is created.
+ */
+export async function fetchCloudCosmeticProfile(playerUuid: string): Promise<CosmeticSyncResult> {
+  if (!isAppwriteConfigured() || !appwriteDatabases || !playerUuid) {
+    return { ok: false, status: 'local', error: 'Appwrite not configured.' };
+  }
+  try {
+    const res = await appwriteDatabases.listDocuments(
+      APPWRITE_DATABASE_ID,
+      COSMETICS_COLLECTION_ID,
+      [Query.equal('playerUuid', playerUuid.toLowerCase()), Query.limit(1)]
+    );
+    const doc = res.documents[0];
+    if (!doc) {
+      return { ok: true, status: 'local' };
+    }
+    const parsedEquipped = (() => {
+      try {
+        return JSON.parse(String(doc.equippedJson || '{}'));
+      } catch {
+        return {};
+      }
+    })();
+
+    return {
+      ok: true,
+      status: 'synced',
+      profile: {
+        playerUuid: String(doc.playerUuid || playerUuid),
+        username: String(doc.username || ''),
+        selectedSkinId: String(doc.selectedSkinId || ''),
+        skinModel: doc.skinModel === 'Slim' ? 'Slim' : 'Classic',
+        capeId: doc.capeId ? String(doc.capeId) : null,
+        capeColor: doc.capeColor ? String(doc.capeColor) : undefined,
+        equipped: parsedEquipped,
+        customAssets: [],
+        recentItemIds: [],
+        updatedAt: String(doc.updatedAt || new Date().toISOString()),
+        syncStatus: 'synced',
+      },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const missingCollection = message.toLowerCase().includes('could not be found');
+    return {
+      ok: false,
+      status: missingCollection ? 'local' : 'offline',
+      error: missingCollection
+        ? 'جدول cosmetics_profiles هنوز در Appwrite ساخته نشده (فقط ذخیره محلی فعال است).'
+        : 'عدم دسترسی به Appwrite — پروفایل روی سیستم ذخیره شد.',
+    };
+  }
+}
+
+/**
+ * Saves the cosmetic profile keyed by deterministic Minecraft player UUID
+ * into the existing Appwrite project (no second auth system).
+ * Uses sanitized UUID as document ID for instant lookup by the 1.8.9 Forge mod.
+ */
+export async function syncCosmeticProfileToCloud(profile: CosmeticProfile): Promise<CosmeticSyncResult> {
+  if (!isAppwriteConfigured() || !appwriteDatabases || !profile.playerUuid) {
+    return { ok: false, status: 'local', error: 'Appwrite not configured.' };
+  }
+  const docId = profile.playerUuid.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 36);
+  if (!docId) {
+    return { ok: false, status: 'local', error: 'Invalid player UUID.' };
+  }
+  const data = buildCloudSafePayload(profile);
+
+  try {
+    await appwriteDatabases.updateDocument(APPWRITE_DATABASE_ID, COSMETICS_COLLECTION_ID, docId, data);
+    return { ok: true, status: 'synced' };
+  } catch (updateErr) {
+    const msg = updateErr instanceof Error ? updateErr.message : String(updateErr);
+    if (msg.toLowerCase().includes('document with the requested id could not be found')) {
+      try {
+        await appwriteDatabases.createDocument(APPWRITE_DATABASE_ID, COSMETICS_COLLECTION_ID, docId, data);
+        return { ok: true, status: 'synced' };
+      } catch (createErr) {
+        const createMsg = createErr instanceof Error ? createErr.message : String(createErr);
+        const missingCol = createMsg.toLowerCase().includes('could not be found');
+        return {
+          ok: false,
+          status: missingCol ? 'local' : 'offline',
+          error: missingCol
+            ? 'جدول cosmetics_profiles در Appwrite ساخته نشده است؛ پروفایل به صورت محلی ذخیره شد.'
+            : createMsg,
+        };
+      }
+    }
+    const missingCol = msg.toLowerCase().includes('could not be found');
+    const unauthorized = msg.toLowerCase().includes('not authorized') || msg.toLowerCase().includes('unauthorized');
+    return {
+      ok: false,
+      status: missingCol || unauthorized ? 'local' : 'offline',
+      error: missingCol
+        ? 'جدول cosmetics_profiles در Appwrite ساخته نشده است؛ پروفایل به صورت محلی ذخیره شد.'
+        : unauthorized
+          ? 'برای همگام‌سازی ابری، سطح دسترسی جدول cosmetics_profiles را طبق راهنمای Appwrite تنظیم کنید.'
+          : msg,
+    };
+  }
+}

@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { RefreshCw, Search, Download, Check } from 'lucide-react';
+import { Sparkles, RefreshCw, Search, Download, Check } from 'lucide-react';
 import { useLauncher } from '../../context/LauncherContext';
 import { recommendJavaForVersion } from '../../services/apis';
 import { installDesktopMinecraftVersion, isDesktopHost } from '../../services/desktopBridge';
-import type { VersionType } from '../../types/launcher';
+import type { MinecraftVersionItem, VersionType } from '../../types/launcher';
 
 export function VersionsView() {
   const {
@@ -27,30 +27,68 @@ export function VersionsView() {
     [installations]
   );
 
+  const isVersionInstalled = (v: MinecraftVersionItem) => {
+    if (v.installed) return true;
+    if (v.custom || v.type === 'custom') {
+      const targetMc = v.baseVersion || v.id;
+      const targetLoader = v.loader || 'Forge';
+      const targetLoaderVer = v.loaderVersion || '';
+      return installations.some(
+        (inst) =>
+          inst.name === v.id ||
+          (inst.minecraftVersion === targetMc &&
+            inst.loader === targetLoader &&
+            (!targetLoaderVer || inst.loaderVersion === targetLoaderVer))
+      );
+    }
+    return installedVersionSet.has(v.id);
+  };
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return versions.filter((v) => {
+    const matched = versions.filter((v) => {
       if (typeFilter !== 'all' && v.type !== typeFilter) return false;
-      if (q && !v.id.toLowerCase().includes(q)) return false;
+      const label = (v.displayName || v.id).toLowerCase();
+      if (q && !label.includes(q) && !(v.baseVersion || '').toLowerCase().includes(q)) return false;
       return true;
+    });
+    return [...matched].sort((a, b) => {
+      const aCustom = a.custom || a.type === 'custom' ? 0 : 1;
+      const bCustom = b.custom || b.type === 'custom' ? 0 : 1;
+      return aCustom - bCustom;
     });
   }, [versions, typeFilter, query]);
 
-  const handleInstall = async (id: string) => {
-    const recMajor = recommendJavaForVersion(id).major;
+  const handleInstall = async (v: MinecraftVersionItem) => {
+    const isCustom = Boolean(v.custom || v.type === 'custom');
+    const targetMc = v.baseVersion || v.id;
+    const targetLoader = v.loader || 'Vanilla';
+    const targetLoaderVersion = v.loaderVersion || 'Official';
+    const displayName = v.displayName || v.id;
+    const recMajor = recommendJavaForVersion(targetMc).major;
     const matchedJava = javaRuntimes.find((j) => j.major === recMajor) || javaRuntimes[0];
 
     if (isDesktopHost()) {
-      const ok = installDesktopMinecraftVersion(id, 'Vanilla', 'Official');
+      const ok = installDesktopMinecraftVersion(targetMc, targetLoader, targetLoaderVersion);
       if (ok) {
-        notify('Version Download Started', `Installing & verifying Minecraft ${id} from Mojang…`, 'info');
+        notify(
+          'Version Download Started',
+          isCustom
+            ? `Installing ${displayName} (Forge ${targetLoaderVersion})…`
+            : `Installing & verifying Minecraft ${targetMc} from Mojang…`,
+          'info'
+        );
         createInstallation({
-          name: `Minecraft ${id}`,
-          description: `Official Vanilla ${id} installed via Version Manager.`,
-          minecraftVersion: id,
-          loader: 'Vanilla',
-          loaderVersion: 'Official',
-          gameDir: settings.defaultMcDir ? `${settings.defaultMcDir}\\instances\\mc-${id}` : '',
+          name: isCustom ? displayName : `Minecraft ${targetMc}`,
+          description: isCustom
+            ? `کلاینت اختصاصی KOMA — Forge ${targetMc} (${targetLoaderVersion}) با پوشه مود اختصاصی`
+            : `Official Vanilla ${targetMc} installed via Version Manager.`,
+          minecraftVersion: targetMc,
+          loader: targetLoader,
+          loaderVersion: targetLoaderVersion,
+          gameDir: settings.defaultMcDir
+            ? `${settings.defaultMcDir}\\instances\\${isCustom ? 'koma-client-1.8.9' : `mc-${targetMc}`}`
+            : '',
           javaId: matchedJava?.id || '',
           minRamMb: settings.defaultMinRamMb,
           maxRamMb: settings.defaultRamMb,
@@ -66,7 +104,7 @@ export function VersionsView() {
     }
 
     // In browser preview: fetch the real Mojang version JSON for exact client.jar size & SHA-1
-    const meta = versions.find((v) => v.id === id);
+    const meta = versions.find((item) => item.id === targetMc) || v;
     let realSizeMb = 0;
     let realSha1 = '';
     let clientUrl = '';
@@ -88,20 +126,24 @@ export function VersionsView() {
     }
 
     queueDownload({
-      title: `Minecraft ${id} client.jar`,
-      category: 'Version',
-      source: 'Mojang Official',
+      title: isCustom ? `${displayName} (Forge ${targetLoaderVersion})` : `Minecraft ${targetMc} client.jar`,
+      category: isCustom ? 'Loader' : 'Version',
+      source: isCustom ? 'KOMA Client / Forge' : 'Mojang Official',
       sizeMb: realSizeMb || 25,
       hash: realSha1,
       downloadUrl: clientUrl || undefined,
       onComplete: () => {
         createInstallation({
-          name: `Minecraft ${id}`,
-          description: `Official Vanilla ${id} profile.`,
-          minecraftVersion: id,
-          loader: 'Vanilla',
-          loaderVersion: 'Official',
-          gameDir: settings.defaultMcDir ? `${settings.defaultMcDir}\\instances\\mc-${id}` : '',
+          name: isCustom ? displayName : `Minecraft ${targetMc}`,
+          description: isCustom
+            ? `کلاینت اختصاصی KOMA — Forge ${targetMc} (${targetLoaderVersion}) با پوشه مود اختصاصی`
+            : `Official Vanilla ${targetMc} profile.`,
+          minecraftVersion: targetMc,
+          loader: targetLoader,
+          loaderVersion: targetLoaderVersion,
+          gameDir: settings.defaultMcDir
+            ? `${settings.defaultMcDir}\\instances\\${isCustom ? 'koma-client-1.8.9' : `mc-${targetMc}`}`
+            : '',
           javaId: matchedJava?.id || '',
           minRamMb: settings.defaultMinRamMb,
           maxRamMb: settings.defaultRamMb,
@@ -115,7 +157,7 @@ export function VersionsView() {
       },
     });
     if (clientUrl) {
-      notify('Version Metadata Verified', `Minecraft ${id} (${realSizeMb} MB · SHA-1 ${realSha1.slice(0, 8)}…)`, 'success');
+      notify('Version Metadata Verified', `${displayName} (${realSizeMb} MB · SHA-1 ${realSha1.slice(0, 8)}…)`, 'success');
     }
   };
 
@@ -155,7 +197,7 @@ export function VersionsView() {
         </div>
 
         <div className="flex items-center gap-1 p-1 rounded-xl bg-black/5 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] overflow-x-auto">
-          {(['all', 'release', 'snapshot', 'old_beta', 'old_alpha'] as const).map((t) => (
+          {(['all', 'custom', 'release', 'snapshot', 'old_beta', 'old_alpha'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -166,7 +208,15 @@ export function VersionsView() {
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {t === 'all' ? 'All' : t === 'old_beta' ? 'Beta' : t === 'old_alpha' ? 'Alpha' : t.charAt(0).toUpperCase() + t.slice(1)}
+              {t === 'all'
+                ? 'All'
+                : t === 'custom'
+                ? 'KOMA Client'
+                : t === 'old_beta'
+                ? 'Beta'
+                : t === 'old_alpha'
+                ? 'Alpha'
+                : t.charAt(0).toUpperCase() + t.slice(1)}
             </button>
           ))}
         </div>
@@ -187,15 +237,35 @@ export function VersionsView() {
             </thead>
             <tbody className="divide-y divide-black/5 dark:divide-white/[0.05] text-sm">
               {filtered.map((v) => {
-                const isInstalled = v.installed || installedVersionSet.has(v.id);
-                const recJava = recommendJavaForVersion(v.id);
+                const isCustom = Boolean(v.custom || v.type === 'custom');
+                const isInstalled = isVersionInstalled(v);
+                const recJava = recommendJavaForVersion(v.baseVersion || v.id);
                 return (
-                  <tr key={v.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
+                  <tr
+                    key={v.id}
+                    className={
+                      isCustom
+                        ? 'bg-purple-500/[0.08] hover:bg-purple-500/[0.13]'
+                        : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.02]'
+                    }
+                  >
                     <td className="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">
-                      {v.id}
+                      <div className="flex items-center gap-2">
+                        {isCustom && <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />}
+                        <span>{v.displayName || v.id}</span>
+                      </div>
+                      {isCustom && v.loader && v.loaderVersion && (
+                        <div className="text-[11px] font-sans font-normal text-purple-400/90 mt-0.5">
+                          {v.baseVersion} · {v.loader} {v.loaderVersion}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-400 capitalize">
-                      {v.type.replace('_', ' ')}
+                      {isCustom ? (
+                        <span className="font-semibold text-purple-400">KOMA Client</span>
+                      ) : (
+                        v.type.replace('_', ' ')
+                      )}
                     </td>
                     <td className="py-3 px-4 font-mono text-xs text-slate-500 dark:text-slate-400">
                       {v.releaseTime}
@@ -212,7 +282,7 @@ export function VersionsView() {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => handleInstall(v.id)}
+                          onClick={() => handleInstall(v)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer hover:brightness-110"
                           style={{
                             background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,

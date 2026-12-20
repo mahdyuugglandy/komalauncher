@@ -11,7 +11,7 @@ public enum NavigationSection {
     SHADER_PACKS("shader-packs", "Shader Packs", "Iris and OptiFine shader pack management"),
     WORLDS("worlds", "Worlds", "Local saves, world backups, and restoration"),
     SERVERS("servers", "Servers", "Multiplayer server list and live status checks"),
-    SKINS("skins", "Skins", "3D skin viewer, model selection, and official upload"),
+    CLOTHES("clothes", "Clothes", "3D character viewer, skins, capes, and cosmetics studio"),
     ACCOUNTS("accounts", "Accounts", "Microsoft OAuth 2.0 accounts and profile switching"),
     JAVA_MANAGER("java-manager", "Java Manager", "Detect, validate, and configure Java 8, 17, and 21 runtimes"),
     DOWNLOADS("downloads", "Downloads", "Multi-threaded download queue and integrity verification"),
@@ -44,6 +44,9 @@ public enum NavigationSection {
     public static NavigationSection fromId(String id) {
         if (id == null || id.isBlank()) {
             return HOME;
+        }
+        if ("skins".equalsIgnoreCase(id)) {
+            return CLOTHES;
         }
         for (NavigationSection section : values()) {
             if (section.id.equalsIgnoreCase(id)) {

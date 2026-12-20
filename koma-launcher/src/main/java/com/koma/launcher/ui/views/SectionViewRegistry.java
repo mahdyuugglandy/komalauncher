@@ -29,7 +29,7 @@ public final class SectionViewRegistry {
             case SHADER_PACKS -> secondary.buildContentBrowserView("shader", "Shader Packs", "Iris and OptiFine compatible shaders.", NavigationSection.SHADER_PACKS);
             case WORLDS -> secondary.buildWorldsView();
             case SERVERS -> secondary.buildServersView();
-            case SKINS -> secondary.buildSkinsView();
+            case CLOTHES -> secondary.buildSkinsView();
             case ACCOUNTS -> secondary.buildAccountsView();
             case JAVA_MANAGER -> secondary.buildJavaManagerView();
             case DOWNLOADS -> secondary.buildDownloadsView();

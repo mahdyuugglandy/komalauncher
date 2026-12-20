@@ -4,6 +4,7 @@ import type {
   Installation,
   InstalledContentItem,
   JavaRuntime,
+  CosmeticProfile,
   LauncherSettings,
   ServerEntry,
   SkinEntry,
@@ -49,6 +50,9 @@ interface KomaNativeBridge {
   saveSkin(json: string): boolean;
   setActiveSkin(id: string): boolean;
   deleteSkin(id: string): boolean;
+  getCosmeticProfile?(playerUuid: string): string;
+  saveCosmeticProfile?(playerUuid: string, json: string): boolean;
+  getCosmeticsDirectory?(): string;
   getDownloads(): string;
   getLaunchState(): string;
   startDownload(title: string, category: string, source: string, sizeMb: number): boolean;
@@ -395,6 +399,33 @@ export function deleteDesktopSkin(id: string): boolean {
     return Boolean(getDesktopBridge()?.deleteSkin(id));
   } catch {
     return false;
+  }
+}
+
+export function fetchDesktopCosmeticProfile(playerUuid: string): CosmeticProfile | null {
+  try {
+    const raw = getDesktopBridge()?.getCosmeticProfile?.(playerUuid);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CosmeticProfile;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDesktopCosmeticProfile(profile: CosmeticProfile): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.saveCosmeticProfile?.(profile.playerUuid, JSON.stringify(profile)));
+  } catch {
+    return false;
+  }
+}
+
+export function getDesktopCosmeticsDirectory(): string | null {
+  try {
+    return getDesktopBridge()?.getCosmeticsDirectory?.() || null;
+  } catch {
+    return null;
   }
 }
 

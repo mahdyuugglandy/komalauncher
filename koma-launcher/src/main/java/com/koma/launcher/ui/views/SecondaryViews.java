@@ -282,7 +282,7 @@ public final class SecondaryViews {
                 for (LauncherData.SkinEntry k : ctx.getLauncherService().getData().skins) k.active = false;
                 s.active = true;
                 ctx.getLauncherService().save();
-                navigate.accept(NavigationSection.SKINS);
+                navigate.accept(NavigationSection.CLOTHES);
             });
             row.getChildren().addAll(swatch, info, equip);
             list.getChildren().add(row);

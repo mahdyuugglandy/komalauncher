@@ -11444,6 +11444,7699 @@ var require_client = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	checkDCE();
 	module.exports = require_react_dom_client_production();
 }));
+// node_modules/appwrite/dist/esm/vendor/tslib.es6.js
+/******************************************************************************
+Copyright (c) Microsoft Corporation.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+***************************************************************************** */
+function __awaiter(thisArg, _arguments, P, generator) {
+	function adopt(value) {
+		return value instanceof P ? value : new P(function(resolve) {
+			resolve(value);
+		});
+	}
+	return new (P || (P = Promise))(function(resolve, reject) {
+		function fulfilled(value) {
+			try {
+				step(generator.next(value));
+			} catch (e) {
+				reject(e);
+			}
+		}
+		function rejected(value) {
+			try {
+				step(generator["throw"](value));
+			} catch (e) {
+				reject(e);
+			}
+		}
+		function step(result) {
+			result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected);
+		}
+		step((generator = generator.apply(thisArg, _arguments || [])).next());
+	});
+}
+function __classPrivateFieldGet(receiver, state, kind, f) {
+	if (kind === "a" && !f) throw new TypeError("Private accessor was defined without a getter");
+	if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot read private member from an object whose class did not declare it");
+	return kind === "m" ? f : kind === "a" ? f.call(receiver) : f ? f.value : state.get(receiver);
+}
+// node_modules/bignumber.js/bignumber.js
+var require_bignumber = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
+	var define;
+	(function(globalObject) {
+		"use strict";
+		var BigNumber, isNumeric = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i, mathceil = Math.ceil, mathfloor = Math.floor, bignumberError = "[BigNumber Error] ", tooManyDigits = bignumberError + "Number primitive has more than 15 significant digits: ", BASE = 1e14, LOG_BASE = 14, MAX_SAFE_INTEGER = 0x1fffffffffffff, POWS_TEN = [
+			1,
+			10,
+			100,
+			1e3,
+			1e4,
+			1e5,
+			1e6,
+			1e7,
+			1e8,
+			1e9,
+			1e10,
+			1e11,
+			1e12,
+			1e13
+		], SQRT_BASE = 1e7, MAX = 1e9;
+		function clone(configObject) {
+			var div, convertBase, parseNumeric, P = BigNumber.prototype = {
+				constructor: BigNumber,
+				toString: null,
+				valueOf: null
+			}, ONE = new BigNumber(1), DECIMAL_PLACES = 20, ROUNDING_MODE = 4, TO_EXP_NEG = -7, TO_EXP_POS = 21, MIN_EXP = -1e7, MAX_EXP = 1e7, CRYPTO = false, MODULO_MODE = 1, POW_PRECISION = 0, FORMAT = {
+				prefix: "",
+				groupSize: 3,
+				secondaryGroupSize: 0,
+				groupSeparator: ",",
+				decimalSeparator: ".",
+				fractionGroupSize: 0,
+				fractionGroupSeparator: "\xA0",
+				suffix: ""
+			}, ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz", alphabetHasNormalDecimalDigits = true;
+			function BigNumber(v, b) {
+				var alphabet, c, caseChanged, e, i, isNum, len, str, x = this;
+				if (!(x instanceof BigNumber)) return new BigNumber(v, b);
+				if (b == null) {
+					if (v && v._isBigNumber === true) {
+						x.s = v.s;
+						if (!v.c || v.e > MAX_EXP) x.c = x.e = null;
+						else if (v.e < MIN_EXP) x.c = [x.e = 0];
+						else {
+							x.e = v.e;
+							x.c = v.c.slice();
+						}
+						return;
+					}
+					if ((isNum = typeof v == "number") && v * 0 == 0) {
+						x.s = 1 / v < 0 ? (v = -v, -1) : 1;
+						if (v === ~~v) {
+							for (e = 0, i = v; i >= 10; i /= 10, e++);
+							if (e > MAX_EXP) x.c = x.e = null;
+							else {
+								x.e = e;
+								x.c = [v];
+							}
+							return;
+						}
+						str = String(v);
+					} else {
+						if (!isNumeric.test(str = String(v))) return parseNumeric(x, str, isNum);
+						x.s = str.charCodeAt(0) == 45 ? (str = str.slice(1), -1) : 1;
+					}
+					if ((e = str.indexOf(".")) > -1) str = str.replace(".", "");
+					if ((i = str.search(/e/i)) > 0) {
+						if (e < 0) e = i;
+						e += +str.slice(i + 1);
+						str = str.substring(0, i);
+					} else if (e < 0) e = str.length;
+				} else {
+					intCheck(b, 2, ALPHABET.length, "Base");
+					if (b == 10 && alphabetHasNormalDecimalDigits) {
+						x = new BigNumber(v);
+						return round(x, DECIMAL_PLACES + x.e + 1, ROUNDING_MODE);
+					}
+					str = String(v);
+					if (isNum = typeof v == "number") {
+						if (v * 0 != 0) return parseNumeric(x, str, isNum, b);
+						x.s = 1 / v < 0 ? (str = str.slice(1), -1) : 1;
+						if (BigNumber.DEBUG && str.replace(/^0\.0*|\./, "").length > 15) throw Error(tooManyDigits + v);
+					} else x.s = str.charCodeAt(0) === 45 ? (str = str.slice(1), -1) : 1;
+					alphabet = ALPHABET.slice(0, b);
+					e = i = 0;
+					for (len = str.length; i < len; i++) if (alphabet.indexOf(c = str.charAt(i)) < 0) {
+						if (c == ".") {
+							if (i > e) {
+								e = len;
+								continue;
+							}
+						} else if (!caseChanged) {
+							if (str == str.toUpperCase() && (str = str.toLowerCase()) || str == str.toLowerCase() && (str = str.toUpperCase())) {
+								caseChanged = true;
+								i = -1;
+								e = 0;
+								continue;
+							}
+						}
+						return parseNumeric(x, String(v), isNum, b);
+					}
+					isNum = false;
+					str = convertBase(str, b, 10, x.s);
+					if ((e = str.indexOf(".")) > -1) str = str.replace(".", "");
+					else e = str.length;
+				}
+				for (i = 0; str.charCodeAt(i) === 48; i++);
+				for (len = str.length; str.charCodeAt(--len) === 48;);
+				if (str = str.slice(i, ++len)) {
+					len -= i;
+					if (isNum && BigNumber.DEBUG && len > 15 && (v > MAX_SAFE_INTEGER || v !== mathfloor(v))) throw Error(tooManyDigits + x.s * v);
+					if ((e = e - i - 1) > MAX_EXP) x.c = x.e = null;
+					else if (e < MIN_EXP) x.c = [x.e = 0];
+					else {
+						x.e = e;
+						x.c = [];
+						i = (e + 1) % LOG_BASE;
+						if (e < 0) i += LOG_BASE;
+						if (i < len) {
+							if (i) x.c.push(+str.slice(0, i));
+							for (len -= LOG_BASE; i < len;) x.c.push(+str.slice(i, i += LOG_BASE));
+							i = LOG_BASE - (str = str.slice(i)).length;
+						} else i -= len;
+						for (; i--; str += "0");
+						x.c.push(+str);
+					}
+				} else x.c = [x.e = 0];
+			}
+			BigNumber.clone = clone;
+			BigNumber.ROUND_UP = 0;
+			BigNumber.ROUND_DOWN = 1;
+			BigNumber.ROUND_CEIL = 2;
+			BigNumber.ROUND_FLOOR = 3;
+			BigNumber.ROUND_HALF_UP = 4;
+			BigNumber.ROUND_HALF_DOWN = 5;
+			BigNumber.ROUND_HALF_EVEN = 6;
+			BigNumber.ROUND_HALF_CEIL = 7;
+			BigNumber.ROUND_HALF_FLOOR = 8;
+			BigNumber.EUCLID = 9;
+			BigNumber.config = BigNumber.set = function(obj) {
+				var p, v;
+				if (obj != null) {
+					if (typeof obj == "object") {
+						if (obj.hasOwnProperty(p = "DECIMAL_PLACES")) {
+							v = obj[p];
+							intCheck(v, 0, MAX, p);
+							DECIMAL_PLACES = v;
+						}
+						if (obj.hasOwnProperty(p = "ROUNDING_MODE")) {
+							v = obj[p];
+							intCheck(v, 0, 8, p);
+							ROUNDING_MODE = v;
+						}
+						if (obj.hasOwnProperty(p = "EXPONENTIAL_AT")) {
+							v = obj[p];
+							if (v && v.pop) {
+								intCheck(v[0], -MAX, 0, p);
+								intCheck(v[1], 0, MAX, p);
+								TO_EXP_NEG = v[0];
+								TO_EXP_POS = v[1];
+							} else {
+								intCheck(v, -MAX, MAX, p);
+								TO_EXP_NEG = -(TO_EXP_POS = v < 0 ? -v : v);
+							}
+						}
+						if (obj.hasOwnProperty(p = "RANGE")) {
+							v = obj[p];
+							if (v && v.pop) {
+								intCheck(v[0], -MAX, -1, p);
+								intCheck(v[1], 1, MAX, p);
+								MIN_EXP = v[0];
+								MAX_EXP = v[1];
+							} else {
+								intCheck(v, -MAX, MAX, p);
+								if (v) MIN_EXP = -(MAX_EXP = v < 0 ? -v : v);
+								else throw Error(bignumberError + p + " cannot be zero: " + v);
+							}
+						}
+						if (obj.hasOwnProperty(p = "CRYPTO")) {
+							v = obj[p];
+							if (v === !!v) {
+								if (v) {
+									if (typeof crypto != "undefined" && crypto && (crypto.getRandomValues || crypto.randomBytes)) CRYPTO = v;
+									else {
+										CRYPTO = !v;
+										throw Error(bignumberError + "crypto unavailable");
+									}
+								} else CRYPTO = v;
+							} else throw Error(bignumberError + p + " not true or false: " + v);
+						}
+						if (obj.hasOwnProperty(p = "MODULO_MODE")) {
+							v = obj[p];
+							intCheck(v, 0, 9, p);
+							MODULO_MODE = v;
+						}
+						if (obj.hasOwnProperty(p = "POW_PRECISION")) {
+							v = obj[p];
+							intCheck(v, 0, MAX, p);
+							POW_PRECISION = v;
+						}
+						if (obj.hasOwnProperty(p = "FORMAT")) {
+							v = obj[p];
+							if (typeof v == "object") FORMAT = v;
+							else throw Error(bignumberError + p + " not an object: " + v);
+						}
+						if (obj.hasOwnProperty(p = "ALPHABET")) {
+							v = obj[p];
+							if (typeof v == "string" && !/^.?$|[+\-.\s]|(.).*\1/.test(v)) {
+								alphabetHasNormalDecimalDigits = v.slice(0, 10) == "0123456789";
+								ALPHABET = v;
+							} else throw Error(bignumberError + p + " invalid: " + v);
+						}
+					} else throw Error(bignumberError + "Object expected: " + obj);
+				}
+				return {
+					DECIMAL_PLACES,
+					ROUNDING_MODE,
+					EXPONENTIAL_AT: [TO_EXP_NEG, TO_EXP_POS],
+					RANGE: [MIN_EXP, MAX_EXP],
+					CRYPTO,
+					MODULO_MODE,
+					POW_PRECISION,
+					FORMAT,
+					ALPHABET
+				};
+			};
+			BigNumber.isBigNumber = function(v) {
+				if (!v || v._isBigNumber !== true) return false;
+				if (!BigNumber.DEBUG) return true;
+				var i, n, c = v.c, e = v.e, s = v.s;
+				out: if ({}.toString.call(c) == "[object Array]") {
+					if ((s === 1 || s === -1) && e >= -MAX && e <= MAX && e === mathfloor(e)) {
+						if (c[0] === 0) {
+							if (e === 0 && c.length === 1) return true;
+							break out;
+						}
+						i = (e + 1) % LOG_BASE;
+						if (i < 1) i += LOG_BASE;
+						if (String(c[0]).length == i) {
+							for (i = 0; i < c.length; i++) {
+								n = c[i];
+								if (n < 0 || n >= BASE || n !== mathfloor(n)) break out;
+							}
+							if (n !== 0) return true;
+						}
+					}
+				} else if (c === null && e === null && (s === null || s === 1 || s === -1)) return true;
+				throw Error(bignumberError + "Invalid BigNumber: " + v);
+			};
+			BigNumber.maximum = BigNumber.max = function() {
+				return maxOrMin(arguments, -1);
+			};
+			BigNumber.minimum = BigNumber.min = function() {
+				return maxOrMin(arguments, 1);
+			};
+			BigNumber.random = (function() {
+				var pow2_53 = 0x20000000000000;
+				var random53bitInt = Math.random() * pow2_53 & 2097151 ? function() {
+					return mathfloor(Math.random() * pow2_53);
+				} : function() {
+					return (Math.random() * 0x40000000 | 0) * 8388608 + (Math.random() * 8388608 | 0);
+				};
+				return function(dp) {
+					var a, b, e, k, v, i = 0, c = [], rand = new BigNumber(ONE);
+					if (dp == null) dp = DECIMAL_PLACES;
+					else intCheck(dp, 0, MAX);
+					k = mathceil(dp / LOG_BASE);
+					if (CRYPTO) {
+						if (crypto.getRandomValues) {
+							a = crypto.getRandomValues(new Uint32Array(k *= 2));
+							for (; i < k;) {
+								v = a[i] * 131072 + (a[i + 1] >>> 11);
+								if (v >= 9e15) {
+									b = crypto.getRandomValues(/* @__PURE__ */ new Uint32Array(2));
+									a[i] = b[0];
+									a[i + 1] = b[1];
+								} else {
+									c.push(v % 1e14);
+									i += 2;
+								}
+							}
+							i = k / 2;
+						} else if (crypto.randomBytes) {
+							a = crypto.randomBytes(k *= 7);
+							for (; i < k;) {
+								v = (a[i] & 31) * 0x1000000000000 + a[i + 1] * 0x10000000000 + a[i + 2] * 4294967296 + a[i + 3] * 16777216 + (a[i + 4] << 16) + (a[i + 5] << 8) + a[i + 6];
+								if (v >= 9e15) crypto.randomBytes(7).copy(a, i);
+								else {
+									c.push(v % 1e14);
+									i += 7;
+								}
+							}
+							i = k / 7;
+						} else {
+							CRYPTO = false;
+							throw Error(bignumberError + "crypto unavailable");
+						}
+					}
+					if (!CRYPTO) for (; i < k;) {
+						v = random53bitInt();
+						if (v < 9e15) c[i++] = v % 1e14;
+					}
+					k = c[--i];
+					dp %= LOG_BASE;
+					if (k && dp) {
+						v = POWS_TEN[LOG_BASE - dp];
+						c[i] = mathfloor(k / v) * v;
+					}
+					for (; c[i] === 0; c.pop(), i--);
+					if (i < 0) c = [e = 0];
+					else {
+						for (e = -1; c[0] === 0; c.splice(0, 1), e -= LOG_BASE);
+						for (i = 1, v = c[0]; v >= 10; v /= 10, i++);
+						if (i < LOG_BASE) e -= LOG_BASE - i;
+					}
+					rand.e = e;
+					rand.c = c;
+					return rand;
+				};
+			})();
+			BigNumber.sum = function() {
+				var i = 1, args = arguments, sum = new BigNumber(args[0]);
+				for (; i < args.length;) sum = sum.plus(args[i++]);
+				return sum;
+			};
+			convertBase = (function() {
+				var decimal = "0123456789";
+				function toBaseOut(str, baseIn, baseOut, alphabet) {
+					var j, arr = [0], arrL, i = 0, len = str.length;
+					for (; i < len;) {
+						for (arrL = arr.length; arrL--; arr[arrL] *= baseIn);
+						arr[0] += alphabet.indexOf(str.charAt(i++));
+						for (j = 0; j < arr.length; j++) if (arr[j] > baseOut - 1) {
+							if (arr[j + 1] == null) arr[j + 1] = 0;
+							arr[j + 1] += arr[j] / baseOut | 0;
+							arr[j] %= baseOut;
+						}
+					}
+					return arr.reverse();
+				}
+				return function(str, baseIn, baseOut, sign, callerIsToString) {
+					var alphabet, d, e, k, r, x, xc, y, i = str.indexOf("."), dp = DECIMAL_PLACES, rm = ROUNDING_MODE;
+					if (i >= 0) {
+						k = POW_PRECISION;
+						POW_PRECISION = 0;
+						str = str.replace(".", "");
+						y = new BigNumber(baseIn);
+						x = y.pow(str.length - i);
+						POW_PRECISION = k;
+						y.c = toBaseOut(toFixedPoint(coeffToString(x.c), x.e, "0"), 10, baseOut, decimal);
+						y.e = y.c.length;
+					}
+					xc = toBaseOut(str, baseIn, baseOut, callerIsToString ? (alphabet = ALPHABET, decimal) : (alphabet = decimal, ALPHABET));
+					e = k = xc.length;
+					for (; xc[--k] == 0; xc.pop());
+					if (!xc[0]) return alphabet.charAt(0);
+					if (i < 0) --e;
+					else {
+						x.c = xc;
+						x.e = e;
+						x.s = sign;
+						x = div(x, y, dp, rm, baseOut);
+						xc = x.c;
+						r = x.r;
+						e = x.e;
+					}
+					d = e + dp + 1;
+					i = xc[d];
+					k = baseOut / 2;
+					r = r || d < 0 || xc[d + 1] != null;
+					r = rm < 4 ? (i != null || r) && (rm == 0 || rm == (x.s < 0 ? 3 : 2)) : i > k || i == k && (rm == 4 || r || rm == 6 && xc[d - 1] & 1 || rm == (x.s < 0 ? 8 : 7));
+					if (d < 1 || !xc[0]) str = r ? toFixedPoint(alphabet.charAt(1), -dp, alphabet.charAt(0)) : alphabet.charAt(0);
+					else {
+						xc.length = d;
+						if (r) for (--baseOut; ++xc[--d] > baseOut;) {
+							xc[d] = 0;
+							if (!d) {
+								++e;
+								xc = [1].concat(xc);
+							}
+						}
+						for (k = xc.length; !xc[--k];);
+						for (i = 0, str = ""; i <= k; str += alphabet.charAt(xc[i++]));
+						str = toFixedPoint(str, e, alphabet.charAt(0));
+					}
+					return str;
+				};
+			})();
+			div = (function() {
+				function multiply(x, k, base) {
+					var m, temp, xlo, xhi, carry = 0, i = x.length, klo = k % SQRT_BASE, khi = k / SQRT_BASE | 0;
+					for (x = x.slice(); i--;) {
+						xlo = x[i] % SQRT_BASE;
+						xhi = x[i] / SQRT_BASE | 0;
+						m = khi * xlo + xhi * klo;
+						temp = klo * xlo + m % SQRT_BASE * SQRT_BASE + carry;
+						carry = (temp / base | 0) + (m / SQRT_BASE | 0) + khi * xhi;
+						x[i] = temp % base;
+					}
+					if (carry) x = [carry].concat(x);
+					return x;
+				}
+				function compare(a, b, aL, bL) {
+					var i, cmp;
+					if (aL != bL) cmp = aL > bL ? 1 : -1;
+					else for (i = cmp = 0; i < aL; i++) if (a[i] != b[i]) {
+						cmp = a[i] > b[i] ? 1 : -1;
+						break;
+					}
+					return cmp;
+				}
+				function subtract(a, b, aL, base) {
+					var i = 0;
+					for (; aL--;) {
+						a[aL] -= i;
+						i = a[aL] < b[aL] ? 1 : 0;
+						a[aL] = i * base + a[aL] - b[aL];
+					}
+					for (; !a[0] && a.length > 1; a.splice(0, 1));
+				}
+				return function(x, y, dp, rm, base) {
+					var cmp, e, i, more, n, prod, prodL, q, qc, rem, remL, rem0, xi, xL, yc0, yL, yz, s = x.s == y.s ? 1 : -1, xc = x.c, yc = y.c;
+					if (!xc || !xc[0] || !yc || !yc[0]) return new BigNumber(!x.s || !y.s || (xc ? yc && xc[0] == yc[0] : !yc) ? NaN : xc && xc[0] == 0 || !yc ? s * 0 : s / 0);
+					q = new BigNumber(s);
+					qc = q.c = [];
+					e = x.e - y.e;
+					s = dp + e + 1;
+					if (!base) {
+						base = BASE;
+						e = bitFloor(x.e / LOG_BASE) - bitFloor(y.e / LOG_BASE);
+						s = s / LOG_BASE | 0;
+					}
+					for (i = 0; yc[i] == (xc[i] || 0); i++);
+					if (yc[i] > (xc[i] || 0)) e--;
+					if (s < 0) {
+						qc.push(1);
+						more = true;
+					} else {
+						xL = xc.length;
+						yL = yc.length;
+						i = 0;
+						s += 2;
+						n = mathfloor(base / (yc[0] + 1));
+						if (n > 1) {
+							yc = multiply(yc, n, base);
+							xc = multiply(xc, n, base);
+							yL = yc.length;
+							xL = xc.length;
+						}
+						xi = yL;
+						rem = xc.slice(0, yL);
+						remL = rem.length;
+						for (; remL < yL; rem[remL++] = 0);
+						yz = yc.slice();
+						yz = [0].concat(yz);
+						yc0 = yc[0];
+						if (yc[1] >= base / 2) yc0++;
+						do {
+							n = 0;
+							cmp = compare(yc, rem, yL, remL);
+							if (cmp < 0) {
+								rem0 = rem[0];
+								if (yL != remL) rem0 = rem0 * base + (rem[1] || 0);
+								n = mathfloor(rem0 / yc0);
+								if (n > 1) {
+									if (n >= base) n = base - 1;
+									prod = multiply(yc, n, base);
+									prodL = prod.length;
+									remL = rem.length;
+									while (compare(prod, rem, prodL, remL) == 1) {
+										n--;
+										subtract(prod, yL < prodL ? yz : yc, prodL, base);
+										prodL = prod.length;
+										cmp = 1;
+									}
+								} else {
+									if (n == 0) cmp = n = 1;
+									prod = yc.slice();
+									prodL = prod.length;
+								}
+								if (prodL < remL) prod = [0].concat(prod);
+								subtract(rem, prod, remL, base);
+								remL = rem.length;
+								if (cmp == -1) while (compare(yc, rem, yL, remL) < 1) {
+									n++;
+									subtract(rem, yL < remL ? yz : yc, remL, base);
+									remL = rem.length;
+								}
+							} else if (cmp === 0) {
+								n++;
+								rem = [0];
+							}
+							qc[i++] = n;
+							if (rem[0]) rem[remL++] = xc[xi] || 0;
+							else {
+								rem = [xc[xi]];
+								remL = 1;
+							}
+						} while ((xi++ < xL || rem[0] != null) && s--);
+						more = rem[0] != null;
+						if (!qc[0]) qc.splice(0, 1);
+					}
+					if (base == BASE) {
+						for (i = 1, s = qc[0]; s >= 10; s /= 10, i++);
+						round(q, dp + (q.e = i + e * LOG_BASE - 1) + 1, rm, more);
+					} else {
+						q.e = e;
+						q.r = +more;
+					}
+					return q;
+				};
+			})();
+			function format(n, i, rm, id) {
+				var c0, e, ne, len, str;
+				if (rm == null) rm = ROUNDING_MODE;
+				else intCheck(rm, 0, 8);
+				if (!n.c) return n.toString();
+				c0 = n.c[0];
+				ne = n.e;
+				if (i == null) {
+					str = coeffToString(n.c);
+					str = id == 1 || id == 2 && (ne <= TO_EXP_NEG || ne >= TO_EXP_POS) ? toExponential(str, ne) : toFixedPoint(str, ne, "0");
+				} else {
+					n = round(new BigNumber(n), i, rm);
+					e = n.e;
+					str = coeffToString(n.c);
+					len = str.length;
+					if (id == 1 || id == 2 && (i <= e || e <= TO_EXP_NEG)) {
+						for (; len < i; str += "0", len++);
+						str = toExponential(str, e);
+					} else {
+						i -= ne + (id === 2 && e > ne);
+						str = toFixedPoint(str, e, "0");
+						if (e + 1 > len) {
+							if (--i > 0) for (str += "."; i--; str += "0");
+						} else {
+							i += e - len;
+							if (i > 0) {
+								if (e + 1 == len) str += ".";
+								for (; i--; str += "0");
+							}
+						}
+					}
+				}
+				return n.s < 0 && c0 ? "-" + str : str;
+			}
+			function maxOrMin(args, n) {
+				var k, y, i = 1, x = new BigNumber(args[0]);
+				for (; i < args.length; i++) {
+					y = new BigNumber(args[i]);
+					if (!y.s || (k = compare(x, y)) === n || k === 0 && x.s === n) x = y;
+				}
+				return x;
+			}
+			function normalise(n, c, e) {
+				var i = 1, j = c.length;
+				for (; !c[--j]; c.pop());
+				for (j = c[0]; j >= 10; j /= 10, i++);
+				if ((e = i + e * LOG_BASE - 1) > MAX_EXP) n.c = n.e = null;
+				else if (e < MIN_EXP) n.c = [n.e = 0];
+				else {
+					n.e = e;
+					n.c = c;
+				}
+				return n;
+			}
+			parseNumeric = (function() {
+				var basePrefix = /^(-?)0([xbo])(?=\w[\w.]*$)/i, dotAfter = /^([^.]+)\.$/, dotBefore = /^\.([^.]+)$/, isInfinityOrNaN = /^-?(Infinity|NaN)$/, whitespaceOrPlus = /^\s*\+(?=[\w.])|^\s+|\s+$/g;
+				return function(x, str, isNum, b) {
+					var base, s = isNum ? str : str.replace(whitespaceOrPlus, "");
+					if (isInfinityOrNaN.test(s)) x.s = isNaN(s) ? null : s < 0 ? -1 : 1;
+					else {
+						if (!isNum) {
+							s = s.replace(basePrefix, function(m, p1, p2) {
+								base = (p2 = p2.toLowerCase()) == "x" ? 16 : p2 == "b" ? 2 : 8;
+								return !b || b == base ? p1 : m;
+							});
+							if (b) {
+								base = b;
+								s = s.replace(dotAfter, "$1").replace(dotBefore, "0.$1");
+							}
+							if (str != s) return new BigNumber(s, base);
+						}
+						if (BigNumber.DEBUG) throw Error(bignumberError + "Not a" + (b ? " base " + b : "") + " number: " + str);
+						x.s = null;
+					}
+					x.c = x.e = null;
+				};
+			})();
+			function round(x, sd, rm, r) {
+				var d, i, j, k, n, ni, rd, xc = x.c, pows10 = POWS_TEN;
+				if (xc) {
+					out: {
+						for (d = 1, k = xc[0]; k >= 10; k /= 10, d++);
+						i = sd - d;
+						if (i < 0) {
+							i += LOG_BASE;
+							j = sd;
+							n = xc[ni = 0];
+							rd = mathfloor(n / pows10[d - j - 1] % 10);
+						} else {
+							ni = mathceil((i + 1) / LOG_BASE);
+							if (ni >= xc.length) {
+								if (r) {
+									for (; xc.length <= ni; xc.push(0));
+									n = rd = 0;
+									d = 1;
+									i %= LOG_BASE;
+									j = i - LOG_BASE + 1;
+								} else break out;
+							} else {
+								n = k = xc[ni];
+								for (d = 1; k >= 10; k /= 10, d++);
+								i %= LOG_BASE;
+								j = i - LOG_BASE + d;
+								rd = j < 0 ? 0 : mathfloor(n / pows10[d - j - 1] % 10);
+							}
+						}
+						r = r || sd < 0 || xc[ni + 1] != null || (j < 0 ? n : n % pows10[d - j - 1]);
+						r = rm < 4 ? (rd || r) && (rm == 0 || rm == (x.s < 0 ? 3 : 2)) : rd > 5 || rd == 5 && (rm == 4 || r || rm == 6 && (i > 0 ? j > 0 ? n / pows10[d - j] : 0 : xc[ni - 1]) % 10 & 1 || rm == (x.s < 0 ? 8 : 7));
+						if (sd < 1 || !xc[0]) {
+							xc.length = 0;
+							if (r) {
+								sd -= x.e + 1;
+								xc[0] = pows10[(LOG_BASE - sd % LOG_BASE) % LOG_BASE];
+								x.e = -sd || 0;
+							} else xc[0] = x.e = 0;
+							return x;
+						}
+						if (i == 0) {
+							xc.length = ni;
+							k = 1;
+							ni--;
+						} else {
+							xc.length = ni + 1;
+							k = pows10[LOG_BASE - i];
+							xc[ni] = j > 0 ? mathfloor(n / pows10[d - j] % pows10[j]) * k : 0;
+						}
+						if (r) for (;;) if (ni == 0) {
+							for (i = 1, j = xc[0]; j >= 10; j /= 10, i++);
+							j = xc[0] += k;
+							for (k = 1; j >= 10; j /= 10, k++);
+							if (i != k) {
+								x.e++;
+								if (xc[0] == BASE) xc[0] = 1;
+							}
+							break;
+						} else {
+							xc[ni] += k;
+							if (xc[ni] != BASE) break;
+							xc[ni--] = 0;
+							k = 1;
+						}
+						for (i = xc.length; xc[--i] === 0; xc.pop());
+					}
+					if (x.e > MAX_EXP) x.c = x.e = null;
+					else if (x.e < MIN_EXP) x.c = [x.e = 0];
+				}
+				return x;
+			}
+			function valueOf(n) {
+				var str, e = n.e;
+				if (e === null) return n.toString();
+				str = coeffToString(n.c);
+				str = e <= TO_EXP_NEG || e >= TO_EXP_POS ? toExponential(str, e) : toFixedPoint(str, e, "0");
+				return n.s < 0 ? "-" + str : str;
+			}
+			P.absoluteValue = P.abs = function() {
+				var x = new BigNumber(this);
+				if (x.s < 0) x.s = 1;
+				return x;
+			};
+			P.comparedTo = function(y, b) {
+				return compare(this, new BigNumber(y, b));
+			};
+			P.decimalPlaces = P.dp = function(dp, rm) {
+				var c, n, v, x = this;
+				if (dp != null) {
+					intCheck(dp, 0, MAX);
+					if (rm == null) rm = ROUNDING_MODE;
+					else intCheck(rm, 0, 8);
+					return round(new BigNumber(x), dp + x.e + 1, rm);
+				}
+				if (!(c = x.c)) return null;
+				n = ((v = c.length - 1) - bitFloor(this.e / LOG_BASE)) * LOG_BASE;
+				if (v = c[v]) for (; v % 10 == 0; v /= 10, n--);
+				if (n < 0) n = 0;
+				return n;
+			};
+			P.dividedBy = P.div = function(y, b) {
+				return div(this, new BigNumber(y, b), DECIMAL_PLACES, ROUNDING_MODE);
+			};
+			P.dividedToIntegerBy = P.idiv = function(y, b) {
+				return div(this, new BigNumber(y, b), 0, 1);
+			};
+			P.exponentiatedBy = P.pow = function(n, m) {
+				var half, isModExp, i, k, more, nIsBig, nIsNeg, nIsOdd, y, x = this;
+				n = new BigNumber(n);
+				if (n.c && !n.isInteger()) throw Error(bignumberError + "Exponent not an integer: " + valueOf(n));
+				if (m != null) m = new BigNumber(m);
+				nIsBig = n.e > 14;
+				if (!x.c || !x.c[0] || x.c[0] == 1 && !x.e && x.c.length == 1 || !n.c || !n.c[0]) {
+					y = new BigNumber(Math.pow(+valueOf(x), nIsBig ? n.s * (2 - isOdd(n)) : +valueOf(n)));
+					return m ? y.mod(m) : y;
+				}
+				nIsNeg = n.s < 0;
+				if (m) {
+					if (m.c ? !m.c[0] : !m.s) return new BigNumber(NaN);
+					isModExp = !nIsNeg && x.isInteger() && m.isInteger();
+					if (isModExp) x = x.mod(m);
+				} else if (n.e > 9 && (x.e > 0 || x.e < -1 || (x.e == 0 ? x.c[0] > 1 || nIsBig && x.c[1] >= 24e7 : x.c[0] < 8e13 || nIsBig && x.c[0] <= 9999975e7))) {
+					k = x.s < 0 && isOdd(n) ? -0 : 0;
+					if (x.e > -1) k = 1 / k;
+					return new BigNumber(nIsNeg ? 1 / k : k);
+				} else if (POW_PRECISION) k = mathceil(POW_PRECISION / LOG_BASE + 2);
+				if (nIsBig) {
+					half = new BigNumber(.5);
+					if (nIsNeg) n.s = 1;
+					nIsOdd = isOdd(n);
+				} else {
+					i = Math.abs(+valueOf(n));
+					nIsOdd = i % 2;
+				}
+				y = new BigNumber(ONE);
+				for (;;) {
+					if (nIsOdd) {
+						y = y.times(x);
+						if (!y.c) break;
+						if (k) {
+							if (y.c.length > k) y.c.length = k;
+						} else if (isModExp) y = y.mod(m);
+					}
+					if (i) {
+						i = mathfloor(i / 2);
+						if (i === 0) break;
+						nIsOdd = i % 2;
+					} else {
+						n = n.times(half);
+						round(n, n.e + 1, 1);
+						if (n.e > 14) nIsOdd = isOdd(n);
+						else {
+							i = +valueOf(n);
+							if (i === 0) break;
+							nIsOdd = i % 2;
+						}
+					}
+					x = x.times(x);
+					if (k) {
+						if (x.c && x.c.length > k) x.c.length = k;
+					} else if (isModExp) x = x.mod(m);
+				}
+				if (isModExp) return y;
+				if (nIsNeg) y = ONE.div(y);
+				return m ? y.mod(m) : k ? round(y, POW_PRECISION, ROUNDING_MODE, more) : y;
+			};
+			P.integerValue = function(rm) {
+				var n = new BigNumber(this);
+				if (rm == null) rm = ROUNDING_MODE;
+				else intCheck(rm, 0, 8);
+				return round(n, n.e + 1, rm);
+			};
+			P.isEqualTo = P.eq = function(y, b) {
+				return compare(this, new BigNumber(y, b)) === 0;
+			};
+			P.isFinite = function() {
+				return !!this.c;
+			};
+			P.isGreaterThan = P.gt = function(y, b) {
+				return compare(this, new BigNumber(y, b)) > 0;
+			};
+			P.isGreaterThanOrEqualTo = P.gte = function(y, b) {
+				return (b = compare(this, new BigNumber(y, b))) === 1 || b === 0;
+			};
+			P.isInteger = function() {
+				return !!this.c && bitFloor(this.e / LOG_BASE) > this.c.length - 2;
+			};
+			P.isLessThan = P.lt = function(y, b) {
+				return compare(this, new BigNumber(y, b)) < 0;
+			};
+			P.isLessThanOrEqualTo = P.lte = function(y, b) {
+				return (b = compare(this, new BigNumber(y, b))) === -1 || b === 0;
+			};
+			P.isNaN = function() {
+				return !this.s;
+			};
+			P.isNegative = function() {
+				return this.s < 0;
+			};
+			P.isPositive = function() {
+				return this.s > 0;
+			};
+			P.isZero = function() {
+				return !!this.c && this.c[0] == 0;
+			};
+			P.minus = function(y, b) {
+				var i, j, t, xLTy, x = this, a = x.s;
+				y = new BigNumber(y, b);
+				b = y.s;
+				if (!a || !b) return new BigNumber(NaN);
+				if (a != b) {
+					y.s = -b;
+					return x.plus(y);
+				}
+				var xe = x.e / LOG_BASE, ye = y.e / LOG_BASE, xc = x.c, yc = y.c;
+				if (!xe || !ye) {
+					if (!xc || !yc) return xc ? (y.s = -b, y) : new BigNumber(yc ? x : NaN);
+					if (!xc[0] || !yc[0]) return yc[0] ? (y.s = -b, y) : new BigNumber(xc[0] ? x : ROUNDING_MODE == 3 ? -0 : 0);
+				}
+				xe = bitFloor(xe);
+				ye = bitFloor(ye);
+				xc = xc.slice();
+				if (a = xe - ye) {
+					if (xLTy = a < 0) {
+						a = -a;
+						t = xc;
+					} else {
+						ye = xe;
+						t = yc;
+					}
+					t.reverse();
+					for (b = a; b--; t.push(0));
+					t.reverse();
+				} else {
+					j = (xLTy = (a = xc.length) < (b = yc.length)) ? a : b;
+					for (a = b = 0; b < j; b++) if (xc[b] != yc[b]) {
+						xLTy = xc[b] < yc[b];
+						break;
+					}
+				}
+				if (xLTy) {
+					t = xc;
+					xc = yc;
+					yc = t;
+					y.s = -y.s;
+				}
+				b = (j = yc.length) - (i = xc.length);
+				if (b > 0) for (; b--; xc[i++] = 0);
+				b = BASE - 1;
+				for (; j > a;) {
+					if (xc[--j] < yc[j]) {
+						for (i = j; i && !xc[--i]; xc[i] = b);
+						--xc[i];
+						xc[j] += BASE;
+					}
+					xc[j] -= yc[j];
+				}
+				for (; xc[0] == 0; xc.splice(0, 1), --ye);
+				if (!xc[0]) {
+					y.s = ROUNDING_MODE == 3 ? -1 : 1;
+					y.c = [y.e = 0];
+					return y;
+				}
+				return normalise(y, xc, ye);
+			};
+			P.modulo = P.mod = function(y, b) {
+				var q, s, x = this;
+				y = new BigNumber(y, b);
+				if (!x.c || !y.s || y.c && !y.c[0]) return new BigNumber(NaN);
+				else if (!y.c || x.c && !x.c[0]) return new BigNumber(x);
+				if (MODULO_MODE == 9) {
+					s = y.s;
+					y.s = 1;
+					q = div(x, y, 0, 3);
+					y.s = s;
+					q.s *= s;
+				} else q = div(x, y, 0, MODULO_MODE);
+				y = x.minus(q.times(y));
+				if (!y.c[0] && MODULO_MODE == 1) y.s = x.s;
+				return y;
+			};
+			P.multipliedBy = P.times = function(y, b) {
+				var c, e, i, j, k, m, xcL, xlo, xhi, ycL, ylo, yhi, zc, base, sqrtBase, x = this, xc = x.c, yc = (y = new BigNumber(y, b)).c;
+				if (!xc || !yc || !xc[0] || !yc[0]) {
+					if (!x.s || !y.s || xc && !xc[0] && !yc || yc && !yc[0] && !xc) y.c = y.e = y.s = null;
+					else {
+						y.s *= x.s;
+						if (!xc || !yc) y.c = y.e = null;
+						else {
+							y.c = [0];
+							y.e = 0;
+						}
+					}
+					return y;
+				}
+				e = bitFloor(x.e / LOG_BASE) + bitFloor(y.e / LOG_BASE);
+				y.s *= x.s;
+				xcL = xc.length;
+				ycL = yc.length;
+				if (xcL < ycL) {
+					zc = xc;
+					xc = yc;
+					yc = zc;
+					i = xcL;
+					xcL = ycL;
+					ycL = i;
+				}
+				for (i = xcL + ycL, zc = []; i--; zc.push(0));
+				base = BASE;
+				sqrtBase = SQRT_BASE;
+				for (i = ycL; --i >= 0;) {
+					c = 0;
+					ylo = yc[i] % sqrtBase;
+					yhi = yc[i] / sqrtBase | 0;
+					for (k = xcL, j = i + k; j > i;) {
+						xlo = xc[--k] % sqrtBase;
+						xhi = xc[k] / sqrtBase | 0;
+						m = yhi * xlo + xhi * ylo;
+						xlo = ylo * xlo + m % sqrtBase * sqrtBase + zc[j] + c;
+						c = (xlo / base | 0) + (m / sqrtBase | 0) + yhi * xhi;
+						zc[j--] = xlo % base;
+					}
+					zc[j] = c;
+				}
+				if (c) ++e;
+				else zc.splice(0, 1);
+				return normalise(y, zc, e);
+			};
+			P.negated = function() {
+				var x = new BigNumber(this);
+				x.s = -x.s || null;
+				return x;
+			};
+			P.plus = function(y, b) {
+				var t, x = this, a = x.s;
+				y = new BigNumber(y, b);
+				b = y.s;
+				if (!a || !b) return new BigNumber(NaN);
+				if (a != b) {
+					y.s = -b;
+					return x.minus(y);
+				}
+				var xe = x.e / LOG_BASE, ye = y.e / LOG_BASE, xc = x.c, yc = y.c;
+				if (!xe || !ye) {
+					if (!xc || !yc) return new BigNumber(a / 0);
+					if (!xc[0] || !yc[0]) return yc[0] ? y : new BigNumber(xc[0] ? x : a * 0);
+				}
+				xe = bitFloor(xe);
+				ye = bitFloor(ye);
+				xc = xc.slice();
+				if (a = xe - ye) {
+					if (a > 0) {
+						ye = xe;
+						t = yc;
+					} else {
+						a = -a;
+						t = xc;
+					}
+					t.reverse();
+					for (; a--; t.push(0));
+					t.reverse();
+				}
+				a = xc.length;
+				b = yc.length;
+				if (a - b < 0) {
+					t = yc;
+					yc = xc;
+					xc = t;
+					b = a;
+				}
+				for (a = 0; b;) {
+					a = (xc[--b] = xc[b] + yc[b] + a) / BASE | 0;
+					xc[b] = BASE === xc[b] ? 0 : xc[b] % BASE;
+				}
+				if (a) {
+					xc = [a].concat(xc);
+					++ye;
+				}
+				return normalise(y, xc, ye);
+			};
+			P.precision = P.sd = function(sd, rm) {
+				var c, n, v, x = this;
+				if (sd != null && sd !== !!sd) {
+					intCheck(sd, 1, MAX);
+					if (rm == null) rm = ROUNDING_MODE;
+					else intCheck(rm, 0, 8);
+					return round(new BigNumber(x), sd, rm);
+				}
+				if (!(c = x.c)) return null;
+				v = c.length - 1;
+				n = v * LOG_BASE + 1;
+				if (v = c[v]) {
+					for (; v % 10 == 0; v /= 10, n--);
+					for (v = c[0]; v >= 10; v /= 10, n++);
+				}
+				if (sd && x.e + 1 > n) n = x.e + 1;
+				return n;
+			};
+			P.shiftedBy = function(k) {
+				intCheck(k, -MAX_SAFE_INTEGER, MAX_SAFE_INTEGER);
+				return this.times("1e" + k);
+			};
+			P.squareRoot = P.sqrt = function() {
+				var m, n, r, rep, t, x = this, c = x.c, s = x.s, e = x.e, dp = DECIMAL_PLACES + 4, half = new BigNumber("0.5");
+				if (s !== 1 || !c || !c[0]) return new BigNumber(!s || s < 0 && (!c || c[0]) ? NaN : c ? x : 1 / 0);
+				s = Math.sqrt(+valueOf(x));
+				if (s == 0 || s == 1 / 0) {
+					n = coeffToString(c);
+					if ((n.length + e) % 2 == 0) n += "0";
+					s = Math.sqrt(+n);
+					e = bitFloor((e + 1) / 2) - (e < 0 || e % 2);
+					if (s == 1 / 0) n = "5e" + e;
+					else {
+						n = s.toExponential();
+						n = n.slice(0, n.indexOf("e") + 1) + e;
+					}
+					r = new BigNumber(n);
+				} else r = new BigNumber(s + "");
+				if (r.c[0]) {
+					e = r.e;
+					s = e + dp;
+					if (s < 3) s = 0;
+					for (;;) {
+						t = r;
+						r = half.times(t.plus(div(x, t, dp, 1)));
+						if (coeffToString(t.c).slice(0, s) === (n = coeffToString(r.c)).slice(0, s)) {
+							if (r.e < e) --s;
+							n = n.slice(s - 3, s + 1);
+							if (n == "9999" || !rep && n == "4999") {
+								if (!rep) {
+									round(t, t.e + DECIMAL_PLACES + 2, 0);
+									if (t.times(t).eq(x)) {
+										r = t;
+										break;
+									}
+								}
+								dp += 4;
+								s += 4;
+								rep = 1;
+							} else {
+								if (!+n || !+n.slice(1) && n.charAt(0) == "5") {
+									round(r, r.e + DECIMAL_PLACES + 2, 1);
+									m = !r.times(r).eq(x);
+								}
+								break;
+							}
+						}
+					}
+				}
+				return round(r, r.e + DECIMAL_PLACES + 1, ROUNDING_MODE, m);
+			};
+			P.toExponential = function(dp, rm) {
+				if (dp != null) {
+					intCheck(dp, 0, MAX);
+					dp++;
+				}
+				return format(this, dp, rm, 1);
+			};
+			P.toFixed = function(dp, rm) {
+				if (dp != null) {
+					intCheck(dp, 0, MAX);
+					dp = dp + this.e + 1;
+				}
+				return format(this, dp, rm);
+			};
+			P.toFormat = function(dp, rm, format) {
+				var str, x = this;
+				if (format == null) {
+					if (dp != null && rm && typeof rm == "object") {
+						format = rm;
+						rm = null;
+					} else if (dp && typeof dp == "object") {
+						format = dp;
+						dp = rm = null;
+					} else format = FORMAT;
+				} else if (typeof format != "object") throw Error(bignumberError + "Argument not an object: " + format);
+				str = x.toFixed(dp, rm);
+				if (x.c) {
+					var i, arr = str.split("."), g1 = +format.groupSize, g2 = +format.secondaryGroupSize, groupSeparator = format.groupSeparator || "", intPart = arr[0], fractionPart = arr[1], isNeg = x.s < 0, intDigits = isNeg ? intPart.slice(1) : intPart, len = intDigits.length;
+					if (g2) {
+						i = g1;
+						g1 = g2;
+						g2 = i;
+						len -= i;
+					}
+					if (g1 > 0 && len > 0) {
+						i = len % g1 || g1;
+						intPart = intDigits.substr(0, i);
+						for (; i < len; i += g1) intPart += groupSeparator + intDigits.substr(i, g1);
+						if (g2 > 0) intPart += groupSeparator + intDigits.slice(i);
+						if (isNeg) intPart = "-" + intPart;
+					}
+					str = fractionPart ? intPart + (format.decimalSeparator || "") + ((g2 = +format.fractionGroupSize) ? fractionPart.replace(new RegExp("\\d{" + g2 + "}\\B", "g"), "$&" + (format.fractionGroupSeparator || "")) : fractionPart) : intPart;
+				}
+				return (format.prefix || "") + str + (format.suffix || "");
+			};
+			P.toFraction = function(md) {
+				var d, d0, d1, d2, e, exp, n, n0, n1, q, r, s, x = this, xc = x.c;
+				if (md != null) {
+					n = new BigNumber(md);
+					if (!n.isInteger() && (n.c || n.s !== 1) || n.lt(ONE)) throw Error(bignumberError + "Argument " + (n.isInteger() ? "out of range: " : "not an integer: ") + valueOf(n));
+				}
+				if (!xc) return new BigNumber(x);
+				d = new BigNumber(ONE);
+				n1 = d0 = new BigNumber(ONE);
+				d1 = n0 = new BigNumber(ONE);
+				s = coeffToString(xc);
+				e = d.e = s.length - x.e - 1;
+				d.c[0] = POWS_TEN[(exp = e % LOG_BASE) < 0 ? LOG_BASE + exp : exp];
+				md = !md || n.comparedTo(d) > 0 ? e > 0 ? d : n1 : n;
+				exp = MAX_EXP;
+				MAX_EXP = 1 / 0;
+				n = new BigNumber(s);
+				n0.c[0] = 0;
+				for (;;) {
+					q = div(n, d, 0, 1);
+					d2 = d0.plus(q.times(d1));
+					if (d2.comparedTo(md) == 1) break;
+					d0 = d1;
+					d1 = d2;
+					n1 = n0.plus(q.times(d2 = n1));
+					n0 = d2;
+					d = n.minus(q.times(d2 = d));
+					n = d2;
+				}
+				d2 = div(md.minus(d0), d1, 0, 1);
+				n0 = n0.plus(d2.times(n1));
+				d0 = d0.plus(d2.times(d1));
+				n0.s = n1.s = x.s;
+				e = e * 2;
+				r = div(n1, d1, e, ROUNDING_MODE).minus(x).abs().comparedTo(div(n0, d0, e, ROUNDING_MODE).minus(x).abs()) < 1 ? [n1, d1] : [n0, d0];
+				MAX_EXP = exp;
+				return r;
+			};
+			P.toNumber = function() {
+				return +valueOf(this);
+			};
+			P.toPrecision = function(sd, rm) {
+				if (sd != null) intCheck(sd, 1, MAX);
+				return format(this, sd, rm, 2);
+			};
+			P.toString = function(b) {
+				var str, n = this, s = n.s, e = n.e;
+				if (e === null) {
+					if (s) {
+						str = "Infinity";
+						if (s < 0) str = "-" + str;
+					} else str = "NaN";
+				} else {
+					if (b == null) str = e <= TO_EXP_NEG || e >= TO_EXP_POS ? toExponential(coeffToString(n.c), e) : toFixedPoint(coeffToString(n.c), e, "0");
+					else if (b === 10 && alphabetHasNormalDecimalDigits) {
+						n = round(new BigNumber(n), DECIMAL_PLACES + e + 1, ROUNDING_MODE);
+						str = toFixedPoint(coeffToString(n.c), n.e, "0");
+					} else {
+						intCheck(b, 2, ALPHABET.length, "Base");
+						str = convertBase(toFixedPoint(coeffToString(n.c), e, "0"), 10, b, s, true);
+					}
+					if (s < 0 && n.c[0]) str = "-" + str;
+				}
+				return str;
+			};
+			P.valueOf = P.toJSON = function() {
+				return valueOf(this);
+			};
+			P._isBigNumber = true;
+			if (configObject != null) BigNumber.set(configObject);
+			return BigNumber;
+		}
+		function bitFloor(n) {
+			var i = n | 0;
+			return n > 0 || n === i ? i : i - 1;
+		}
+		function coeffToString(a) {
+			var s, z, i = 1, j = a.length, r = a[0] + "";
+			for (; i < j;) {
+				s = a[i++] + "";
+				z = LOG_BASE - s.length;
+				for (; z--; s = "0" + s);
+				r += s;
+			}
+			for (j = r.length; r.charCodeAt(--j) === 48;);
+			return r.slice(0, j + 1 || 1);
+		}
+		function compare(x, y) {
+			var a, b, xc = x.c, yc = y.c, i = x.s, j = y.s, k = x.e, l = y.e;
+			if (!i || !j) return null;
+			a = xc && !xc[0];
+			b = yc && !yc[0];
+			if (a || b) return a ? b ? 0 : -j : i;
+			if (i != j) return i;
+			a = i < 0;
+			b = k == l;
+			if (!xc || !yc) return b ? 0 : !xc ^ a ? 1 : -1;
+			if (!b) return k > l ^ a ? 1 : -1;
+			j = (k = xc.length) < (l = yc.length) ? k : l;
+			for (i = 0; i < j; i++) if (xc[i] != yc[i]) return xc[i] > yc[i] ^ a ? 1 : -1;
+			return k == l ? 0 : k > l ^ a ? 1 : -1;
+		}
+		function intCheck(n, min, max, name) {
+			if (n < min || n > max || n !== mathfloor(n)) throw Error(bignumberError + (name || "Argument") + (typeof n == "number" ? n < min || n > max ? " out of range: " : " not an integer: " : " not a primitive number: ") + String(n));
+		}
+		function isOdd(n) {
+			var k = n.c.length - 1;
+			return bitFloor(n.e / LOG_BASE) == k && n.c[k] % 2 != 0;
+		}
+		function toExponential(str, e) {
+			return (str.length > 1 ? str.charAt(0) + "." + str.slice(1) : str) + (e < 0 ? "e" : "e+") + e;
+		}
+		function toFixedPoint(str, e, z) {
+			var len, zs;
+			if (e < 0) {
+				for (zs = z + "."; ++e; zs += z);
+				str = zs + str;
+			} else {
+				len = str.length;
+				if (++e > len) {
+					for (zs = z, e -= len; --e; zs += z);
+					str += zs;
+				} else if (e < len) str = str.slice(0, e) + "." + str.slice(e);
+			}
+			return str;
+		}
+		BigNumber = clone();
+		BigNumber["default"] = BigNumber.BigNumber = BigNumber;
+		if (typeof define == "function" && define.amd) define(function() {
+			return BigNumber;
+		});
+		else if (typeof module != "undefined" && module.exports) module.exports = BigNumber;
+		else {
+			if (!globalObject) globalObject = typeof self != "undefined" && self ? self : window;
+			globalObject.BigNumber = BigNumber;
+		}
+	})(this$1);
+}));
+// node_modules/json-bigint/lib/stringify.js
+var require_stringify = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	var BigNumber = require_bignumber();
+	var JSON = module.exports;
+	(function() {
+		"use strict";
+		var escapable = /[\\\"\x00-\x1f\x7f-\x9f\u00ad\u0600-\u0604\u070f\u17b4\u17b5\u200c-\u200f\u2028-\u202f\u2060-\u206f\ufeff\ufff0-\uffff]/g, gap, indent, meta = {
+			"\b": "\\b",
+			"	": "\\t",
+			"\n": "\\n",
+			"\f": "\\f",
+			"\r": "\\r",
+			"\"": "\\\"",
+			"\\": "\\\\"
+		}, rep;
+		function quote(string) {
+			escapable.lastIndex = 0;
+			return escapable.test(string) ? "\"" + string.replace(escapable, function(a) {
+				var c = meta[a];
+				return typeof c === "string" ? c : "\\u" + ("0000" + a.charCodeAt(0).toString(16)).slice(-4);
+			}) + "\"" : "\"" + string + "\"";
+		}
+		function str(key, holder) {
+			var i, k, v, length, mind = gap, partial, value = holder[key], isBigNumber = value != null && (value instanceof BigNumber || BigNumber.isBigNumber(value));
+			if (value && typeof value === "object" && typeof value.toJSON === "function") value = value.toJSON(key);
+			if (typeof rep === "function") value = rep.call(holder, key, value);
+			switch (typeof value) {
+				case "string": if (isBigNumber) return value;
+				else return quote(value);
+				case "number": return isFinite(value) ? String(value) : "null";
+				case "boolean":
+				case "null":
+				case "bigint": return String(value);
+				case "object":
+					if (!value) return "null";
+					gap += indent;
+					partial = [];
+					if (Object.prototype.toString.apply(value) === "[object Array]") {
+						length = value.length;
+						for (i = 0; i < length; i += 1) partial[i] = str(i, value) || "null";
+						v = partial.length === 0 ? "[]" : gap ? "[\n" + gap + partial.join(",\n" + gap) + "\n" + mind + "]" : "[" + partial.join(",") + "]";
+						gap = mind;
+						return v;
+					}
+					if (rep && typeof rep === "object") {
+						length = rep.length;
+						for (i = 0; i < length; i += 1) if (typeof rep[i] === "string") {
+							k = rep[i];
+							v = str(k, value);
+							if (v) partial.push(quote(k) + (gap ? ": " : ":") + v);
+						}
+					} else Object.keys(value).forEach(function(k) {
+						var v = str(k, value);
+						if (v) partial.push(quote(k) + (gap ? ": " : ":") + v);
+					});
+					v = partial.length === 0 ? "{}" : gap ? "{\n" + gap + partial.join(",\n" + gap) + "\n" + mind + "}" : "{" + partial.join(",") + "}";
+					gap = mind;
+					return v;
+			}
+		}
+		if (typeof JSON.stringify !== "function") JSON.stringify = function(value, replacer, space) {
+			var i;
+			gap = "";
+			indent = "";
+			if (typeof space === "number") for (i = 0; i < space; i += 1) indent += " ";
+			else if (typeof space === "string") indent = space;
+			rep = replacer;
+			if (replacer && typeof replacer !== "function" && (typeof replacer !== "object" || typeof replacer.length !== "number")) throw new Error("JSON.stringify");
+			return str("", { "": value });
+		};
+	})();
+}));
+// node_modules/json-bigint/lib/parse.js
+var require_parse = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	var BigNumber = null;
+	var suspectProtoRx = /(?:_|\\u005[Ff])(?:_|\\u005[Ff])(?:p|\\u0070)(?:r|\\u0072)(?:o|\\u006[Ff])(?:t|\\u0074)(?:o|\\u006[Ff])(?:_|\\u005[Ff])(?:_|\\u005[Ff])/;
+	var suspectConstructorRx = /(?:c|\\u0063)(?:o|\\u006[Ff])(?:n|\\u006[Ee])(?:s|\\u0073)(?:t|\\u0074)(?:r|\\u0072)(?:u|\\u0075)(?:c|\\u0063)(?:t|\\u0074)(?:o|\\u006[Ff])(?:r|\\u0072)/;
+	var json_parse = function(options) {
+		"use strict";
+		var _options = {
+			strict: false,
+			storeAsString: false,
+			alwaysParseAsBig: false,
+			useNativeBigInt: false,
+			protoAction: "error",
+			constructorAction: "error"
+		};
+		if (options !== void 0 && options !== null) {
+			if (options.strict === true) _options.strict = true;
+			if (options.storeAsString === true) _options.storeAsString = true;
+			_options.alwaysParseAsBig = options.alwaysParseAsBig === true ? options.alwaysParseAsBig : false;
+			_options.useNativeBigInt = options.useNativeBigInt === true ? options.useNativeBigInt : false;
+			if (typeof options.constructorAction !== "undefined") {
+				if (options.constructorAction === "error" || options.constructorAction === "ignore" || options.constructorAction === "preserve") _options.constructorAction = options.constructorAction;
+				else throw new Error(`Incorrect value for constructorAction option, must be "error", "ignore" or undefined but passed ${options.constructorAction}`);
+			}
+			if (typeof options.protoAction !== "undefined") {
+				if (options.protoAction === "error" || options.protoAction === "ignore" || options.protoAction === "preserve") _options.protoAction = options.protoAction;
+				else throw new Error(`Incorrect value for protoAction option, must be "error", "ignore" or undefined but passed ${options.protoAction}`);
+			}
+		}
+		var at, ch, escapee = {
+			"\"": "\"",
+			"\\": "\\",
+			"/": "/",
+			b: "\b",
+			f: "\f",
+			n: "\n",
+			r: "\r",
+			t: "	"
+		}, text, error = function(m) {
+			throw {
+				name: "SyntaxError",
+				message: m,
+				at,
+				text
+			};
+		}, next = function(c) {
+			if (c && c !== ch) error("Expected '" + c + "' instead of '" + ch + "'");
+			ch = text.charAt(at);
+			at += 1;
+			return ch;
+		}, number = function() {
+			var number, string = "";
+			if (ch === "-") {
+				string = "-";
+				next("-");
+			}
+			while (ch >= "0" && ch <= "9") {
+				string += ch;
+				next();
+			}
+			if (ch === ".") {
+				string += ".";
+				while (next() && ch >= "0" && ch <= "9") string += ch;
+			}
+			if (ch === "e" || ch === "E") {
+				string += ch;
+				next();
+				if (ch === "-" || ch === "+") {
+					string += ch;
+					next();
+				}
+				while (ch >= "0" && ch <= "9") {
+					string += ch;
+					next();
+				}
+			}
+			number = +string;
+			if (!isFinite(number)) error("Bad number");
+			else {
+				if (BigNumber == null) BigNumber = require_bignumber();
+				if (string.length > 15) return _options.storeAsString ? string : _options.useNativeBigInt ? BigInt(string) : new BigNumber(string);
+				else return !_options.alwaysParseAsBig ? number : _options.useNativeBigInt ? BigInt(number) : new BigNumber(number);
+			}
+		}, string = function() {
+			var hex, i, string = "", uffff;
+			if (ch === "\"") {
+				var startAt = at;
+				while (next()) {
+					if (ch === "\"") {
+						if (at - 1 > startAt) string += text.substring(startAt, at - 1);
+						next();
+						return string;
+					}
+					if (ch === "\\") {
+						if (at - 1 > startAt) string += text.substring(startAt, at - 1);
+						next();
+						if (ch === "u") {
+							uffff = 0;
+							for (i = 0; i < 4; i += 1) {
+								hex = parseInt(next(), 16);
+								if (!isFinite(hex)) break;
+								uffff = uffff * 16 + hex;
+							}
+							string += String.fromCharCode(uffff);
+						} else if (typeof escapee[ch] === "string") string += escapee[ch];
+						else break;
+						startAt = at;
+					}
+				}
+			}
+			error("Bad string");
+		}, white = function() {
+			while (ch && ch <= " ") next();
+		}, word = function() {
+			switch (ch) {
+				case "t":
+					next("t");
+					next("r");
+					next("u");
+					next("e");
+					return true;
+				case "f":
+					next("f");
+					next("a");
+					next("l");
+					next("s");
+					next("e");
+					return false;
+				case "n":
+					next("n");
+					next("u");
+					next("l");
+					next("l");
+					return null;
+			}
+			error("Unexpected '" + ch + "'");
+		}, value, array = function() {
+			var array = [];
+			if (ch === "[") {
+				next("[");
+				white();
+				if (ch === "]") {
+					next("]");
+					return array;
+				}
+				while (ch) {
+					array.push(value());
+					white();
+					if (ch === "]") {
+						next("]");
+						return array;
+					}
+					next(",");
+					white();
+				}
+			}
+			error("Bad array");
+		}, object = function() {
+			var key, object = Object.create(null);
+			if (ch === "{") {
+				next("{");
+				white();
+				if (ch === "}") {
+					next("}");
+					return object;
+				}
+				while (ch) {
+					key = string();
+					white();
+					next(":");
+					if (_options.strict === true && Object.hasOwnProperty.call(object, key)) error("Duplicate key \"" + key + "\"");
+					if (suspectProtoRx.test(key) === true) {
+						if (_options.protoAction === "error") error("Object contains forbidden prototype property");
+						else if (_options.protoAction === "ignore") value();
+						else object[key] = value();
+					} else if (suspectConstructorRx.test(key) === true) {
+						if (_options.constructorAction === "error") error("Object contains forbidden constructor property");
+						else if (_options.constructorAction === "ignore") value();
+						else object[key] = value();
+					} else object[key] = value();
+					white();
+					if (ch === "}") {
+						next("}");
+						return object;
+					}
+					next(",");
+					white();
+				}
+			}
+			error("Bad object");
+		};
+		value = function() {
+			white();
+			switch (ch) {
+				case "{": return object();
+				case "[": return array();
+				case "\"": return string();
+				case "-": return number();
+				default: return ch >= "0" && ch <= "9" ? number() : word();
+			}
+		};
+		return function(source, reviver) {
+			var result;
+			text = source + "";
+			at = 0;
+			ch = " ";
+			result = value();
+			white();
+			if (ch) error("Syntax error");
+			return typeof reviver === "function" ? (function walk(holder, key) {
+				var v, value = holder[key];
+				if (value && typeof value === "object") Object.keys(value).forEach(function(k) {
+					v = walk(value, k);
+					if (v !== void 0) value[k] = v;
+					else delete value[k];
+				});
+				return reviver.call(holder, key, value);
+			})({ "": result }, "") : result;
+		};
+	};
+	module.exports = json_parse;
+}));
+// node_modules/appwrite/dist/esm/query.js
+var import_json_bigint = /* @__PURE__ */ __toESM((/* @__PURE__ */ __commonJSMin(((exports, module) => {
+	var json_stringify = require_stringify().stringify;
+	var json_parse = require_parse();
+	module.exports = function(options) {
+		return {
+			parse: json_parse(options),
+			stringify: json_stringify
+		};
+	};
+	module.exports.parse = json_parse();
+	module.exports.stringify = json_stringify;
+})))());
+var JSONbig$1 = (0, import_json_bigint.default)({ useNativeBigInt: true });
+/**
+* Helper class to generate query strings.
+*/
+var Query = class Query {
+	/**
+	* Constructor for Query class.
+	*
+	* @param {string} method
+	* @param {AttributesTypes} attribute
+	* @param {QueryTypes} values
+	*/
+	constructor(method, attribute, values) {
+		this.method = method;
+		this.attribute = attribute;
+		if (values !== void 0) {
+			if (Array.isArray(values)) this.values = values;
+			else this.values = [values];
+		}
+	}
+	/**
+	* Convert the query object to a JSON string.
+	*
+	* @returns {string}
+	*/
+	toString() {
+		return JSONbig$1.stringify({
+			method: this.method,
+			attribute: this.attribute,
+			values: this.values
+		});
+	}
+	static createJoin(method, table, leftOrAliasOrOn, rightOrOn = "", operator = "=", alias = "") {
+		if (Array.isArray(leftOrAliasOrOn)) return Query.nestedJoin(method, table, "", leftOrAliasOrOn);
+		if (Array.isArray(rightOrOn)) return Query.nestedJoin(method, table, leftOrAliasOrOn, rightOrOn);
+		return new Query(method, table, alias !== "" ? [
+			leftOrAliasOrOn,
+			operator,
+			rightOrOn,
+			alias
+		] : [
+			leftOrAliasOrOn,
+			operator,
+			rightOrOn
+		]).toString();
+	}
+	static nestedJoin(method, table, alias, on) {
+		const values = [];
+		if (alias !== "") values.push(alias);
+		for (const query of on) values.push(JSONbig$1.parse(query));
+		return new Query(method, table, values).toString();
+	}
+};
+/**
+* Filter resources where attribute is equal to value.
+*
+* @param {string} attribute
+* @param {QueryTypes} value
+* @returns {string}
+*/
+Query.equal = (attribute, value) => new Query("equal", attribute, value).toString();
+/**
+* Filter resources where attribute is not equal to value.
+*
+* @param {string} attribute
+* @param {QueryTypes} value
+* @returns {string}
+*/
+Query.notEqual = (attribute, value) => new Query("notEqual", attribute, value).toString();
+/**
+* Filter resources where attribute matches a regular expression pattern.
+*
+* @param {string} attribute The attribute to filter on.
+* @param {string} pattern The regular expression pattern to match.
+* @returns {string}
+*/
+Query.regex = (attribute, pattern) => new Query("regex", attribute, pattern).toString();
+/**
+* Filter resources where attribute is less than value.
+*
+* @param {string} attribute
+* @param {QueryTypes} value
+* @returns {string}
+*/
+Query.lessThan = (attribute, value) => new Query("lessThan", attribute, value).toString();
+/**
+* Filter resources where attribute is less than or equal to value.
+*
+* @param {string} attribute
+* @param {QueryTypes} value
+* @returns {string}
+*/
+Query.lessThanEqual = (attribute, value) => new Query("lessThanEqual", attribute, value).toString();
+/**
+* Filter resources where attribute is greater than value.
+*
+* @param {string} attribute
+* @param {QueryTypes} value
+* @returns {string}
+*/
+Query.greaterThan = (attribute, value) => new Query("greaterThan", attribute, value).toString();
+/**
+* Filter resources where attribute is greater than or equal to value.
+*
+* @param {string} attribute
+* @param {QueryTypes} value
+* @returns {string}
+*/
+Query.greaterThanEqual = (attribute, value) => new Query("greaterThanEqual", attribute, value).toString();
+/**
+* Filter resources where attribute is null.
+*
+* @param {string} attribute
+* @returns {string}
+*/
+Query.isNull = (attribute) => new Query("isNull", attribute).toString();
+/**
+* Filter resources where attribute is not null.
+*
+* @param {string} attribute
+* @returns {string}
+*/
+Query.isNotNull = (attribute) => new Query("isNotNull", attribute).toString();
+/**
+* Filter resources where the specified attributes exist.
+*
+* @param {string[]} attributes The list of attributes that must exist.
+* @returns {string}
+*/
+Query.exists = (attributes) => new Query("exists", void 0, attributes).toString();
+/**
+* Filter resources where the specified attributes do not exist.
+*
+* @param {string[]} attributes The list of attributes that must not exist.
+* @returns {string}
+*/
+Query.notExists = (attributes) => new Query("notExists", void 0, attributes).toString();
+/**
+* Filter resources where attribute is between start and end (inclusive).
+*
+* @param {string} attribute
+* @param {string | number | bigint} start
+* @param {string | number | bigint} end
+* @returns {string}
+*/
+Query.between = (attribute, start, end) => new Query("between", attribute, [start, end]).toString();
+/**
+* Filter resources where attribute starts with value.
+*
+* @param {string} attribute
+* @param {string} value
+* @returns {string}
+*/
+Query.startsWith = (attribute, value) => new Query("startsWith", attribute, value).toString();
+/**
+* Filter resources where attribute ends with value.
+*
+* @param {string} attribute
+* @param {string} value
+* @returns {string}
+*/
+Query.endsWith = (attribute, value) => new Query("endsWith", attribute, value).toString();
+/**
+* Specify which attributes should be returned by the API call.
+*
+* @param {string[]} attributes
+* @returns {string}
+*/
+Query.select = (attributes) => new Query("select", void 0, attributes).toString();
+/**
+* Filter resources by searching attribute for value.
+* A fulltext index on attribute is required for this query to work.
+*
+* @param {string} attribute
+* @param {string} value
+* @returns {string}
+*/
+Query.search = (attribute, value) => new Query("search", attribute, value).toString();
+/**
+* Sort results by attribute descending.
+*
+* @param {string} attribute
+* @returns {string}
+*/
+Query.orderDesc = (attribute) => new Query("orderDesc", attribute).toString();
+/**
+* Sort results by attribute ascending.
+*
+* @param {string} attribute
+* @returns {string}
+*/
+Query.orderAsc = (attribute) => new Query("orderAsc", attribute).toString();
+/**
+* Sort results randomly.
+*
+* @returns {string}
+*/
+Query.orderRandom = () => new Query("orderRandom").toString();
+/**
+* Return results after documentId.
+*
+* @param {string} documentId
+* @returns {string}
+*/
+Query.cursorAfter = (documentId) => new Query("cursorAfter", void 0, documentId).toString();
+/**
+* Return results before documentId.
+*
+* @param {string} documentId
+* @returns {string}
+*/
+Query.cursorBefore = (documentId) => new Query("cursorBefore", void 0, documentId).toString();
+/**
+* Return only limit results.
+*
+* @param {number} limit
+* @returns {string}
+*/
+Query.limit = (limit) => new Query("limit", void 0, limit).toString();
+/**
+* Filter resources by skipping the first offset results.
+*
+* @param {number} offset
+* @returns {string}
+*/
+Query.offset = (offset) => new Query("offset", void 0, offset).toString();
+/**
+* Filter resources where attribute contains the specified value.
+* For string attributes, checks if the string contains the substring.
+*
+* Note: For array attributes, use {@link containsAny} or {@link containsAll} instead.
+* @param {string} attribute
+* @param {string | string[]} value
+* @returns {string}
+*/
+Query.contains = (attribute, value) => new Query("contains", attribute, value).toString();
+/**
+* Filter resources where attribute contains ANY of the specified values.
+* For array and relationship attributes, matches documents where the attribute
+* contains at least one of the given values.
+*
+* @param {string} attribute
+* @param {any[]} value
+* @returns {string}
+*/
+Query.containsAny = (attribute, value) => new Query("containsAny", attribute, value).toString();
+/**
+* Filter resources where attribute contains ALL of the specified values.
+* For array and relationship attributes, matches documents where the attribute
+* contains every one of the given values.
+*
+* @param {string} attribute
+* @param {any[]} value
+* @returns {string}
+*/
+Query.containsAll = (attribute, value) => new Query("containsAll", attribute, value).toString();
+/**
+* Filter resources where attribute does not contain the specified value.
+*
+* @param {string} attribute
+* @param {string | any[]} value
+* @returns {string}
+*/
+Query.notContains = (attribute, value) => new Query("notContains", attribute, value).toString();
+/**
+* Filter resources by searching attribute for value (inverse of search).
+* A fulltext index on attribute is required for this query to work.
+*
+* @param {string} attribute
+* @param {string} value
+* @returns {string}
+*/
+Query.notSearch = (attribute, value) => new Query("notSearch", attribute, value).toString();
+/**
+* Filter resources where attribute is not between start and end (exclusive).
+*
+* @param {string} attribute
+* @param {string | number | bigint} start
+* @param {string | number | bigint} end
+* @returns {string}
+*/
+Query.notBetween = (attribute, start, end) => new Query("notBetween", attribute, [start, end]).toString();
+/**
+* Filter resources where attribute does not start with value.
+*
+* @param {string} attribute
+* @param {string} value
+* @returns {string}
+*/
+Query.notStartsWith = (attribute, value) => new Query("notStartsWith", attribute, value).toString();
+/**
+* Filter resources where attribute does not end with value.
+*
+* @param {string} attribute
+* @param {string} value
+* @returns {string}
+*/
+Query.notEndsWith = (attribute, value) => new Query("notEndsWith", attribute, value).toString();
+/**
+* Filter resources where document was created before date.
+*
+* @param {string} value
+* @returns {string}
+*/
+Query.createdBefore = (value) => Query.lessThan("$createdAt", value);
+/**
+* Filter resources where document was created after date.
+*
+* @param {string} value
+* @returns {string}
+*/
+Query.createdAfter = (value) => Query.greaterThan("$createdAt", value);
+/**
+* Filter resources where document was created between dates.
+*
+* @param {string} start
+* @param {string} end
+* @returns {string}
+*/
+Query.createdBetween = (start, end) => Query.between("$createdAt", start, end);
+/**
+* Filter resources where document was updated before date.
+*
+* @param {string} value
+* @returns {string}
+*/
+Query.updatedBefore = (value) => Query.lessThan("$updatedAt", value);
+/**
+* Filter resources where document was updated after date.
+*
+* @param {string} value
+* @returns {string}
+*/
+Query.updatedAfter = (value) => Query.greaterThan("$updatedAt", value);
+/**
+* Filter resources where document was updated between dates.
+*
+* @param {string} start
+* @param {string} end
+* @returns {string}
+*/
+Query.updatedBetween = (start, end) => Query.between("$updatedAt", start, end);
+/**
+* Combine multiple queries using logical OR operator.
+*
+* @param {string[]} queries
+* @returns {string}
+*/
+Query.or = (queries) => new Query("or", void 0, queries.map((query) => JSONbig$1.parse(query))).toString();
+/**
+* Combine multiple queries using logical AND operator.
+*
+* @param {string[]} queries
+* @returns {string}
+*/
+Query.and = (queries) => new Query("and", void 0, queries.map((query) => JSONbig$1.parse(query))).toString();
+/**
+* Filter array elements where at least one element matches all the specified queries.
+*
+* @param {string} attribute The attribute containing the array to filter on.
+* @param {string[]} queries The list of query strings to match against array elements.
+* @returns {string}
+*/
+Query.elemMatch = (attribute, queries) => new Query("elemMatch", attribute, queries.map((query) => JSONbig$1.parse(query))).toString();
+/**
+* Constrain populated related documents on a relationship attribute.
+*
+* @param {string} attribute The relationship attribute to query.
+* @param {string[]} queries Filter, order, select, and pagination queries applied to related documents.
+* @returns {string}
+*/
+Query.relationship = (attribute, queries) => new Query("relationship", attribute, queries.map((query) => JSONbig$1.parse(query))).toString();
+/**
+* Filter resources where attribute is at a specific distance from the given coordinates.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @param {number} distance
+* @param {boolean} meters
+* @returns {string}
+*/
+Query.distanceEqual = (attribute, values, distance, meters = true) => new Query("distanceEqual", attribute, [[
+	values,
+	distance,
+	meters
+]]).toString();
+/**
+* Filter resources where attribute is not at a specific distance from the given coordinates.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @param {number} distance
+* @param {boolean} meters
+* @returns {string}
+*/
+Query.distanceNotEqual = (attribute, values, distance, meters = true) => new Query("distanceNotEqual", attribute, [[
+	values,
+	distance,
+	meters
+]]).toString();
+/**
+* Filter resources where attribute is at a distance greater than the specified value from the given coordinates.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @param {number} distance
+* @param {boolean} meters
+* @returns {string}
+*/
+Query.distanceGreaterThan = (attribute, values, distance, meters = true) => new Query("distanceGreaterThan", attribute, [[
+	values,
+	distance,
+	meters
+]]).toString();
+/**
+* Filter resources where attribute is at a distance less than the specified value from the given coordinates.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @param {number} distance
+* @param {boolean} meters
+* @returns {string}
+*/
+Query.distanceLessThan = (attribute, values, distance, meters = true) => new Query("distanceLessThan", attribute, [[
+	values,
+	distance,
+	meters
+]]).toString();
+/**
+* Filter resources using vector dot product similarity.
+*
+* @param {string} attribute
+* @param {number[]} vector
+* @returns {string}
+*/
+Query.vectorDot = (attribute, vector) => new Query("vectorDot", attribute, [vector]).toString();
+/**
+* Filter resources using vector cosine similarity.
+*
+* @param {string} attribute
+* @param {number[]} vector
+* @returns {string}
+*/
+Query.vectorCosine = (attribute, vector) => new Query("vectorCosine", attribute, [vector]).toString();
+/**
+* Filter resources using vector Euclidean distance.
+*
+* @param {string} attribute
+* @param {number[]} vector
+* @returns {string}
+*/
+Query.vectorEuclidean = (attribute, vector) => new Query("vectorEuclidean", attribute, [vector]).toString();
+/**
+* Filter resources where attribute intersects with the given geometry.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @returns {string}
+*/
+Query.intersects = (attribute, values) => new Query("intersects", attribute, [values]).toString();
+/**
+* Filter resources where attribute does not intersect with the given geometry.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @returns {string}
+*/
+Query.notIntersects = (attribute, values) => new Query("notIntersects", attribute, [values]).toString();
+/**
+* Filter resources where attribute crosses the given geometry.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @returns {string}
+*/
+Query.crosses = (attribute, values) => new Query("crosses", attribute, [values]).toString();
+/**
+* Filter resources where attribute does not cross the given geometry.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @returns {string}
+*/
+Query.notCrosses = (attribute, values) => new Query("notCrosses", attribute, [values]).toString();
+/**
+* Filter resources where attribute overlaps with the given geometry.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @returns {string}
+*/
+Query.overlaps = (attribute, values) => new Query("overlaps", attribute, [values]).toString();
+/**
+* Filter resources where attribute does not overlap with the given geometry.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @returns {string}
+*/
+Query.notOverlaps = (attribute, values) => new Query("notOverlaps", attribute, [values]).toString();
+/**
+* Filter resources where attribute touches the given geometry.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @returns {string}
+*/
+Query.touches = (attribute, values) => new Query("touches", attribute, [values]).toString();
+/**
+* Filter resources where attribute does not touch the given geometry.
+*
+* @param {string} attribute
+* @param {any[]} values
+* @returns {string}
+*/
+Query.notTouches = (attribute, values) => new Query("notTouches", attribute, [values]).toString();
+/**
+* Count documents, optionally aliased.
+*/
+Query.count = (attribute = "*", alias = "") => new Query("count", attribute, alias !== "" ? alias : void 0).toString();
+/**
+* Count distinct values of attribute, optionally aliased.
+*/
+Query.countDistinct = (attribute, alias = "") => new Query("countDistinct", attribute, alias !== "" ? alias : void 0).toString();
+/** Sum values of `attribute`, optionally aliased. */
+Query.sum = (attribute, alias = "") => new Query("sum", attribute, alias !== "" ? alias : void 0).toString();
+/** Average values of `attribute`, optionally aliased. */
+Query.avg = (attribute, alias = "") => new Query("avg", attribute, alias !== "" ? alias : void 0).toString();
+/** Minimum value of `attribute`, optionally aliased. */
+Query.min = (attribute, alias = "") => new Query("min", attribute, alias !== "" ? alias : void 0).toString();
+/** Maximum value of `attribute`, optionally aliased. */
+Query.max = (attribute, alias = "") => new Query("max", attribute, alias !== "" ? alias : void 0).toString();
+/** Population standard deviation of `attribute` (the same as stddevPop), optionally aliased. */
+Query.stddev = (attribute, alias = "") => new Query("stddev", attribute, alias !== "" ? alias : void 0).toString();
+/** Population standard deviation of `attribute`, optionally aliased. */
+Query.stddevPop = (attribute, alias = "") => new Query("stddevPop", attribute, alias !== "" ? alias : void 0).toString();
+/** Sample standard deviation of `attribute`, optionally aliased. */
+Query.stddevSamp = (attribute, alias = "") => new Query("stddevSamp", attribute, alias !== "" ? alias : void 0).toString();
+/** Population variance of `attribute` (the same as varPop), optionally aliased. */
+Query.variance = (attribute, alias = "") => new Query("variance", attribute, alias !== "" ? alias : void 0).toString();
+/** Population variance of `attribute`, optionally aliased. */
+Query.varPop = (attribute, alias = "") => new Query("varPop", attribute, alias !== "" ? alias : void 0).toString();
+/** Sample variance of `attribute`, optionally aliased. */
+Query.varSamp = (attribute, alias = "") => new Query("varSamp", attribute, alias !== "" ? alias : void 0).toString();
+/** Bitwise AND of `attribute`, optionally aliased. */
+Query.bitAnd = (attribute, alias = "") => new Query("bitAnd", attribute, alias !== "" ? alias : void 0).toString();
+/** Bitwise OR of `attribute`, optionally aliased. */
+Query.bitOr = (attribute, alias = "") => new Query("bitOr", attribute, alias !== "" ? alias : void 0).toString();
+/** Bitwise XOR of `attribute`, optionally aliased. */
+Query.bitXor = (attribute, alias = "") => new Query("bitXor", attribute, alias !== "" ? alias : void 0).toString();
+/**
+* Group results by attributes.
+*/
+Query.groupBy = (attributes) => new Query("groupBy", void 0, attributes).toString();
+/**
+* Filter grouped results. `queries` are nested like `and`/`or`.
+*/
+Query.having = (queries) => new Query("having", void 0, queries.map((query) => JSONbig$1.parse(query))).toString();
+/** Select distinct rows. */
+Query.distinct = () => new Query("distinct").toString();
+/**
+* Column-to-column join ON condition.
+*/
+Query.on = (left, right, operator = "=") => new Query("on", void 0, [
+	left,
+	operator,
+	right
+]).toString();
+/**
+* Inner join. `table` is the joined collection/table ID; without an alias the server names the join after it, if the ID is a valid alias, and otherwise rejects the query.
+*/
+Query.join = (table, leftOrAliasOrOn, rightOrOn = "", operator = "=", alias = "") => Query.createJoin("join", table, leftOrAliasOrOn, rightOrOn, operator, alias);
+/** Left join. `table` is the joined collection/table ID; without an alias the server names the join after it, if the ID is a valid alias, and otherwise rejects the query. */
+Query.leftJoin = (table, leftOrAliasOrOn, rightOrOn = "", operator = "=", alias = "") => Query.createJoin("leftJoin", table, leftOrAliasOrOn, rightOrOn, operator, alias);
+/** Right join. `table` is the joined collection/table ID; without an alias the server names the join after it, if the ID is a valid alias, and otherwise rejects the query. */
+Query.rightJoin = (table, leftOrAliasOrOn, rightOrOn = "", operator = "=", alias = "") => Query.createJoin("rightJoin", table, leftOrAliasOrOn, rightOrOn, operator, alias);
+/** Full outer join. `table` is the joined collection/table ID; without an alias the server names the join after it, if the ID is a valid alias, and otherwise rejects the query. */
+Query.fullOuterJoin = (table, leftOrAliasOrOn, rightOrOn = "", operator = "=", alias = "") => Query.createJoin("fullOuterJoin", table, leftOrAliasOrOn, rightOrOn, operator, alias);
+/** Cross join. `table` is the joined collection/table ID; without an alias the server names the join after it, if the ID is a valid alias, and otherwise rejects the query. */
+Query.crossJoin = (table, alias = "") => new Query("crossJoin", table, alias !== "" ? alias : void 0).toString();
+/** Filter resources where `attribute` covers the given geometry. */
+Query.covers = (attribute, values) => new Query("covers", attribute, [values]).toString();
+/** Filter resources where `attribute` does not cover the given geometry. */
+Query.notCovers = (attribute, values) => new Query("notCovers", attribute, [values]).toString();
+/** Filter resources where `attribute` is spatially equal to the given geometry. */
+Query.spatialEquals = (attribute, values) => new Query("spatialEquals", attribute, [values]).toString();
+/** Filter resources where `attribute` is not spatially equal to the given geometry. */
+Query.notSpatialEquals = (attribute, values) => new Query("notSpatialEquals", attribute, [values]).toString();
+/**
+* Return limit and offset queries for 1-based page pagination.
+*/
+Query.page = (page, perPage = 25) => {
+	if (page < 1) throw new Error("Page must be >= 1, got " + page);
+	if (perPage < 1) throw new Error("Per page must be >= 1, got " + perPage);
+	return [Query.limit(perPage), Query.offset((page - 1) * perPage)];
+};
+/** Start a fluent query builder. */
+Query.builder = () => new Query.Builder();
+/**
+* Fluent collector of Query fragments. Call {@link Query.Builder.build} to
+* produce the `string[]` expected by list/createQuery methods.
+*/
+(function(Query) {
+	class Builder {
+		constructor() {
+			this.queries = [];
+		}
+		build() {
+			return [...this.queries];
+		}
+		equal(attribute, value) {
+			return this.push(Query.equal(attribute, value));
+		}
+		notEqual(attribute, value) {
+			return this.push(Query.notEqual(attribute, value));
+		}
+		lessThan(attribute, value) {
+			return this.push(Query.lessThan(attribute, value));
+		}
+		lessThanEqual(attribute, value) {
+			return this.push(Query.lessThanEqual(attribute, value));
+		}
+		greaterThan(attribute, value) {
+			return this.push(Query.greaterThan(attribute, value));
+		}
+		greaterThanEqual(attribute, value) {
+			return this.push(Query.greaterThanEqual(attribute, value));
+		}
+		search(attribute, value) {
+			return this.push(Query.search(attribute, value));
+		}
+		isNull(attribute) {
+			return this.push(Query.isNull(attribute));
+		}
+		isNotNull(attribute) {
+			return this.push(Query.isNotNull(attribute));
+		}
+		between(attribute, start, end) {
+			return this.push(Query.between(attribute, start, end));
+		}
+		startsWith(attribute, value) {
+			return this.push(Query.startsWith(attribute, value));
+		}
+		endsWith(attribute, value) {
+			return this.push(Query.endsWith(attribute, value));
+		}
+		select(attributes) {
+			return this.push(Query.select(attributes));
+		}
+		cursorAfter(documentId) {
+			return this.push(Query.cursorAfter(documentId));
+		}
+		cursorBefore(documentId) {
+			return this.push(Query.cursorBefore(documentId));
+		}
+		orderAsc(attribute) {
+			return this.push(Query.orderAsc(attribute));
+		}
+		orderDesc(attribute) {
+			return this.push(Query.orderDesc(attribute));
+		}
+		orderRandom() {
+			return this.push(Query.orderRandom());
+		}
+		limit(limit) {
+			return this.push(Query.limit(limit));
+		}
+		offset(offset) {
+			return this.push(Query.offset(offset));
+		}
+		contains(attribute, value) {
+			return this.push(Query.contains(attribute, value));
+		}
+		containsAny(attribute, value) {
+			return this.push(Query.containsAny(attribute, value));
+		}
+		containsAll(attribute, value) {
+			return this.push(Query.containsAll(attribute, value));
+		}
+		notContains(attribute, value) {
+			return this.push(Query.notContains(attribute, value));
+		}
+		notSearch(attribute, value) {
+			return this.push(Query.notSearch(attribute, value));
+		}
+		notBetween(attribute, start, end) {
+			return this.push(Query.notBetween(attribute, start, end));
+		}
+		notStartsWith(attribute, value) {
+			return this.push(Query.notStartsWith(attribute, value));
+		}
+		notEndsWith(attribute, value) {
+			return this.push(Query.notEndsWith(attribute, value));
+		}
+		regex(attribute, pattern) {
+			return this.push(Query.regex(attribute, pattern));
+		}
+		exists(attributes) {
+			return this.push(Query.exists(attributes));
+		}
+		notExists(attributes) {
+			return this.push(Query.notExists(attributes));
+		}
+		createdBefore(value) {
+			return this.push(Query.createdBefore(value));
+		}
+		createdAfter(value) {
+			return this.push(Query.createdAfter(value));
+		}
+		createdBetween(start, end) {
+			return this.push(Query.createdBetween(start, end));
+		}
+		updatedBefore(value) {
+			return this.push(Query.updatedBefore(value));
+		}
+		updatedAfter(value) {
+			return this.push(Query.updatedAfter(value));
+		}
+		updatedBetween(start, end) {
+			return this.push(Query.updatedBetween(start, end));
+		}
+		or(queries) {
+			return this.push(Query.or(queries));
+		}
+		and(queries) {
+			return this.push(Query.and(queries));
+		}
+		elemMatch(attribute, queries) {
+			return this.push(Query.elemMatch(attribute, queries));
+		}
+		relationship(attribute, queries) {
+			return this.push(Query.relationship(attribute, queries));
+		}
+		distanceEqual(attribute, values, distance, meters = true) {
+			return this.push(Query.distanceEqual(attribute, values, distance, meters));
+		}
+		distanceNotEqual(attribute, values, distance, meters = true) {
+			return this.push(Query.distanceNotEqual(attribute, values, distance, meters));
+		}
+		distanceGreaterThan(attribute, values, distance, meters = true) {
+			return this.push(Query.distanceGreaterThan(attribute, values, distance, meters));
+		}
+		distanceLessThan(attribute, values, distance, meters = true) {
+			return this.push(Query.distanceLessThan(attribute, values, distance, meters));
+		}
+		intersects(attribute, values) {
+			return this.push(Query.intersects(attribute, values));
+		}
+		notIntersects(attribute, values) {
+			return this.push(Query.notIntersects(attribute, values));
+		}
+		crosses(attribute, values) {
+			return this.push(Query.crosses(attribute, values));
+		}
+		notCrosses(attribute, values) {
+			return this.push(Query.notCrosses(attribute, values));
+		}
+		overlaps(attribute, values) {
+			return this.push(Query.overlaps(attribute, values));
+		}
+		notOverlaps(attribute, values) {
+			return this.push(Query.notOverlaps(attribute, values));
+		}
+		touches(attribute, values) {
+			return this.push(Query.touches(attribute, values));
+		}
+		notTouches(attribute, values) {
+			return this.push(Query.notTouches(attribute, values));
+		}
+		count(attribute = "*", alias = "") {
+			return this.push(Query.count(attribute, alias));
+		}
+		countDistinct(attribute, alias = "") {
+			return this.push(Query.countDistinct(attribute, alias));
+		}
+		sum(attribute, alias = "") {
+			return this.push(Query.sum(attribute, alias));
+		}
+		avg(attribute, alias = "") {
+			return this.push(Query.avg(attribute, alias));
+		}
+		min(attribute, alias = "") {
+			return this.push(Query.min(attribute, alias));
+		}
+		max(attribute, alias = "") {
+			return this.push(Query.max(attribute, alias));
+		}
+		stddev(attribute, alias = "") {
+			return this.push(Query.stddev(attribute, alias));
+		}
+		stddevPop(attribute, alias = "") {
+			return this.push(Query.stddevPop(attribute, alias));
+		}
+		stddevSamp(attribute, alias = "") {
+			return this.push(Query.stddevSamp(attribute, alias));
+		}
+		variance(attribute, alias = "") {
+			return this.push(Query.variance(attribute, alias));
+		}
+		varPop(attribute, alias = "") {
+			return this.push(Query.varPop(attribute, alias));
+		}
+		varSamp(attribute, alias = "") {
+			return this.push(Query.varSamp(attribute, alias));
+		}
+		bitAnd(attribute, alias = "") {
+			return this.push(Query.bitAnd(attribute, alias));
+		}
+		bitOr(attribute, alias = "") {
+			return this.push(Query.bitOr(attribute, alias));
+		}
+		bitXor(attribute, alias = "") {
+			return this.push(Query.bitXor(attribute, alias));
+		}
+		groupBy(attributes) {
+			return this.push(Query.groupBy(attributes));
+		}
+		having(queries) {
+			return this.push(Query.having(queries));
+		}
+		distinct() {
+			return this.push(Query.distinct());
+		}
+		join(table, leftOrAliasOrOn, rightOrOn = "", operator = "=", alias = "") {
+			return this.push(Query.join(table, leftOrAliasOrOn, rightOrOn, operator, alias));
+		}
+		leftJoin(table, leftOrAliasOrOn, rightOrOn = "", operator = "=", alias = "") {
+			return this.push(Query.leftJoin(table, leftOrAliasOrOn, rightOrOn, operator, alias));
+		}
+		rightJoin(table, leftOrAliasOrOn, rightOrOn = "", operator = "=", alias = "") {
+			return this.push(Query.rightJoin(table, leftOrAliasOrOn, rightOrOn, operator, alias));
+		}
+		fullOuterJoin(table, leftOrAliasOrOn, rightOrOn = "", operator = "=", alias = "") {
+			return this.push(Query.fullOuterJoin(table, leftOrAliasOrOn, rightOrOn, operator, alias));
+		}
+		crossJoin(table, alias = "") {
+			return this.push(Query.crossJoin(table, alias));
+		}
+		vectorDot(attribute, vector) {
+			return this.push(Query.vectorDot(attribute, vector));
+		}
+		vectorCosine(attribute, vector) {
+			return this.push(Query.vectorCosine(attribute, vector));
+		}
+		vectorEuclidean(attribute, vector) {
+			return this.push(Query.vectorEuclidean(attribute, vector));
+		}
+		covers(attribute, values) {
+			return this.push(Query.covers(attribute, values));
+		}
+		notCovers(attribute, values) {
+			return this.push(Query.notCovers(attribute, values));
+		}
+		spatialEquals(attribute, values) {
+			return this.push(Query.spatialEquals(attribute, values));
+		}
+		notSpatialEquals(attribute, values) {
+			return this.push(Query.notSpatialEquals(attribute, values));
+		}
+		page(page, perPage = 25) {
+			return this.push(Query.page(page, perPage));
+		}
+		push(query) {
+			if (Array.isArray(query)) this.queries.push(...query);
+			else this.queries.push(query);
+			return this;
+		}
+	}
+	Query.Builder = Builder;
+})(Query || (Query = {}));
+function normalizeQueries(queries) {
+	if (queries == null) return [];
+	if (queries instanceof Query.Builder) return queries.build();
+	if (!Array.isArray(queries)) {
+		if (queries instanceof Query) return [queries.toString()];
+		if (typeof queries === "string") return [queries];
+		return [];
+	}
+	const out = [];
+	for (const item of queries) out.push(...normalizeQueries(item));
+	return out;
+}
+function isQueryValue(value) {
+	return value instanceof Query.Builder || value instanceof Query;
+}
+function flattenParam(value) {
+	if (isQueryValue(value)) return normalizeQueries(value);
+	if (!Array.isArray(value)) return value;
+	const out = [];
+	for (const item of value) if (isQueryValue(item)) out.push(...normalizeQueries(item));
+	else out.push(flattenParam(item));
+	return out;
+}
+Query.Builder;
+// node_modules/appwrite/dist/esm/id.js
+var _a;
+var _ID_hexTimestamp;
+/**
+* Helper class to generate ID strings for resources.
+*/
+var ID = class {
+	/**
+	* Uses the provided ID as the ID for the resource.
+	*
+	* @param {string} id
+	* @returns {string}
+	*/
+	static custom(id) {
+		return id;
+	}
+	/**
+	* Have Appwrite generate a unique ID for you.
+	*
+	* @param {number} padding. Default is 7.
+	* @returns {string}
+	*/
+	static unique(padding = 7) {
+		const baseId = __classPrivateFieldGet(_a, _a, "m", _ID_hexTimestamp).call(_a);
+		let randomPadding = "";
+		for (let i = 0; i < padding; i++) {
+			const randomHexDigit = Math.floor(Math.random() * 16).toString(16);
+			randomPadding += randomHexDigit;
+		}
+		return baseId + randomPadding;
+	}
+};
+_a = ID, _ID_hexTimestamp = function _ID_hexTimestamp() {
+	const now = /* @__PURE__ */ new Date();
+	const sec = Math.floor(now.getTime() / 1e3);
+	const msec = now.getMilliseconds();
+	return sec.toString(16) + msec.toString(16).padStart(5, "0");
+};
+// node_modules/appwrite/dist/esm/client.js
+var JSONbigParser = (0, import_json_bigint.default)({ storeAsString: false });
+var JSONbigSerializer = (0, import_json_bigint.default)({ useNativeBigInt: true });
+var MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+var MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
+var MAX_INT64 = BigInt("9223372036854775807");
+var MIN_INT64 = BigInt("-9223372036854775808");
+function isBigNumber(value) {
+	return value !== null && typeof value === "object" && value._isBigNumber === true && typeof value.isInteger === "function" && typeof value.toFixed === "function" && typeof value.toNumber === "function";
+}
+function reviver(_key, value) {
+	if (isBigNumber(value)) {
+		if (value.isInteger()) {
+			const str = value.toFixed();
+			const bi = BigInt(str);
+			if (bi >= MIN_SAFE && bi <= MAX_SAFE) return Number(str);
+			if (bi >= MIN_INT64 && bi <= MAX_INT64) return bi;
+			return value.toNumber();
+		}
+		return value.toNumber();
+	}
+	return value;
+}
+var JSONbig = {
+	parse: (text) => JSONbigParser.parse(text, reviver),
+	stringify: JSONbigSerializer.stringify
+};
+function applyDefaults(value, tree) {
+	return fillDefaults(value, tree.root, tree.models);
+}
+function cloneDefault(value) {
+	if (Array.isArray(value)) return value.map(cloneDefault);
+	if (typeof value === "object" && value !== null) {
+		const copy = {};
+		for (const [key, member] of Object.entries(value)) copy[key] = cloneDefault(member);
+		return copy;
+	}
+	return value;
+}
+function fillDefaults(value, shape, models) {
+	var _a, _b;
+	if (typeof shape !== "string") {
+		if (!Array.isArray(value)) return value;
+		const items = shape.items;
+		return value.map((item) => fillDefaults(item, items, models));
+	}
+	const model = models[shape];
+	if (!model || typeof value !== "object" || value === null) return value;
+	if (Array.isArray(value)) return value;
+	const result = Object.assign(Object.assign({}, model.defaults), value);
+	for (const key of Object.keys((_a = model.defaults) !== null && _a !== void 0 ? _a : {})) if (!Object.prototype.hasOwnProperty.call(value, key)) result[key] = cloneDefault(result[key]);
+	for (const [key, child] of Object.entries((_b = model.properties) !== null && _b !== void 0 ? _b : {})) if (key in result) result[key] = fillDefaults(result[key], child, models);
+	if (Object.prototype.hasOwnProperty.call(value, "toString")) Object.defineProperty(result, "toString", {
+		value: () => JSONbig.stringify(result),
+		writable: true,
+		enumerable: false,
+		configurable: true
+	});
+	return result;
+}
+/**
+* Exception thrown by the  package
+*/
+var AppwriteException = class extends Error {
+	/**
+	* Initializes a Appwrite Exception.
+	*
+	* @param {string} message - The error message.
+	* @param {number} code - The error code. Default is 0.
+	* @param {string} type - The error type. Default is an empty string.
+	* @param {string} response - The response string. Default is an empty string.
+	*/
+	constructor(message, code = 0, type = "", response = "") {
+		super(message);
+		this.name = "AppwriteException";
+		this.message = message;
+		this.code = code;
+		this.type = type;
+		this.response = response;
+	}
+};
+function encodePath(value) {
+	const segment = String(value);
+	if (segment === "." || segment === "..") throw new AppwriteException("Path parameter cannot be \".\" or \"..\"");
+	return encodeURIComponent(segment);
+}
+/**
+* Client that handles requests to Appwrite
+*/
+var Client = class Client {
+	constructor() {
+		/**
+		* Holds configuration such as project.
+		*/
+		this.config = {
+			endpoint: "https://cloud.appwrite.io/v1",
+			endpointRealtime: "",
+			endpointPush: "",
+			pushClientId: "",
+			project: "",
+			jwt: "",
+			bearer: "",
+			locale: "",
+			environment: "",
+			session: "",
+			cookie: "",
+			impersonateuserid: "",
+			impersonateuseremail: "",
+			impersonateuserphone: ""
+		};
+		/**
+		* Custom headers for API requests.
+		*/
+		this.headers = {
+			"x-sdk-name": "Web",
+			"x-sdk-platform": "client",
+			"x-sdk-language": "web",
+			"x-sdk-version": "30.1.0",
+			"X-Appwrite-Response-Format": "2.7.2"
+		};
+		this.realtime = {
+			socket: void 0,
+			timeout: void 0,
+			heartbeat: void 0,
+			url: "",
+			channels: /* @__PURE__ */ new Set(),
+			subscriptions: /* @__PURE__ */ new Map(),
+			pendingSubscribes: /* @__PURE__ */ new Map(),
+			reconnect: true,
+			reconnectAttempts: 0,
+			lastMessage: void 0,
+			connect: () => {
+				clearTimeout(this.realtime.timeout);
+				this.realtime.timeout = window === null || window === void 0 ? void 0 : window.setTimeout(() => {
+					this.realtime.createSocket();
+				}, 50);
+			},
+			getTimeout: () => {
+				switch (true) {
+					case this.realtime.reconnectAttempts < 5: return 1e3;
+					case this.realtime.reconnectAttempts < 15: return 5e3;
+					case this.realtime.reconnectAttempts < 100: return 1e4;
+					default: return 6e4;
+				}
+			},
+			createHeartbeat: () => {
+				if (this.realtime.heartbeat) clearTimeout(this.realtime.heartbeat);
+				this.realtime.heartbeat = window === null || window === void 0 ? void 0 : window.setInterval(() => {
+					var _a;
+					(_a = this.realtime.socket) === null || _a === void 0 || _a.send(JSONbig.stringify({ type: "ping" }));
+				}, 2e4);
+			},
+			createSocket: () => {
+				var _a, _b, _c, _d, _e;
+				if (this.realtime.subscriptions.size < 1) {
+					this.realtime.reconnect = false;
+					(_a = this.realtime.socket) === null || _a === void 0 || _a.close();
+					return;
+				}
+				let queryParams = "project=" + encodeURIComponent((_b = this.config.project) !== null && _b !== void 0 ? _b : "");
+				if (this.config.jwt) queryParams += "&jwt=" + encodeURIComponent(this.config.jwt);
+				if (this.config.environment) queryParams += "&environment=" + encodeURIComponent(this.config.environment);
+				const url = this.config.endpointRealtime + "/realtime?" + queryParams;
+				if (url !== this.realtime.url || !this.realtime.socket || ((_c = this.realtime.socket) === null || _c === void 0 ? void 0 : _c.readyState) > WebSocket.OPEN) {
+					if (this.realtime.socket && ((_d = this.realtime.socket) === null || _d === void 0 ? void 0 : _d.readyState) < WebSocket.CLOSING) {
+						this.realtime.reconnect = false;
+						this.realtime.socket.close();
+					}
+					this.realtime.url = url;
+					this.realtime.socket = new WebSocket(url);
+					this.realtime.socket.addEventListener("message", this.realtime.onMessage);
+					this.realtime.socket.addEventListener("open", (_event) => {
+						this.realtime.reconnectAttempts = 0;
+						this.realtime.createHeartbeat();
+					});
+					this.realtime.socket.addEventListener("close", (event) => {
+						var _a, _b, _c;
+						if (!this.realtime.reconnect || ((_b = (_a = this.realtime) === null || _a === void 0 ? void 0 : _a.lastMessage) === null || _b === void 0 ? void 0 : _b.type) === "error" && ((_c = this.realtime) === null || _c === void 0 ? void 0 : _c.lastMessage.data).code === 1008) {
+							this.realtime.reconnect = true;
+							return;
+						}
+						const timeout = this.realtime.getTimeout();
+						console.error(`Realtime got disconnected. Reconnect will be attempted in ${timeout / 1e3} seconds.`, event.reason);
+						setTimeout(() => {
+							this.realtime.reconnectAttempts++;
+							this.realtime.createSocket();
+						}, timeout);
+					});
+				} else if (((_e = this.realtime.socket) === null || _e === void 0 ? void 0 : _e.readyState) === WebSocket.OPEN) this.realtime.sendPendingSubscribes();
+			},
+			sendPendingSubscribes: () => {
+				if (!this.realtime.socket || this.realtime.socket.readyState !== WebSocket.OPEN) return;
+				if (this.realtime.pendingSubscribes.size < 1) return;
+				const rows = Array.from(this.realtime.pendingSubscribes.values());
+				this.realtime.pendingSubscribes.clear();
+				this.realtime.socket.send(JSONbig.stringify({
+					type: "subscribe",
+					data: rows
+				}));
+			},
+			onMessage: (event) => {
+				var _a, _b;
+				try {
+					const message = JSONbig.parse(event.data);
+					this.realtime.lastMessage = message;
+					switch (message.type) {
+						case "connected": {
+							const messageData = message.data;
+							let session = this.config.session;
+							if (!session) {
+								const cookie = JSONbig.parse((_a = window.localStorage.getItem("cookieFallback")) !== null && _a !== void 0 ? _a : "{}");
+								const { project, environment } = this.config;
+								const name = environment ? `a_session_${project}_env_${environment}` : `a_session_${project}`;
+								session = cookie === null || cookie === void 0 ? void 0 : cookie[name];
+							}
+							if (session && !(messageData === null || messageData === void 0 ? void 0 : messageData.user)) (_b = this.realtime.socket) === null || _b === void 0 || _b.send(JSONbig.stringify({
+								type: "authentication",
+								data: { session }
+							}));
+							this.realtime.subscriptions.forEach((sub, subscriptionId) => {
+								var _a;
+								this.realtime.pendingSubscribes.set(subscriptionId, {
+									subscriptionId,
+									channels: sub.channels,
+									queries: (_a = sub.queries) !== null && _a !== void 0 ? _a : []
+								});
+							});
+							this.realtime.sendPendingSubscribes();
+							break;
+						}
+						case "response": break;
+						case "event": {
+							const data = message.data;
+							if (!(data === null || data === void 0 ? void 0 : data.channels)) break;
+							const eventSubIds = data.subscriptions;
+							if (eventSubIds && eventSubIds.length > 0) for (const subscriptionId of eventSubIds) {
+								const subscription = this.realtime.subscriptions.get(subscriptionId);
+								if (subscription) setTimeout(() => subscription.callback(data));
+							}
+							else {
+								if (!data.channels.some((channel) => this.realtime.channels.has(channel))) break;
+								this.realtime.subscriptions.forEach((subscription) => {
+									if (data.channels.some((channel) => subscription.channels.includes(channel))) setTimeout(() => subscription.callback(data));
+								});
+							}
+							break;
+						}
+						case "pong": break;
+						case "error": throw message.data;
+					}
+				} catch (e) {
+					console.error(e);
+				}
+			}
+		};
+	}
+	/**
+	* Get Headers
+	*
+	* Returns a copy of the current request headers, including any
+	* authentication headers. Handle with care.
+	*
+	* @returns {Headers}
+	*/
+	getHeaders() {
+		return Object.assign({}, this.headers);
+	}
+	/**
+	* Set Endpoint
+	*
+	* Your project endpoint
+	*
+	* @param {string} endpoint
+	*
+	* @returns {this}
+	*/
+	setEndpoint(endpoint) {
+		if (!endpoint || typeof endpoint !== "string") throw new AppwriteException("Endpoint must be a valid string");
+		if (!endpoint.startsWith("http://") && !endpoint.startsWith("https://")) throw new AppwriteException("Invalid endpoint URL: " + endpoint);
+		this.config.endpoint = endpoint;
+		this.config.endpointRealtime = endpoint.replace("https://", "wss://").replace("http://", "ws://");
+		return this;
+	}
+	/**
+	* Set Realtime Endpoint
+	*
+	* @param {string} endpointRealtime
+	*
+	* @returns {this}
+	*/
+	setEndpointRealtime(endpointRealtime) {
+		if (!endpointRealtime || typeof endpointRealtime !== "string") throw new AppwriteException("Endpoint must be a valid string");
+		if (!endpointRealtime.startsWith("ws://") && !endpointRealtime.startsWith("wss://")) throw new AppwriteException("Invalid realtime endpoint URL: " + endpointRealtime);
+		this.config.endpointRealtime = endpointRealtime;
+		return this;
+	}
+	/**
+	* Set Push Endpoint
+	*
+	* The MQTT-over-WebSocket URL the AppwritePush service connects to.
+	*
+	* @param {string} endpointPush
+	*
+	* @returns {this}
+	*/
+	setPushEndpoint(endpointPush) {
+		if (!endpointPush || typeof endpointPush !== "string") throw new AppwriteException("Endpoint must be a valid string");
+		if (!endpointPush.startsWith("ws://") && !endpointPush.startsWith("wss://")) throw new AppwriteException("Invalid push endpoint URL: " + endpointPush);
+		this.config.endpointPush = endpointPush;
+		return this;
+	}
+	/**
+	* Set Push Client Id
+	*
+	* A stable client id for the AppwritePush service. The broker keys its
+	* offline-replay cursor on this id, so pass a stable value to resume replay across
+	* reloads/restarts. Defaults, when unset, to one per user and tab: stable across reloads of
+	* the tab, different in every other tab, and distinct for each connection open at the same
+	* time, so no two connections take over each other's session. An explicit id shared by
+	* several tabs or connections makes them do that.
+	*
+	* @param {string} pushClientId
+	*
+	* @returns {this}
+	*/
+	setPushClientId(pushClientId) {
+		if (!pushClientId || typeof pushClientId !== "string") throw new AppwriteException("Client id must be a valid string");
+		this.config.pushClientId = pushClientId;
+		return this;
+	}
+	/**
+	* Set Project
+	*
+	* Your project ID
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setProject(value) {
+		this.config.project = value;
+		return this;
+	}
+	/**
+	* Set JWT
+	*
+	* Your secret JSON Web Token
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setJWT(value) {
+		this.headers["X-Appwrite-JWT"] = value;
+		this.config.jwt = value;
+		return this;
+	}
+	/**
+	* Set Bearer
+	*
+	* The OAuth access token to authenticate with
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setBearer(value) {
+		this.headers["Authorization"] = `Bearer ${value}`;
+		this.config.bearer = value;
+		return this;
+	}
+	/**
+	* Set Locale
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setLocale(value) {
+		this.headers["X-Appwrite-Locale"] = value;
+		this.config.locale = value;
+		return this;
+	}
+	/**
+	* Set Environment
+	*
+	* The ID of the project environment to act in, alongside the project ID. Used with Appwrite Cloud projects that have environments.
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setEnvironment(value) {
+		this.headers["X-Appwrite-Environment"] = value;
+		this.config.environment = value;
+		return this;
+	}
+	/**
+	* Set Session
+	*
+	* The user session to authenticate with
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setSession(value) {
+		this.headers["X-Appwrite-Session"] = value;
+		this.config.session = value;
+		return this;
+	}
+	/**
+	* Set Cookie
+	*
+	* The user cookie to authenticate with. Used by SDKs that forward an incoming Cookie header in server-side runtimes.
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setCookie(value) {
+		this.headers["Cookie"] = value;
+		this.config.cookie = value;
+		return this;
+	}
+	/**
+	* Set ImpersonateUserId
+	*
+	* Impersonate a user by ID
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setImpersonateUserId(value) {
+		this.headers["X-Appwrite-Impersonate-User-Id"] = value;
+		this.config.impersonateuserid = value;
+		return this;
+	}
+	/**
+	* Set ImpersonateUserEmail
+	*
+	* Impersonate a user by email
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setImpersonateUserEmail(value) {
+		this.headers["X-Appwrite-Impersonate-User-Email"] = value;
+		this.config.impersonateuseremail = value;
+		return this;
+	}
+	/**
+	* Set ImpersonateUserPhone
+	*
+	* Impersonate a user by phone
+	*
+	* @param value string
+	*
+	* @return {this}
+	*/
+	setImpersonateUserPhone(value) {
+		this.headers["X-Appwrite-Impersonate-User-Phone"] = value;
+		this.config.impersonateuserphone = value;
+		return this;
+	}
+	/**
+	* Subscribes to Appwrite events and passes you the payload in realtime.
+	*
+	* @deprecated Use the Realtime service instead.
+	* @see Realtime
+	*
+	* @param {string|string[]|Channel<any>|ActionableChannel|ResolvedChannel|(Channel<any>|ActionableChannel|ResolvedChannel)[]} channels
+	* Channel to subscribe - pass a single channel as a string or Channel builder instance, or multiple with an array.
+	*
+	* Possible channels are:
+	* - account
+	* - collections
+	* - collections.[ID]
+	* - collections.[ID].documents
+	* - documents
+	* - documents.[ID]
+	* - files
+	* - files.[ID]
+	* - executions
+	* - executions.[ID]
+	* - functions.[ID]
+	* - teams
+	* - teams.[ID]
+	* - memberships
+	* - memberships.[ID]
+	*
+	* You can also use Channel builders:
+	* - Channel.database('db').collection('col').document('doc').create()
+	* - Channel.bucket('bucket').file('file').update()
+	* - Channel.function('func').execution('exec').delete()
+	* - Channel.team('team').create()
+	* - Channel.membership('membership').update()
+	* @param {(payload: RealtimeMessage) => void} callback Is called on every realtime update.
+	* @returns {() => void} Unsubscribes from events.
+	*/
+	subscribe(channels, callback, queries = []) {
+		const channelStrings = (Array.isArray(channels) ? channels : [channels]).map((ch) => {
+			if (typeof ch === "string") return ch;
+			if (ch && typeof ch.toString === "function") return ch.toString();
+			return String(ch);
+		});
+		channelStrings.forEach((channel) => this.realtime.channels.add(channel));
+		const queryStrings = normalizeQueries(queries);
+		let subscriptionId = "";
+		const attempts = this.realtime.subscriptions.size + 1;
+		for (let i = 0; i < attempts; i++) {
+			const candidate = ID.unique();
+			if (!this.realtime.subscriptions.has(candidate)) {
+				subscriptionId = candidate;
+				break;
+			}
+		}
+		if (subscriptionId === "") throw new AppwriteException("Failed to generate unique subscription id");
+		this.realtime.subscriptions.set(subscriptionId, {
+			channels: channelStrings,
+			queries: queryStrings,
+			callback
+		});
+		this.realtime.pendingSubscribes.set(subscriptionId, {
+			subscriptionId,
+			channels: channelStrings,
+			queries: queryStrings
+		});
+		this.realtime.connect();
+		return () => {
+			this.realtime.subscriptions.delete(subscriptionId);
+			this.realtime.pendingSubscribes.delete(subscriptionId);
+			const stillUsed = /* @__PURE__ */ new Set();
+			this.realtime.subscriptions.forEach((sub) => {
+				sub.channels.forEach((channel) => stillUsed.add(channel));
+			});
+			this.realtime.channels.forEach((channel) => {
+				if (!stillUsed.has(channel)) this.realtime.channels.delete(channel);
+			});
+			this.realtime.connect();
+		};
+	}
+	prepareRequest(method, url, headers = {}, params = {}) {
+		method = method.toUpperCase();
+		for (const key of Object.keys(params)) params[key] = flattenParam(params[key]);
+		headers = Object.assign({}, this.headers, headers);
+		if (typeof window !== "undefined" && window.localStorage) {
+			const cookieFallback = window.localStorage.getItem("cookieFallback");
+			if (cookieFallback) headers["X-Fallback-Cookies"] = cookieFallback;
+		}
+		const options = {
+			method,
+			headers,
+			credentials: "include"
+		};
+		if (method === "GET") for (const [key, value] of Object.entries(Client.flatten(params))) url.searchParams.append(key, value);
+		else switch (headers["content-type"]) {
+			case "application/json":
+				options.body = JSONbig.stringify(params);
+				break;
+			case "multipart/form-data": {
+				const formData = new FormData();
+				for (const [key, value] of Object.entries(params)) if (value instanceof File) formData.append(key, value, value.name);
+				else if (Array.isArray(value)) for (const nestedValue of value) formData.append(`${key}[]`, nestedValue);
+				else if (value !== null && typeof value === "object") formData.append(key, JSONbig.stringify(value));
+				else formData.append(key, value);
+				options.body = formData;
+				delete headers["content-type"];
+				break;
+			}
+		}
+		return {
+			uri: url.toString(),
+			options
+		};
+	}
+	chunkedUpload(method_1, url_1) {
+		return __awaiter(this, arguments, void 0, function* (method, url, headers = {}, originalPayload = {}, onProgress, responseType = "json") {
+			var _a;
+			const [fileParam, file] = (_a = Object.entries(originalPayload).find(([_, value]) => value instanceof File)) !== null && _a !== void 0 ? _a : [];
+			if (!file || !fileParam) return yield this.call(method, url, headers, originalPayload, responseType);
+			if (file.size <= Client.CHUNK_SIZE || responseType === "text") return yield this.call(method, url, headers, originalPayload, responseType);
+			const totalChunks = Math.ceil(file.size / Client.CHUNK_SIZE);
+			const firstChunkEnd = Math.min(Client.CHUNK_SIZE, file.size);
+			const firstChunkHeaders = Object.assign(Object.assign({}, headers), { "content-range": `bytes 0-${firstChunkEnd - 1}/${file.size}` });
+			const firstChunk = file.slice(0, firstChunkEnd);
+			const firstPayload = Object.assign({}, originalPayload);
+			firstPayload[fileParam] = new File([firstChunk], file.name);
+			const response = yield this.call(method, url, firstChunkHeaders, firstPayload, responseType);
+			const uploadId = response === null || response === void 0 ? void 0 : response.$id;
+			if (onProgress && typeof onProgress === "function") onProgress({
+				$id: uploadId,
+				progress: Math.round(firstChunkEnd / file.size * 100),
+				sizeUploaded: firstChunkEnd,
+				chunksTotal: totalChunks,
+				chunksUploaded: 1
+			});
+			if (totalChunks === 1) return response;
+			const chunks = [];
+			for (let i = 1; i < totalChunks; i++) {
+				const start = i * Client.CHUNK_SIZE;
+				const end = Math.min(start + Client.CHUNK_SIZE, file.size);
+				chunks.push({
+					start,
+					end
+				});
+			}
+			const CONCURRENCY = 8;
+			let completedCount = 1;
+			let uploadedBytes = firstChunkEnd;
+			let lastResponse = response;
+			let finalResponse = null;
+			let rejected = false;
+			const isUploadComplete = (chunkResponse) => {
+				var _a;
+				const chunksUploaded = chunkResponse === null || chunkResponse === void 0 ? void 0 : chunkResponse.chunksUploaded;
+				const chunksTotal = (_a = chunkResponse === null || chunkResponse === void 0 ? void 0 : chunkResponse.chunksTotal) !== null && _a !== void 0 ? _a : totalChunks;
+				return typeof chunksUploaded === "number" && typeof chunksTotal === "number" && chunksUploaded >= chunksTotal;
+			};
+			const uploadChunk = (chunk) => __awaiter(this, void 0, void 0, function* () {
+				const chunkHeaders = Object.assign({}, headers);
+				if (uploadId) chunkHeaders["x-appwrite-id"] = uploadId;
+				chunkHeaders["content-range"] = `bytes ${chunk.start}-${chunk.end - 1}/${file.size}`;
+				const chunkBlob = file.slice(chunk.start, chunk.end);
+				const chunkPayload = Object.assign({}, originalPayload);
+				chunkPayload[fileParam] = new File([chunkBlob], file.name);
+				const chunkResponse = yield this.call(method, url, chunkHeaders, chunkPayload, responseType);
+				if (rejected) return chunkResponse;
+				completedCount++;
+				uploadedBytes += chunk.end - chunk.start;
+				lastResponse = chunkResponse;
+				if (isUploadComplete(chunkResponse)) finalResponse = chunkResponse;
+				if (onProgress && typeof onProgress === "function") onProgress({
+					$id: uploadId,
+					progress: Math.round(uploadedBytes / file.size * 100),
+					sizeUploaded: uploadedBytes,
+					chunksTotal: totalChunks,
+					chunksUploaded: completedCount
+				});
+				return chunkResponse;
+			});
+			yield new Promise((resolve, reject) => {
+				let nextChunk = 0;
+				let inFlight = 0;
+				let completed = 0;
+				const uploadNext = () => {
+					if (rejected) return;
+					if (completed === chunks.length) {
+						resolve();
+						return;
+					}
+					while (inFlight < CONCURRENCY && nextChunk < chunks.length) {
+						const chunk = chunks[nextChunk++];
+						inFlight++;
+						uploadChunk(chunk).then(() => {
+							inFlight--;
+							completed++;
+							uploadNext();
+						}).catch((error) => {
+							rejected = true;
+							reject(error);
+						});
+					}
+				};
+				uploadNext();
+			});
+			return finalResponse !== null && finalResponse !== void 0 ? finalResponse : lastResponse;
+		});
+	}
+	ping() {
+		return __awaiter(this, void 0, void 0, function* () {
+			return this.call("GET", new URL(this.config.endpoint + "/ping"), {
+				"X-Appwrite-Project": this.config.project,
+				accept: "application/json"
+			});
+		});
+	}
+	call(method_1, url_1) {
+		return __awaiter(this, arguments, void 0, function* (method, url, headers = {}, params = {}, responseType = "json") {
+			var _a, _b, _c;
+			const { uri, options } = this.prepareRequest(method, url, headers, params);
+			let data = null;
+			const response = yield fetch(uri, options);
+			if (response.type === "opaque") throw new AppwriteException(`Invalid Origin. Register your new client (${window.location.host}) as a new Web platform on your project console dashboard`, 403, "forbidden", "");
+			const warnings = response.headers.get("x-appwrite-warning");
+			if (warnings) warnings.split(";").forEach((warning) => console.warn("Warning: " + warning));
+			if (responseType === "text" && response.status < 400) data = yield response.text();
+			else if ((_a = response.headers.get("content-type")) === null || _a === void 0 ? void 0 : _a.includes("application/json")) data = JSONbig.parse(yield response.text());
+			else if (responseType === "arrayBuffer") data = yield response.arrayBuffer();
+			else data = { message: yield response.text() };
+			if (400 <= response.status) {
+				let responseText;
+				if (((_b = response.headers.get("content-type")) === null || _b === void 0 ? void 0 : _b.includes("application/json")) || responseType === "arrayBuffer") responseText = JSONbig.stringify(data);
+				else responseText = data === null || data === void 0 ? void 0 : data.message;
+				throw new AppwriteException((_c = data === null || data === void 0 ? void 0 : data.message) !== null && _c !== void 0 ? _c : responseText, response.status, data === null || data === void 0 ? void 0 : data.type, responseText);
+			}
+			const cookieFallback = response.headers.get("X-Fallback-Cookies");
+			if (typeof window !== "undefined" && window.localStorage && cookieFallback) {
+				window.console.warn("Appwrite is using localStorage for session management. Increase your security by adding a custom domain as your API endpoint.");
+				window.localStorage.setItem("cookieFallback", cookieFallback);
+			}
+			if (data && typeof data === "object") Object.defineProperty(data, "toString", {
+				value: () => JSONbig.stringify(data),
+				writable: true,
+				enumerable: false,
+				configurable: true
+			});
+			return data;
+		});
+	}
+	static flatten(data, prefix = "") {
+		let output = {};
+		for (const [key, value] of Object.entries(data)) {
+			const finalKey = prefix ? prefix + "[" + key + "]" : key;
+			if (Array.isArray(value)) output = Object.assign(Object.assign({}, output), Client.flatten(value, finalKey));
+			else output[finalKey] = value;
+		}
+		return output;
+	}
+};
+Client.CHUNK_SIZE = 5242880;
+// node_modules/appwrite/dist/esm/services/account.js
+var Account = class {
+	constructor(client) {
+		this.client = client;
+	}
+	/**
+	* Get the currently logged in user.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.User<Preferences>>}
+	*/
+	get() {
+		const apiPath = "/account";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	create(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			email: rest[0],
+			password: rest[1],
+			name: rest[2]
+		};
+		const userId = params.userId;
+		const email = params.email;
+		const password = params.password;
+		const name = params.name;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof email === "undefined") throw new AppwriteException("Missing required parameter: \"email\"");
+		if (typeof password === "undefined") throw new AppwriteException("Missing required parameter: \"password\"");
+		const apiPath = "/account";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof email !== "undefined") apiPayload["email"] = email;
+		if (typeof password !== "undefined") apiPayload["password"] = password;
+		if (typeof name !== "undefined") apiPayload["name"] = name;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	listConsents(paramsOrFirst, ...rest) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" && rest.length === 0 || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			queries: paramsOrFirst,
+			total: rest[0]
+		};
+		const queries = params.queries;
+		const total = params.total;
+		const apiPath = "/account/consents";
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "oauth2ConsentList",
+			models: {
+				oauth2ConsentList: {
+					defaults: {
+						total: 0,
+						consents: []
+					},
+					properties: { consents: { items: "oauth2Consent" } }
+				},
+				oauth2Consent: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					userId: "",
+					appId: "",
+					cimdUrl: "",
+					scopes: [],
+					resources: [],
+					authorizationDetails: "[]",
+					expire: ""
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getConsent(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { consentId: paramsOrFirst };
+		const consentId = params.consentId;
+		if (typeof consentId === "undefined" || consentId === "") throw new AppwriteException("Missing required parameter: \"consentId\"");
+		const apiPath = "/account/consents/{consentId}".replace("{consentId}", encodePath(consentId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "oauth2Consent",
+			models: { oauth2Consent: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				appId: "",
+				cimdUrl: "",
+				scopes: [],
+				resources: [],
+				authorizationDetails: "[]",
+				expire: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteConsent(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { consentId: paramsOrFirst };
+		const consentId = params.consentId;
+		if (typeof consentId === "undefined" || consentId === "") throw new AppwriteException("Missing required parameter: \"consentId\"");
+		const apiPath = "/account/consents/{consentId}".replace("{consentId}", encodePath(consentId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	listConsentTokens(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			consentId: paramsOrFirst,
+			queries: rest[0],
+			total: rest[1]
+		};
+		const consentId = params.consentId;
+		const queries = params.queries;
+		const total = params.total;
+		if (typeof consentId === "undefined" || consentId === "") throw new AppwriteException("Missing required parameter: \"consentId\"");
+		const apiPath = "/account/consents/{consentId}/tokens".replace("{consentId}", encodePath(consentId));
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "oauth2ConsentTokenList",
+			models: {
+				oauth2ConsentTokenList: {
+					defaults: {
+						total: 0,
+						tokens: []
+					},
+					properties: { tokens: { items: "oauth2ConsentToken" } }
+				},
+				oauth2ConsentToken: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					consentId: "",
+					userId: "",
+					appId: "",
+					cimdUrl: "",
+					scopes: [],
+					resources: [],
+					authorizationDetails: "[]",
+					expire: ""
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getConsentToken(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			consentId: paramsOrFirst,
+			tokenId: rest[0]
+		};
+		const consentId = params.consentId;
+		const tokenId = params.tokenId;
+		if (typeof consentId === "undefined" || consentId === "") throw new AppwriteException("Missing required parameter: \"consentId\"");
+		if (typeof tokenId === "undefined" || tokenId === "") throw new AppwriteException("Missing required parameter: \"tokenId\"");
+		const apiPath = "/account/consents/{consentId}/tokens/{tokenId}".replace("{consentId}", encodePath(consentId)).replace("{tokenId}", encodePath(tokenId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "oauth2ConsentToken",
+			models: { oauth2ConsentToken: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				consentId: "",
+				userId: "",
+				appId: "",
+				cimdUrl: "",
+				scopes: [],
+				resources: [],
+				authorizationDetails: "[]",
+				expire: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteConsentToken(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			consentId: paramsOrFirst,
+			tokenId: rest[0]
+		};
+		const consentId = params.consentId;
+		const tokenId = params.tokenId;
+		if (typeof consentId === "undefined" || consentId === "") throw new AppwriteException("Missing required parameter: \"consentId\"");
+		if (typeof tokenId === "undefined" || tokenId === "") throw new AppwriteException("Missing required parameter: \"tokenId\"");
+		const apiPath = "/account/consents/{consentId}/tokens/{tokenId}".replace("{consentId}", encodePath(consentId)).replace("{tokenId}", encodePath(tokenId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	/**
+	* Create an account switching device. A device is a container, scoped to one browser or app install, that holds multiple sessions and tracks which one is active. Once a device exists, session creation endpoints attach the new session to it automatically, so a single browser can stay signed in to several accounts and switch between them. A device holds at most one session per user: signing in again as a user it already holds replaces that user's session. The device lives as long as its newest session.
+	*
+	* The device secret is returned in a cookie. Run this on app start: if the browser already has a valid device, the existing one is returned with the same status code instead of an error, so it is always safe to call.
+	*
+	* Every session that joins the device rotates the device secret and re-issues the cookie, so an earlier copy of the secret stops working. A client that keeps the secret itself, rather than relying on the cookie, must replace it from each session response.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.Device>}
+	*/
+	createDevice() {
+		const apiPath = "/account/devices";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "device",
+			models: {
+				device: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						expire: "",
+						activeSessionId: "",
+						sessions: [],
+						secret: ""
+					},
+					properties: { sessions: { items: "session" } }
+				},
+				session: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					userId: "",
+					userName: "",
+					expire: "",
+					provider: "",
+					providerUid: "",
+					providerAccessToken: "",
+					providerAccessTokenExpiry: "",
+					providerRefreshToken: "",
+					ip: "",
+					osCode: "",
+					osName: "",
+					osVersion: "",
+					clientType: "",
+					clientCode: "",
+					clientName: "",
+					clientVersion: "",
+					clientEngine: "",
+					clientEngineVersion: "",
+					deviceName: "",
+					deviceBrand: "",
+					deviceModel: "",
+					countryCode: "",
+					countryName: "",
+					current: false,
+					factors: [],
+					secret: "",
+					mfaUpdatedAt: ""
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getDevice(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { deviceId: paramsOrFirst };
+		const deviceId = params.deviceId;
+		if (typeof deviceId === "undefined" || deviceId === "") throw new AppwriteException("Missing required parameter: \"deviceId\"");
+		const apiPath = "/account/devices/{deviceId}".replace("{deviceId}", encodePath(deviceId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "device",
+			models: {
+				device: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						expire: "",
+						activeSessionId: "",
+						sessions: [],
+						secret: ""
+					},
+					properties: { sessions: { items: "session" } }
+				},
+				session: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					userId: "",
+					userName: "",
+					expire: "",
+					provider: "",
+					providerUid: "",
+					providerAccessToken: "",
+					providerAccessTokenExpiry: "",
+					providerRefreshToken: "",
+					ip: "",
+					osCode: "",
+					osName: "",
+					osVersion: "",
+					clientType: "",
+					clientCode: "",
+					clientName: "",
+					clientVersion: "",
+					clientEngine: "",
+					clientEngineVersion: "",
+					deviceName: "",
+					deviceBrand: "",
+					deviceModel: "",
+					countryCode: "",
+					countryName: "",
+					current: false,
+					factors: [],
+					secret: "",
+					mfaUpdatedAt: ""
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteDevice(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { deviceId: paramsOrFirst };
+		const deviceId = params.deviceId;
+		if (typeof deviceId === "undefined" || deviceId === "") throw new AppwriteException("Missing required parameter: \"deviceId\"");
+		const apiPath = "/account/devices/{deviceId}".replace("{deviceId}", encodePath(deviceId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	updateDeviceSession(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			deviceId: paramsOrFirst,
+			sessionId: rest[0]
+		};
+		const deviceId = params.deviceId;
+		const sessionId = params.sessionId;
+		if (typeof deviceId === "undefined" || deviceId === "") throw new AppwriteException("Missing required parameter: \"deviceId\"");
+		if (typeof sessionId === "undefined") throw new AppwriteException("Missing required parameter: \"sessionId\"");
+		const apiPath = "/account/devices/{deviceId}/session".replace("{deviceId}", encodePath(deviceId));
+		const apiPayload = {};
+		if (typeof sessionId !== "undefined") apiPayload["sessionId"] = sessionId;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateEmail(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			email: paramsOrFirst,
+			password: rest[0]
+		};
+		const email = params.email;
+		const password = params.password;
+		if (typeof email === "undefined") throw new AppwriteException("Missing required parameter: \"email\"");
+		if (typeof password === "undefined") throw new AppwriteException("Missing required parameter: \"password\"");
+		const apiPath = "/account/email";
+		const apiPayload = {};
+		if (typeof email !== "undefined") apiPayload["email"] = email;
+		if (typeof password !== "undefined") apiPayload["password"] = password;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	listIdentities(paramsOrFirst, ...rest) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" && rest.length === 0 || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			queries: paramsOrFirst,
+			total: rest[0]
+		};
+		const queries = params.queries;
+		const total = params.total;
+		const apiPath = "/account/identities";
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "identityList",
+			models: {
+				identityList: {
+					defaults: {
+						total: 0,
+						identities: []
+					},
+					properties: { identities: { items: "identity" } }
+				},
+				identity: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					userId: "",
+					provider: "",
+					providerUid: "",
+					providerEmail: "",
+					providerAccessToken: "",
+					providerAccessTokenExpiry: "",
+					providerRefreshToken: "",
+					providerIdToken: ""
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteIdentity(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { identityId: paramsOrFirst };
+		const identityId = params.identityId;
+		if (typeof identityId === "undefined" || identityId === "") throw new AppwriteException("Missing required parameter: \"identityId\"");
+		const apiPath = "/account/identities/{identityId}".replace("{identityId}", encodePath(identityId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	createJWT(paramsOrFirst) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { duration: paramsOrFirst };
+		const duration = params.duration;
+		const apiPath = "/account/jwts";
+		const apiPayload = {};
+		if (typeof duration !== "undefined") apiPayload["duration"] = duration;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "jwt",
+			models: { jwt: { defaults: { jwt: "" } } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	listMemberships(paramsOrFirst, ...rest) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" && rest.length === 0 || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			queries: paramsOrFirst,
+			total: rest[0]
+		};
+		const queries = params.queries;
+		const total = params.total;
+		const apiPath = "/account/memberships";
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "membershipList",
+			models: {
+				membershipList: {
+					defaults: {
+						total: 0,
+						memberships: []
+					},
+					properties: { memberships: { items: "membership" } }
+				},
+				membership: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					userId: "",
+					userName: "",
+					userEmail: "",
+					userPhone: "",
+					teamId: "",
+					teamName: "",
+					invited: "",
+					joined: "",
+					confirm: false,
+					mfa: false,
+					userAccessedAt: "",
+					roles: []
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateMFA(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { mfa: paramsOrFirst };
+		const mfa = params.mfa;
+		if (typeof mfa === "undefined") throw new AppwriteException("Missing required parameter: \"mfa\"");
+		const apiPath = "/account/mfa";
+		const apiPayload = {};
+		if (typeof mfa !== "undefined") apiPayload["mfa"] = mfa;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createMfaAuthenticator(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && "type" in paramsOrFirst) params = paramsOrFirst || {};
+		else params = { type: paramsOrFirst };
+		const type = params.type;
+		if (typeof type === "undefined") throw new AppwriteException("Missing required parameter: \"type\"");
+		const apiPath = "/account/mfa/authenticators/{type}".replace("{type}", encodePath(type));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaType",
+			models: { mfaType: { defaults: {
+				secret: "",
+				uri: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createMFAAuthenticator(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && "type" in paramsOrFirst) params = paramsOrFirst || {};
+		else params = { type: paramsOrFirst };
+		const type = params.type;
+		if (typeof type === "undefined") throw new AppwriteException("Missing required parameter: \"type\"");
+		const apiPath = "/account/mfa/authenticators/{type}".replace("{type}", encodePath(type));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaType",
+			models: { mfaType: { defaults: {
+				secret: "",
+				uri: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateMfaAuthenticator(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && ("type" in paramsOrFirst || "otp" in paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			type: paramsOrFirst,
+			otp: rest[0]
+		};
+		const type = params.type;
+		const otp = params.otp;
+		if (typeof type === "undefined") throw new AppwriteException("Missing required parameter: \"type\"");
+		if (typeof otp === "undefined") throw new AppwriteException("Missing required parameter: \"otp\"");
+		const apiPath = "/account/mfa/authenticators/{type}".replace("{type}", encodePath(type));
+		const apiPayload = {};
+		if (typeof otp !== "undefined") apiPayload["otp"] = otp;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateMFAAuthenticator(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && ("type" in paramsOrFirst || "otp" in paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			type: paramsOrFirst,
+			otp: rest[0]
+		};
+		const type = params.type;
+		const otp = params.otp;
+		if (typeof type === "undefined") throw new AppwriteException("Missing required parameter: \"type\"");
+		if (typeof otp === "undefined") throw new AppwriteException("Missing required parameter: \"otp\"");
+		const apiPath = "/account/mfa/authenticators/{type}".replace("{type}", encodePath(type));
+		const apiPayload = {};
+		if (typeof otp !== "undefined") apiPayload["otp"] = otp;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteMfaAuthenticator(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && "type" in paramsOrFirst) params = paramsOrFirst || {};
+		else params = { type: paramsOrFirst };
+		const type = params.type;
+		if (typeof type === "undefined") throw new AppwriteException("Missing required parameter: \"type\"");
+		const apiPath = "/account/mfa/authenticators/{type}".replace("{type}", encodePath(type));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	deleteMFAAuthenticator(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && "type" in paramsOrFirst) params = paramsOrFirst || {};
+		else params = { type: paramsOrFirst };
+		const type = params.type;
+		if (typeof type === "undefined") throw new AppwriteException("Missing required parameter: \"type\"");
+		const apiPath = "/account/mfa/authenticators/{type}".replace("{type}", encodePath(type));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	createMfaChallenge(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && "factor" in paramsOrFirst) params = paramsOrFirst || {};
+		else params = { factor: paramsOrFirst };
+		const factor = params.factor;
+		if (typeof factor === "undefined") throw new AppwriteException("Missing required parameter: \"factor\"");
+		const apiPath = "/account/mfa/challenges";
+		const apiPayload = {};
+		if (typeof factor !== "undefined") apiPayload["factor"] = factor;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaChallenge",
+			models: { mfaChallenge: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				expire: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createMFAChallenge(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && "factor" in paramsOrFirst) params = paramsOrFirst || {};
+		else params = { factor: paramsOrFirst };
+		const factor = params.factor;
+		if (typeof factor === "undefined") throw new AppwriteException("Missing required parameter: \"factor\"");
+		const apiPath = "/account/mfa/challenges";
+		const apiPayload = {};
+		if (typeof factor !== "undefined") apiPayload["factor"] = factor;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaChallenge",
+			models: { mfaChallenge: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				expire: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateMfaChallenge(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			challengeId: paramsOrFirst,
+			otp: rest[0]
+		};
+		const challengeId = params.challengeId;
+		const otp = params.otp;
+		if (typeof challengeId === "undefined") throw new AppwriteException("Missing required parameter: \"challengeId\"");
+		if (typeof otp === "undefined") throw new AppwriteException("Missing required parameter: \"otp\"");
+		const apiPath = "/account/mfa/challenges";
+		const apiPayload = {};
+		if (typeof challengeId !== "undefined") apiPayload["challengeId"] = challengeId;
+		if (typeof otp !== "undefined") apiPayload["otp"] = otp;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateMFAChallenge(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			challengeId: paramsOrFirst,
+			otp: rest[0]
+		};
+		const challengeId = params.challengeId;
+		const otp = params.otp;
+		if (typeof challengeId === "undefined") throw new AppwriteException("Missing required parameter: \"challengeId\"");
+		if (typeof otp === "undefined") throw new AppwriteException("Missing required parameter: \"otp\"");
+		const apiPath = "/account/mfa/challenges";
+		const apiPayload = {};
+		if (typeof challengeId !== "undefined") apiPayload["challengeId"] = challengeId;
+		if (typeof otp !== "undefined") apiPayload["otp"] = otp;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* List the factors available on the account to be used as a MFA challange.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.MfaFactors>}
+	* @deprecated This API has been deprecated since 1.8.0. Please use `Account.listMFAFactors` instead.
+	*/
+	listMfaFactors() {
+		const apiPath = "/account/mfa/factors";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaFactors",
+			models: { mfaFactors: { defaults: {
+				totp: false,
+				phone: false,
+				email: false,
+				recoveryCode: false,
+				custom: false
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* List the factors available on the account to be used as a MFA challange.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.MfaFactors>}
+	*/
+	listMFAFactors() {
+		const apiPath = "/account/mfa/factors";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaFactors",
+			models: { mfaFactors: { defaults: {
+				totp: false,
+				phone: false,
+				email: false,
+				recoveryCode: false,
+				custom: false
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* Get recovery codes that can be used as backup for MFA flow. Before getting codes, they must be generated using [createMfaRecoveryCodes](/docs/references/cloud/client-web/account#createMfaRecoveryCodes) method. An OTP challenge is required to read recovery codes.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.MfaRecoveryCodes>}
+	* @deprecated This API has been deprecated since 1.8.0. Please use `Account.getMFARecoveryCodes` instead.
+	*/
+	getMfaRecoveryCodes() {
+		const apiPath = "/account/mfa/recovery-codes";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaRecoveryCodes",
+			models: { mfaRecoveryCodes: { defaults: { recoveryCodes: [] } } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* Get recovery codes that can be used as backup for MFA flow. Before getting codes, they must be generated using [createMfaRecoveryCodes](/docs/references/cloud/client-web/account#createMfaRecoveryCodes) method. An OTP challenge is required to read recovery codes.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.MfaRecoveryCodes>}
+	*/
+	getMFARecoveryCodes() {
+		const apiPath = "/account/mfa/recovery-codes";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaRecoveryCodes",
+			models: { mfaRecoveryCodes: { defaults: { recoveryCodes: [] } } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* Generate recovery codes as backup for MFA flow. It's recommended to generate and show then immediately after user successfully adds their authehticator. Recovery codes can be used as a MFA verification type in [createMfaChallenge](/docs/references/cloud/client-web/account#createMfaChallenge) method.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.MfaRecoveryCodes>}
+	* @deprecated This API has been deprecated since 1.8.0. Please use `Account.createMFARecoveryCodes` instead.
+	*/
+	createMfaRecoveryCodes() {
+		const apiPath = "/account/mfa/recovery-codes";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaRecoveryCodes",
+			models: { mfaRecoveryCodes: { defaults: { recoveryCodes: [] } } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* Generate recovery codes as backup for MFA flow. It's recommended to generate and show then immediately after user successfully adds their authehticator. Recovery codes can be used as a MFA verification type in [createMfaChallenge](/docs/references/cloud/client-web/account#createMfaChallenge) method.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.MfaRecoveryCodes>}
+	*/
+	createMFARecoveryCodes() {
+		const apiPath = "/account/mfa/recovery-codes";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaRecoveryCodes",
+			models: { mfaRecoveryCodes: { defaults: { recoveryCodes: [] } } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* Regenerate recovery codes that can be used as backup for MFA flow. Before regenerating codes, they must be first generated using [createMfaRecoveryCodes](/docs/references/cloud/client-web/account#createMfaRecoveryCodes) method. An OTP challenge is required to regenreate recovery codes.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.MfaRecoveryCodes>}
+	* @deprecated This API has been deprecated since 1.8.0. Please use `Account.updateMFARecoveryCodes` instead.
+	*/
+	updateMfaRecoveryCodes() {
+		const apiPath = "/account/mfa/recovery-codes";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaRecoveryCodes",
+			models: { mfaRecoveryCodes: { defaults: { recoveryCodes: [] } } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* Regenerate recovery codes that can be used as backup for MFA flow. Before regenerating codes, they must be first generated using [createMfaRecoveryCodes](/docs/references/cloud/client-web/account#createMfaRecoveryCodes) method. An OTP challenge is required to regenreate recovery codes.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.MfaRecoveryCodes>}
+	*/
+	updateMFARecoveryCodes() {
+		const apiPath = "/account/mfa/recovery-codes";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "mfaRecoveryCodes",
+			models: { mfaRecoveryCodes: { defaults: { recoveryCodes: [] } } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateName(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { name: paramsOrFirst };
+		const name = params.name;
+		if (typeof name === "undefined") throw new AppwriteException("Missing required parameter: \"name\"");
+		const apiPath = "/account/name";
+		const apiPayload = {};
+		if (typeof name !== "undefined") apiPayload["name"] = name;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	listPasskeys(paramsOrFirst, ...rest) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" && rest.length === 0 || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			queries: paramsOrFirst,
+			total: rest[0]
+		};
+		const queries = params.queries;
+		const total = params.total;
+		const apiPath = "/account/passkeys";
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "passkeyList",
+			models: {
+				passkeyList: {
+					defaults: {
+						total: 0,
+						passkeys: []
+					},
+					properties: { passkeys: { items: "passkey" } }
+				},
+				passkey: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					accessedAt: ""
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createPasskey(paramsOrFirst, ...rest) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" && rest.length === 0 || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			passkeyId: paramsOrFirst,
+			name: rest[0]
+		};
+		const passkeyId = params.passkeyId;
+		const name = params.name;
+		const apiPath = "/account/passkeys";
+		const apiPayload = {};
+		if (typeof passkeyId !== "undefined") apiPayload["passkeyId"] = passkeyId;
+		if (typeof name !== "undefined") apiPayload["name"] = name;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "passkeyChallenge",
+			models: { passkeyChallenge: { defaults: {
+				$id: "",
+				$createdAt: "",
+				passkeyId: "",
+				expire: "",
+				publicKey: {}
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getPasskey(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { passkeyId: paramsOrFirst };
+		const passkeyId = params.passkeyId;
+		if (typeof passkeyId === "undefined" || passkeyId === "") throw new AppwriteException("Missing required parameter: \"passkeyId\"");
+		const apiPath = "/account/passkeys/{passkeyId}".replace("{passkeyId}", encodePath(passkeyId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "passkey",
+			models: { passkey: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				name: "",
+				accessedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updatePasskey(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			passkeyId: paramsOrFirst,
+			name: rest[0]
+		};
+		const passkeyId = params.passkeyId;
+		const name = params.name;
+		if (typeof passkeyId === "undefined" || passkeyId === "") throw new AppwriteException("Missing required parameter: \"passkeyId\"");
+		if (typeof name === "undefined") throw new AppwriteException("Missing required parameter: \"name\"");
+		const apiPath = "/account/passkeys/{passkeyId}".replace("{passkeyId}", encodePath(passkeyId));
+		const apiPayload = {};
+		if (typeof name !== "undefined") apiPayload["name"] = name;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "passkey",
+			models: { passkey: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				name: "",
+				accessedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deletePasskey(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { passkeyId: paramsOrFirst };
+		const passkeyId = params.passkeyId;
+		if (typeof passkeyId === "undefined" || passkeyId === "") throw new AppwriteException("Missing required parameter: \"passkeyId\"");
+		const apiPath = "/account/passkeys/{passkeyId}".replace("{passkeyId}", encodePath(passkeyId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	updatePasskeyVerification(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			passkeyId: paramsOrFirst,
+			credential: rest[0]
+		};
+		const passkeyId = params.passkeyId;
+		const credential = params.credential;
+		if (typeof passkeyId === "undefined" || passkeyId === "") throw new AppwriteException("Missing required parameter: \"passkeyId\"");
+		if (typeof credential === "undefined") throw new AppwriteException("Missing required parameter: \"credential\"");
+		const apiPath = "/account/passkeys/{passkeyId}/verification".replace("{passkeyId}", encodePath(passkeyId));
+		const apiPayload = {};
+		if (typeof credential !== "undefined") apiPayload["credential"] = credential;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "passkey",
+			models: { passkey: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				name: "",
+				accessedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updatePassword(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			password: paramsOrFirst,
+			oldPassword: rest[0]
+		};
+		const password = params.password;
+		const oldPassword = params.oldPassword;
+		if (typeof password === "undefined") throw new AppwriteException("Missing required parameter: \"password\"");
+		const apiPath = "/account/password";
+		const apiPayload = {};
+		if (typeof password !== "undefined") apiPayload["password"] = password;
+		if (typeof oldPassword !== "undefined") apiPayload["oldPassword"] = oldPassword;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updatePhone(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			phone: paramsOrFirst,
+			password: rest[0]
+		};
+		const phone = params.phone;
+		const password = params.password;
+		if (typeof phone === "undefined") throw new AppwriteException("Missing required parameter: \"phone\"");
+		if (typeof password === "undefined") throw new AppwriteException("Missing required parameter: \"password\"");
+		const apiPath = "/account/phone";
+		const apiPayload = {};
+		if (typeof phone !== "undefined") apiPayload["phone"] = phone;
+		if (typeof password !== "undefined") apiPayload["password"] = password;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* Get the preferences as a key-value object for the currently logged in user.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Preferences>}
+	*/
+	getPrefs() {
+		const apiPath = "/account/prefs";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		return this.client.call("get", uri, apiHeaders, apiPayload);
+	}
+	updatePrefs(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && "prefs" in paramsOrFirst) params = paramsOrFirst || {};
+		else params = { prefs: paramsOrFirst };
+		const prefs = params.prefs;
+		if (typeof prefs === "undefined") throw new AppwriteException("Missing required parameter: \"prefs\"");
+		const apiPath = "/account/prefs";
+		const apiPayload = {};
+		if (typeof prefs !== "undefined") apiPayload["prefs"] = prefs;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createRecovery(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			email: paramsOrFirst,
+			url: rest[0]
+		};
+		const email = params.email;
+		const url = params.url;
+		if (typeof email === "undefined") throw new AppwriteException("Missing required parameter: \"email\"");
+		if (typeof url === "undefined") throw new AppwriteException("Missing required parameter: \"url\"");
+		const apiPath = "/account/recovery";
+		const apiPayload = {};
+		if (typeof email !== "undefined") apiPayload["email"] = email;
+		if (typeof url !== "undefined") apiPayload["url"] = url;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateRecovery(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			secret: rest[0],
+			password: rest[1]
+		};
+		const userId = params.userId;
+		const secret = params.secret;
+		const password = params.password;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		if (typeof password === "undefined") throw new AppwriteException("Missing required parameter: \"password\"");
+		const apiPath = "/account/recovery";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		if (typeof password !== "undefined") apiPayload["password"] = password;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createRecoveryOTP(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			email: paramsOrFirst,
+			phrase: rest[0]
+		};
+		const email = params.email;
+		const phrase = params.phrase;
+		if (typeof email === "undefined") throw new AppwriteException("Missing required parameter: \"email\"");
+		const apiPath = "/account/recovery/otp";
+		const apiPayload = {};
+		if (typeof email !== "undefined") apiPayload["email"] = email;
+		if (typeof phrase !== "undefined") apiPayload["phrase"] = phrase;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateRecoveryOTP(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			tokenId: paramsOrFirst,
+			secret: rest[0],
+			password: rest[1]
+		};
+		const tokenId = params.tokenId;
+		const secret = params.secret;
+		const password = params.password;
+		if (typeof tokenId === "undefined") throw new AppwriteException("Missing required parameter: \"tokenId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		if (typeof password === "undefined") throw new AppwriteException("Missing required parameter: \"password\"");
+		const apiPath = "/account/recovery/otp";
+		const apiPayload = {};
+		if (typeof tokenId !== "undefined") apiPayload["tokenId"] = tokenId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		if (typeof password !== "undefined") apiPayload["password"] = password;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	listSessions(paramsOrFirst) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { total: paramsOrFirst };
+		const total = params.total;
+		const apiPath = "/account/sessions";
+		const apiPayload = {};
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "sessionList",
+			models: {
+				sessionList: {
+					defaults: {
+						total: 0,
+						sessions: []
+					},
+					properties: { sessions: { items: "session" } }
+				},
+				session: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					userId: "",
+					userName: "",
+					expire: "",
+					provider: "",
+					providerUid: "",
+					providerAccessToken: "",
+					providerAccessTokenExpiry: "",
+					providerRefreshToken: "",
+					ip: "",
+					osCode: "",
+					osName: "",
+					osVersion: "",
+					clientType: "",
+					clientCode: "",
+					clientName: "",
+					clientVersion: "",
+					clientEngine: "",
+					clientEngineVersion: "",
+					deviceName: "",
+					deviceBrand: "",
+					deviceModel: "",
+					countryCode: "",
+					countryName: "",
+					current: false,
+					factors: [],
+					secret: "",
+					mfaUpdatedAt: ""
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteSessions(paramsOrFirst) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { current: paramsOrFirst };
+		const current = params.current;
+		const apiPath = "/account/sessions";
+		const apiPayload = {};
+		if (typeof current !== "undefined") apiPayload["current"] = current;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	/**
+	* Use this endpoint to allow a new user to register an anonymous account in your project. This route will also create a new session for the user. To allow the new user to convert an anonymous account to a normal account, you need to update its [email and password](https://appwrite.io/docs/references/cloud/client-web/account#updateEmail) or create an [OAuth2 session](https://appwrite.io/docs/references/cloud/client-web/account#CreateOAuth2Session).
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.Session>}
+	*/
+	createAnonymousSession() {
+		const apiPath = "/account/sessions/anonymous";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createEmailPasswordSession(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			email: paramsOrFirst,
+			password: rest[0],
+			duration: rest[1]
+		};
+		const email = params.email;
+		const password = params.password;
+		const duration = params.duration;
+		if (typeof email === "undefined") throw new AppwriteException("Missing required parameter: \"email\"");
+		if (typeof password === "undefined") throw new AppwriteException("Missing required parameter: \"password\"");
+		const apiPath = "/account/sessions/email";
+		const apiPayload = {};
+		if (typeof email !== "undefined") apiPayload["email"] = email;
+		if (typeof password !== "undefined") apiPayload["password"] = password;
+		if (typeof duration !== "undefined") apiPayload["duration"] = duration;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createIdTokenSession(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && ("provider" in paramsOrFirst || "idToken" in paramsOrFirst || "nonce" in paramsOrFirst || "accessToken" in paramsOrFirst || "accessTokenExpiry" in paramsOrFirst || "name" in paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			provider: paramsOrFirst,
+			idToken: rest[0],
+			nonce: rest[1],
+			accessToken: rest[2],
+			accessTokenExpiry: rest[3],
+			name: rest[4]
+		};
+		const provider = params.provider;
+		const idToken = params.idToken;
+		const nonce = params.nonce;
+		const accessToken = params.accessToken;
+		const accessTokenExpiry = params.accessTokenExpiry;
+		const name = params.name;
+		if (typeof provider === "undefined") throw new AppwriteException("Missing required parameter: \"provider\"");
+		if (typeof idToken === "undefined") throw new AppwriteException("Missing required parameter: \"idToken\"");
+		const apiPath = "/account/sessions/id-token";
+		const apiPayload = {};
+		if (typeof provider !== "undefined") apiPayload["provider"] = provider;
+		if (typeof idToken !== "undefined") apiPayload["idToken"] = idToken;
+		if (typeof nonce !== "undefined") apiPayload["nonce"] = nonce;
+		if (typeof accessToken !== "undefined") apiPayload["accessToken"] = accessToken;
+		if (typeof accessTokenExpiry !== "undefined") apiPayload["accessTokenExpiry"] = accessTokenExpiry;
+		if (typeof name !== "undefined") apiPayload["name"] = name;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createLDAPSession(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			username: paramsOrFirst,
+			password: rest[0],
+			duration: rest[1]
+		};
+		const username = params.username;
+		const password = params.password;
+		const duration = params.duration;
+		if (typeof username === "undefined") throw new AppwriteException("Missing required parameter: \"username\"");
+		if (typeof password === "undefined") throw new AppwriteException("Missing required parameter: \"password\"");
+		const apiPath = "/account/sessions/ldap";
+		const apiPayload = {};
+		if (typeof username !== "undefined") apiPayload["username"] = username;
+		if (typeof password !== "undefined") apiPayload["password"] = password;
+		if (typeof duration !== "undefined") apiPayload["duration"] = duration;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateMagicURLSession(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			secret: rest[0]
+		};
+		const userId = params.userId;
+		const secret = params.secret;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		const apiPath = "/account/sessions/magic-url";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createOAuth2Session(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && ("provider" in paramsOrFirst || "success" in paramsOrFirst || "failure" in paramsOrFirst || "scopes" in paramsOrFirst || "state" in paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			provider: paramsOrFirst,
+			success: rest[0],
+			failure: rest[1],
+			scopes: rest[2],
+			state: rest[3]
+		};
+		const provider = params.provider;
+		const success = params.success;
+		const failure = params.failure;
+		const scopes = params.scopes;
+		const state = params.state;
+		if (typeof provider === "undefined") throw new AppwriteException("Missing required parameter: \"provider\"");
+		const apiPath = "/account/sessions/oauth2/{provider}".replace("{provider}", encodePath(provider));
+		const apiPayload = {};
+		if (typeof success !== "undefined") apiPayload["success"] = success;
+		if (typeof failure !== "undefined") apiPayload["failure"] = failure;
+		if (typeof scopes !== "undefined") apiPayload["scopes"] = scopes;
+		if (typeof state !== "undefined") apiPayload["state"] = state;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		apiPayload["project"] = this.client.config.project;
+		for (const [key, value] of Object.entries(Client.flatten(apiPayload))) uri.searchParams.append(key, value);
+		if (typeof window !== "undefined" && (window === null || window === void 0 ? void 0 : window.location)) {
+			window.location.href = uri.toString();
+			return;
+		} else return uri.toString();
+	}
+	updatePhoneSession(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			secret: rest[0]
+		};
+		const userId = params.userId;
+		const secret = params.secret;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		const apiPath = "/account/sessions/phone";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createSession(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			tokenId: paramsOrFirst,
+			secret: rest[0]
+		};
+		const tokenId = params.tokenId;
+		const secret = params.secret;
+		if (typeof tokenId === "undefined") throw new AppwriteException("Missing required parameter: \"tokenId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		const apiPath = "/account/sessions/token";
+		const apiPayload = {};
+		if (typeof tokenId !== "undefined") apiPayload["tokenId"] = tokenId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getSession(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { sessionId: paramsOrFirst };
+		const sessionId = params.sessionId;
+		if (typeof sessionId === "undefined" || sessionId === "") throw new AppwriteException("Missing required parameter: \"sessionId\"");
+		const apiPath = "/account/sessions/{sessionId}".replace("{sessionId}", encodePath(sessionId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateSession(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { sessionId: paramsOrFirst };
+		const sessionId = params.sessionId;
+		if (typeof sessionId === "undefined" || sessionId === "") throw new AppwriteException("Missing required parameter: \"sessionId\"");
+		const apiPath = "/account/sessions/{sessionId}".replace("{sessionId}", encodePath(sessionId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "session",
+			models: { session: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				expire: "",
+				provider: "",
+				providerUid: "",
+				providerAccessToken: "",
+				providerAccessTokenExpiry: "",
+				providerRefreshToken: "",
+				ip: "",
+				osCode: "",
+				osName: "",
+				osVersion: "",
+				clientType: "",
+				clientCode: "",
+				clientName: "",
+				clientVersion: "",
+				clientEngine: "",
+				clientEngineVersion: "",
+				deviceName: "",
+				deviceBrand: "",
+				deviceModel: "",
+				countryCode: "",
+				countryName: "",
+				current: false,
+				factors: [],
+				secret: "",
+				mfaUpdatedAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteSession(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { sessionId: paramsOrFirst };
+		const sessionId = params.sessionId;
+		if (typeof sessionId === "undefined" || sessionId === "") throw new AppwriteException("Missing required parameter: \"sessionId\"");
+		const apiPath = "/account/sessions/{sessionId}".replace("{sessionId}", encodePath(sessionId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	/**
+	* Block the currently logged in user account. Behind the scene, the user record is not deleted but permanently blocked from any access. To completely delete a user, use the Users API instead.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.User<Preferences>>}
+	*/
+	updateStatus() {
+		const apiPath = "/account/status";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "user",
+			models: {
+				user: {
+					defaults: {
+						$id: "",
+						$createdAt: "",
+						$updatedAt: "",
+						name: "",
+						registration: "",
+						status: true,
+						labels: [],
+						passwordUpdate: "",
+						email: "",
+						phone: "",
+						emailVerification: false,
+						phoneVerification: false,
+						mfa: false,
+						targets: [],
+						accessedAt: ""
+					},
+					properties: { targets: { items: "target" } }
+				},
+				target: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					userId: "",
+					providerType: "",
+					identifier: "",
+					expired: false
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createPushTarget(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			targetId: paramsOrFirst,
+			identifier: rest[0],
+			providerId: rest[1],
+			bundleId: rest[2],
+			environment: rest[3]
+		};
+		const targetId = params.targetId;
+		const identifier = params.identifier;
+		const providerId = params.providerId;
+		const bundleId = params.bundleId;
+		const environment = params.environment;
+		if (typeof targetId === "undefined") throw new AppwriteException("Missing required parameter: \"targetId\"");
+		if (typeof identifier === "undefined") throw new AppwriteException("Missing required parameter: \"identifier\"");
+		const apiPath = "/account/targets/push";
+		const apiPayload = {};
+		if (typeof targetId !== "undefined") apiPayload["targetId"] = targetId;
+		if (typeof identifier !== "undefined") apiPayload["identifier"] = identifier;
+		if (typeof providerId !== "undefined") apiPayload["providerId"] = providerId;
+		if (typeof bundleId !== "undefined") apiPayload["bundleId"] = bundleId;
+		if (typeof environment !== "undefined") apiPayload["environment"] = environment;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "target",
+			models: { target: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				name: "",
+				userId: "",
+				providerType: "",
+				identifier: "",
+				expired: false
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updatePushTarget(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			targetId: paramsOrFirst,
+			identifier: rest[0],
+			bundleId: rest[1],
+			environment: rest[2]
+		};
+		const targetId = params.targetId;
+		const identifier = params.identifier;
+		const bundleId = params.bundleId;
+		const environment = params.environment;
+		if (typeof targetId === "undefined" || targetId === "") throw new AppwriteException("Missing required parameter: \"targetId\"");
+		if (typeof identifier === "undefined") throw new AppwriteException("Missing required parameter: \"identifier\"");
+		const apiPath = "/account/targets/{targetId}/push".replace("{targetId}", encodePath(targetId));
+		const apiPayload = {};
+		if (typeof identifier !== "undefined") apiPayload["identifier"] = identifier;
+		if (typeof bundleId !== "undefined") apiPayload["bundleId"] = bundleId;
+		if (typeof environment !== "undefined") apiPayload["environment"] = environment;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "target",
+			models: { target: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				name: "",
+				userId: "",
+				providerType: "",
+				identifier: "",
+				expired: false
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deletePushTarget(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { targetId: paramsOrFirst };
+		const targetId = params.targetId;
+		if (typeof targetId === "undefined" || targetId === "") throw new AppwriteException("Missing required parameter: \"targetId\"");
+		const apiPath = "/account/targets/{targetId}/push".replace("{targetId}", encodePath(targetId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	createEmailToken(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			email: rest[0],
+			phrase: rest[1]
+		};
+		const userId = params.userId;
+		const email = params.email;
+		const phrase = params.phrase;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof email === "undefined") throw new AppwriteException("Missing required parameter: \"email\"");
+		const apiPath = "/account/tokens/email";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof email !== "undefined") apiPayload["email"] = email;
+		if (typeof phrase !== "undefined") apiPayload["phrase"] = phrase;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createMagicURLToken(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			email: rest[0],
+			url: rest[1],
+			phrase: rest[2]
+		};
+		const userId = params.userId;
+		const email = params.email;
+		const url = params.url;
+		const phrase = params.phrase;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof email === "undefined") throw new AppwriteException("Missing required parameter: \"email\"");
+		const apiPath = "/account/tokens/magic-url";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof email !== "undefined") apiPayload["email"] = email;
+		if (typeof url !== "undefined") apiPayload["url"] = url;
+		if (typeof phrase !== "undefined") apiPayload["phrase"] = phrase;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createOAuth2Token(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst) && ("provider" in paramsOrFirst || "success" in paramsOrFirst || "failure" in paramsOrFirst || "scopes" in paramsOrFirst || "state" in paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			provider: paramsOrFirst,
+			success: rest[0],
+			failure: rest[1],
+			scopes: rest[2],
+			state: rest[3]
+		};
+		const provider = params.provider;
+		const success = params.success;
+		const failure = params.failure;
+		const scopes = params.scopes;
+		const state = params.state;
+		if (typeof provider === "undefined") throw new AppwriteException("Missing required parameter: \"provider\"");
+		const apiPath = "/account/tokens/oauth2/{provider}".replace("{provider}", encodePath(provider));
+		const apiPayload = {};
+		if (typeof success !== "undefined") apiPayload["success"] = success;
+		if (typeof failure !== "undefined") apiPayload["failure"] = failure;
+		if (typeof scopes !== "undefined") apiPayload["scopes"] = scopes;
+		if (typeof state !== "undefined") apiPayload["state"] = state;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		apiPayload["project"] = this.client.config.project;
+		for (const [key, value] of Object.entries(Client.flatten(apiPayload))) uri.searchParams.append(key, value);
+		if (typeof window !== "undefined" && (window === null || window === void 0 ? void 0 : window.location)) {
+			window.location.href = uri.toString();
+			return;
+		} else return uri.toString();
+	}
+	/**
+	* Start signing in with a passkey. No email or user ID is needed: pass the returned `publicKey` options to `navigator.credentials.get()` and the user picks one of their passkeys. Then call [Update passkey token](/docs/references/cloud/client-web/account#updatePasskeyToken) with the credential to receive a token, and exchange it with [Create session](/docs/references/cloud/client-web/account#createSession). The challenge expires after 5 minutes.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.PasskeyChallenge>}
+	*/
+	createPasskeyToken() {
+		const apiPath = "/account/tokens/passkey";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "passkeyChallenge",
+			models: { passkeyChallenge: { defaults: {
+				$id: "",
+				$createdAt: "",
+				passkeyId: "",
+				expire: "",
+				publicKey: {}
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updatePasskeyToken(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			challengeId: paramsOrFirst,
+			credential: rest[0]
+		};
+		const challengeId = params.challengeId;
+		const credential = params.credential;
+		if (typeof challengeId === "undefined") throw new AppwriteException("Missing required parameter: \"challengeId\"");
+		if (typeof credential === "undefined") throw new AppwriteException("Missing required parameter: \"credential\"");
+		const apiPath = "/account/tokens/passkey";
+		const apiPayload = {};
+		if (typeof challengeId !== "undefined") apiPayload["challengeId"] = challengeId;
+		if (typeof credential !== "undefined") apiPayload["credential"] = credential;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "tokenSecret",
+			models: { tokenSecret: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createPhoneToken(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			phone: rest[0]
+		};
+		const userId = params.userId;
+		const phone = params.phone;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof phone === "undefined") throw new AppwriteException("Missing required parameter: \"phone\"");
+		const apiPath = "/account/tokens/phone";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof phone !== "undefined") apiPayload["phone"] = phone;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createEmailVerification(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { url: paramsOrFirst };
+		const url = params.url;
+		if (typeof url === "undefined") throw new AppwriteException("Missing required parameter: \"url\"");
+		const apiPath = "/account/verifications/email";
+		const apiPayload = {};
+		if (typeof url !== "undefined") apiPayload["url"] = url;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createVerification(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { url: paramsOrFirst };
+		const url = params.url;
+		if (typeof url === "undefined") throw new AppwriteException("Missing required parameter: \"url\"");
+		const apiPath = "/account/verifications/email";
+		const apiPayload = {};
+		if (typeof url !== "undefined") apiPayload["url"] = url;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateEmailVerification(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			secret: rest[0]
+		};
+		const userId = params.userId;
+		const secret = params.secret;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		const apiPath = "/account/verifications/email";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateVerification(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			secret: rest[0]
+		};
+		const userId = params.userId;
+		const secret = params.secret;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		const apiPath = "/account/verifications/email";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createEmailVerificationOTP(paramsOrFirst) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { phrase: paramsOrFirst };
+		const phrase = params.phrase;
+		const apiPath = "/account/verifications/email/otp";
+		const apiPayload = {};
+		if (typeof phrase !== "undefined") apiPayload["phrase"] = phrase;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateEmailVerificationOTP(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			secret: rest[0]
+		};
+		const userId = params.userId;
+		const secret = params.secret;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		const apiPath = "/account/verifications/email/otp";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	/**
+	* Use this endpoint to send a verification SMS to the currently logged in user. This endpoint is meant for use after updating a user's phone number using the [accountUpdatePhone](https://appwrite.io/docs/references/cloud/client-web/account#updatePhone) endpoint. Learn more about how to [complete the verification process](https://appwrite.io/docs/references/cloud/client-web/account#updatePhoneVerification). The verification code sent to the user's phone number is valid for 15 minutes.
+	*
+	* @throws {AppwriteException}
+	* @returns {Promise<Models.Token>}
+	*/
+	createPhoneVerification() {
+		const apiPath = "/account/verifications/phone";
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updatePhoneVerification(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			userId: paramsOrFirst,
+			secret: rest[0]
+		};
+		const userId = params.userId;
+		const secret = params.secret;
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		const apiPath = "/account/verifications/phone";
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "token",
+			models: { token: { defaults: {
+				$id: "",
+				$createdAt: "",
+				userId: "",
+				secret: "",
+				expire: "",
+				phrase: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+};
+// node_modules/appwrite/dist/esm/services/databases.js
+var Databases = class {
+	constructor(client) {
+		this.client = client;
+	}
+	listTransactions(paramsOrFirst, ...rest) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" && rest.length === 0 || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			queries: paramsOrFirst,
+			total: rest[0]
+		};
+		const queries = params.queries;
+		const total = params.total;
+		const apiPath = "/databases/transactions";
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "transactionList",
+			models: {
+				transactionList: {
+					defaults: {
+						total: 0,
+						transactions: []
+					},
+					properties: { transactions: { items: "transaction" } }
+				},
+				transaction: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					status: "pending",
+					operations: 0,
+					expiresAt: ""
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createTransaction(paramsOrFirst) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { ttl: paramsOrFirst };
+		const ttl = params.ttl;
+		const apiPath = "/databases/transactions";
+		const apiPayload = {};
+		if (typeof ttl !== "undefined") apiPayload["ttl"] = ttl;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "transaction",
+			models: { transaction: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				status: "pending",
+				operations: 0,
+				expiresAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getTransaction(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { transactionId: paramsOrFirst };
+		const transactionId = params.transactionId;
+		if (typeof transactionId === "undefined" || transactionId === "") throw new AppwriteException("Missing required parameter: \"transactionId\"");
+		const apiPath = "/databases/transactions/{transactionId}".replace("{transactionId}", encodePath(transactionId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "transaction",
+			models: { transaction: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				status: "pending",
+				operations: 0,
+				expiresAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateTransaction(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			transactionId: paramsOrFirst,
+			commit: rest[0],
+			rollback: rest[1]
+		};
+		const transactionId = params.transactionId;
+		const commit = params.commit;
+		const rollback = params.rollback;
+		if (typeof transactionId === "undefined" || transactionId === "") throw new AppwriteException("Missing required parameter: \"transactionId\"");
+		const apiPath = "/databases/transactions/{transactionId}".replace("{transactionId}", encodePath(transactionId));
+		const apiPayload = {};
+		if (typeof commit !== "undefined") apiPayload["commit"] = commit;
+		if (typeof rollback !== "undefined") apiPayload["rollback"] = rollback;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "transaction",
+			models: { transaction: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				status: "pending",
+				operations: 0,
+				expiresAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteTransaction(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { transactionId: paramsOrFirst };
+		const transactionId = params.transactionId;
+		if (typeof transactionId === "undefined" || transactionId === "") throw new AppwriteException("Missing required parameter: \"transactionId\"");
+		const apiPath = "/databases/transactions/{transactionId}".replace("{transactionId}", encodePath(transactionId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	createOperations(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			transactionId: paramsOrFirst,
+			operations: rest[0]
+		};
+		const transactionId = params.transactionId;
+		const operations = params.operations;
+		if (typeof transactionId === "undefined" || transactionId === "") throw new AppwriteException("Missing required parameter: \"transactionId\"");
+		const apiPath = "/databases/transactions/{transactionId}/operations".replace("{transactionId}", encodePath(transactionId));
+		const apiPayload = {};
+		if (typeof operations !== "undefined") apiPayload["operations"] = operations;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "transaction",
+			models: { transaction: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				status: "pending",
+				operations: 0,
+				expiresAt: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	listDocuments(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			databaseId: paramsOrFirst,
+			collectionId: rest[0],
+			queries: rest[1],
+			transactionId: rest[2],
+			total: rest[3],
+			ttl: rest[4]
+		};
+		const databaseId = params.databaseId;
+		const collectionId = params.collectionId;
+		const queries = params.queries;
+		const transactionId = params.transactionId;
+		const total = params.total;
+		const ttl = params.ttl;
+		if (typeof databaseId === "undefined" || databaseId === "") throw new AppwriteException("Missing required parameter: \"databaseId\"");
+		if (typeof collectionId === "undefined" || collectionId === "") throw new AppwriteException("Missing required parameter: \"collectionId\"");
+		const apiPath = "/databases/{databaseId}/collections/{collectionId}/documents".replace("{databaseId}", encodePath(databaseId)).replace("{collectionId}", encodePath(collectionId));
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof transactionId !== "undefined") apiPayload["transactionId"] = transactionId;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		if (typeof ttl !== "undefined") apiPayload["ttl"] = ttl;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "documentList",
+			models: {
+				documentList: {
+					defaults: {
+						total: 0,
+						documents: []
+					},
+					properties: { documents: { items: "document" } }
+				},
+				document: { defaults: {
+					$id: "",
+					$sequence: "",
+					$collectionId: "",
+					$databaseId: "",
+					$createdAt: "",
+					$updatedAt: "",
+					$permissions: []
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createDocument(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			databaseId: paramsOrFirst,
+			collectionId: rest[0],
+			documentId: rest[1],
+			data: rest[2],
+			permissions: rest[3],
+			transactionId: rest[4]
+		};
+		const databaseId = params.databaseId;
+		const collectionId = params.collectionId;
+		const documentId = params.documentId;
+		const data = params.data;
+		const permissions = params.permissions;
+		const transactionId = params.transactionId;
+		if (typeof databaseId === "undefined" || databaseId === "") throw new AppwriteException("Missing required parameter: \"databaseId\"");
+		if (typeof collectionId === "undefined" || collectionId === "") throw new AppwriteException("Missing required parameter: \"collectionId\"");
+		if (typeof documentId === "undefined") throw new AppwriteException("Missing required parameter: \"documentId\"");
+		if (typeof data === "undefined") throw new AppwriteException("Missing required parameter: \"data\"");
+		const apiPath = "/databases/{databaseId}/collections/{collectionId}/documents".replace("{databaseId}", encodePath(databaseId)).replace("{collectionId}", encodePath(collectionId));
+		const apiPayload = {};
+		if (typeof documentId !== "undefined") apiPayload["documentId"] = documentId;
+		if (typeof data !== "undefined") apiPayload["data"] = data;
+		if (typeof permissions !== "undefined") apiPayload["permissions"] = permissions;
+		if (typeof transactionId !== "undefined") apiPayload["transactionId"] = transactionId;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "document",
+			models: { document: { defaults: {
+				$id: "",
+				$sequence: "",
+				$collectionId: "",
+				$databaseId: "",
+				$createdAt: "",
+				$updatedAt: "",
+				$permissions: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createQuery(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			databaseId: paramsOrFirst,
+			collectionId: rest[0],
+			queries: rest[1],
+			transactionId: rest[2],
+			total: rest[3],
+			ttl: rest[4]
+		};
+		const databaseId = params.databaseId;
+		const collectionId = params.collectionId;
+		const queries = params.queries;
+		const transactionId = params.transactionId;
+		const total = params.total;
+		const ttl = params.ttl;
+		if (typeof databaseId === "undefined" || databaseId === "") throw new AppwriteException("Missing required parameter: \"databaseId\"");
+		if (typeof collectionId === "undefined" || collectionId === "") throw new AppwriteException("Missing required parameter: \"collectionId\"");
+		const apiPath = "/databases/{databaseId}/collections/{collectionId}/documents/query".replace("{databaseId}", encodePath(databaseId)).replace("{collectionId}", encodePath(collectionId));
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof transactionId !== "undefined") apiPayload["transactionId"] = transactionId;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		if (typeof ttl !== "undefined") apiPayload["ttl"] = ttl;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "documentList",
+			models: {
+				documentList: {
+					defaults: {
+						total: 0,
+						documents: []
+					},
+					properties: { documents: { items: "document" } }
+				},
+				document: { defaults: {
+					$id: "",
+					$sequence: "",
+					$collectionId: "",
+					$databaseId: "",
+					$createdAt: "",
+					$updatedAt: "",
+					$permissions: []
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getDocument(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			databaseId: paramsOrFirst,
+			collectionId: rest[0],
+			documentId: rest[1],
+			queries: rest[2],
+			transactionId: rest[3]
+		};
+		const databaseId = params.databaseId;
+		const collectionId = params.collectionId;
+		const documentId = params.documentId;
+		const queries = params.queries;
+		const transactionId = params.transactionId;
+		if (typeof databaseId === "undefined" || databaseId === "") throw new AppwriteException("Missing required parameter: \"databaseId\"");
+		if (typeof collectionId === "undefined" || collectionId === "") throw new AppwriteException("Missing required parameter: \"collectionId\"");
+		if (typeof documentId === "undefined" || documentId === "") throw new AppwriteException("Missing required parameter: \"documentId\"");
+		const apiPath = "/databases/{databaseId}/collections/{collectionId}/documents/{documentId}".replace("{databaseId}", encodePath(databaseId)).replace("{collectionId}", encodePath(collectionId)).replace("{documentId}", encodePath(documentId));
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof transactionId !== "undefined") apiPayload["transactionId"] = transactionId;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "document",
+			models: { document: { defaults: {
+				$id: "",
+				$sequence: "",
+				$collectionId: "",
+				$databaseId: "",
+				$createdAt: "",
+				$updatedAt: "",
+				$permissions: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	upsertDocument(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			databaseId: paramsOrFirst,
+			collectionId: rest[0],
+			documentId: rest[1],
+			data: rest[2],
+			permissions: rest[3],
+			transactionId: rest[4]
+		};
+		const databaseId = params.databaseId;
+		const collectionId = params.collectionId;
+		const documentId = params.documentId;
+		const data = params.data;
+		const permissions = params.permissions;
+		const transactionId = params.transactionId;
+		if (typeof databaseId === "undefined" || databaseId === "") throw new AppwriteException("Missing required parameter: \"databaseId\"");
+		if (typeof collectionId === "undefined" || collectionId === "") throw new AppwriteException("Missing required parameter: \"collectionId\"");
+		if (typeof documentId === "undefined" || documentId === "") throw new AppwriteException("Missing required parameter: \"documentId\"");
+		const apiPath = "/databases/{databaseId}/collections/{collectionId}/documents/{documentId}".replace("{databaseId}", encodePath(databaseId)).replace("{collectionId}", encodePath(collectionId)).replace("{documentId}", encodePath(documentId));
+		const apiPayload = {};
+		if (typeof data !== "undefined") apiPayload["data"] = data;
+		if (typeof permissions !== "undefined") apiPayload["permissions"] = permissions;
+		if (typeof transactionId !== "undefined") apiPayload["transactionId"] = transactionId;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "document",
+			models: { document: { defaults: {
+				$id: "",
+				$sequence: "",
+				$collectionId: "",
+				$databaseId: "",
+				$createdAt: "",
+				$updatedAt: "",
+				$permissions: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateDocument(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			databaseId: paramsOrFirst,
+			collectionId: rest[0],
+			documentId: rest[1],
+			data: rest[2],
+			permissions: rest[3],
+			transactionId: rest[4]
+		};
+		const databaseId = params.databaseId;
+		const collectionId = params.collectionId;
+		const documentId = params.documentId;
+		const data = params.data;
+		const permissions = params.permissions;
+		const transactionId = params.transactionId;
+		if (typeof databaseId === "undefined" || databaseId === "") throw new AppwriteException("Missing required parameter: \"databaseId\"");
+		if (typeof collectionId === "undefined" || collectionId === "") throw new AppwriteException("Missing required parameter: \"collectionId\"");
+		if (typeof documentId === "undefined" || documentId === "") throw new AppwriteException("Missing required parameter: \"documentId\"");
+		const apiPath = "/databases/{databaseId}/collections/{collectionId}/documents/{documentId}".replace("{databaseId}", encodePath(databaseId)).replace("{collectionId}", encodePath(collectionId)).replace("{documentId}", encodePath(documentId));
+		const apiPayload = {};
+		if (typeof data !== "undefined") apiPayload["data"] = data;
+		if (typeof permissions !== "undefined") apiPayload["permissions"] = permissions;
+		if (typeof transactionId !== "undefined") apiPayload["transactionId"] = transactionId;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "document",
+			models: { document: { defaults: {
+				$id: "",
+				$sequence: "",
+				$collectionId: "",
+				$databaseId: "",
+				$createdAt: "",
+				$updatedAt: "",
+				$permissions: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteDocument(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			databaseId: paramsOrFirst,
+			collectionId: rest[0],
+			documentId: rest[1],
+			transactionId: rest[2]
+		};
+		const databaseId = params.databaseId;
+		const collectionId = params.collectionId;
+		const documentId = params.documentId;
+		const transactionId = params.transactionId;
+		if (typeof databaseId === "undefined" || databaseId === "") throw new AppwriteException("Missing required parameter: \"databaseId\"");
+		if (typeof collectionId === "undefined" || collectionId === "") throw new AppwriteException("Missing required parameter: \"collectionId\"");
+		if (typeof documentId === "undefined" || documentId === "") throw new AppwriteException("Missing required parameter: \"documentId\"");
+		const apiPath = "/databases/{databaseId}/collections/{collectionId}/documents/{documentId}".replace("{databaseId}", encodePath(databaseId)).replace("{collectionId}", encodePath(collectionId)).replace("{documentId}", encodePath(documentId));
+		const apiPayload = {};
+		if (typeof transactionId !== "undefined") apiPayload["transactionId"] = transactionId;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	decrementDocumentAttribute(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			databaseId: paramsOrFirst,
+			collectionId: rest[0],
+			documentId: rest[1],
+			attribute: rest[2],
+			value: rest[3],
+			min: rest[4],
+			transactionId: rest[5]
+		};
+		const databaseId = params.databaseId;
+		const collectionId = params.collectionId;
+		const documentId = params.documentId;
+		const attribute = params.attribute;
+		const value = params.value;
+		const min = params.min;
+		const transactionId = params.transactionId;
+		if (typeof databaseId === "undefined" || databaseId === "") throw new AppwriteException("Missing required parameter: \"databaseId\"");
+		if (typeof collectionId === "undefined" || collectionId === "") throw new AppwriteException("Missing required parameter: \"collectionId\"");
+		if (typeof documentId === "undefined" || documentId === "") throw new AppwriteException("Missing required parameter: \"documentId\"");
+		if (typeof attribute === "undefined" || attribute === "") throw new AppwriteException("Missing required parameter: \"attribute\"");
+		const apiPath = "/databases/{databaseId}/collections/{collectionId}/documents/{documentId}/{attribute}/decrement".replace("{databaseId}", encodePath(databaseId)).replace("{collectionId}", encodePath(collectionId)).replace("{documentId}", encodePath(documentId)).replace("{attribute}", encodePath(attribute));
+		const apiPayload = {};
+		if (typeof value !== "undefined") apiPayload["value"] = value;
+		if (typeof min !== "undefined") apiPayload["min"] = min;
+		if (typeof transactionId !== "undefined") apiPayload["transactionId"] = transactionId;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "document",
+			models: { document: { defaults: {
+				$id: "",
+				$sequence: "",
+				$collectionId: "",
+				$databaseId: "",
+				$createdAt: "",
+				$updatedAt: "",
+				$permissions: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	incrementDocumentAttribute(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			databaseId: paramsOrFirst,
+			collectionId: rest[0],
+			documentId: rest[1],
+			attribute: rest[2],
+			value: rest[3],
+			max: rest[4],
+			transactionId: rest[5]
+		};
+		const databaseId = params.databaseId;
+		const collectionId = params.collectionId;
+		const documentId = params.documentId;
+		const attribute = params.attribute;
+		const value = params.value;
+		const max = params.max;
+		const transactionId = params.transactionId;
+		if (typeof databaseId === "undefined" || databaseId === "") throw new AppwriteException("Missing required parameter: \"databaseId\"");
+		if (typeof collectionId === "undefined" || collectionId === "") throw new AppwriteException("Missing required parameter: \"collectionId\"");
+		if (typeof documentId === "undefined" || documentId === "") throw new AppwriteException("Missing required parameter: \"documentId\"");
+		if (typeof attribute === "undefined" || attribute === "") throw new AppwriteException("Missing required parameter: \"attribute\"");
+		const apiPath = "/databases/{databaseId}/collections/{collectionId}/documents/{documentId}/{attribute}/increment".replace("{databaseId}", encodePath(databaseId)).replace("{collectionId}", encodePath(collectionId)).replace("{documentId}", encodePath(documentId)).replace("{attribute}", encodePath(attribute));
+		const apiPayload = {};
+		if (typeof value !== "undefined") apiPayload["value"] = value;
+		if (typeof max !== "undefined") apiPayload["max"] = max;
+		if (typeof transactionId !== "undefined") apiPayload["transactionId"] = transactionId;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "document",
+			models: { document: { defaults: {
+				$id: "",
+				$sequence: "",
+				$collectionId: "",
+				$databaseId: "",
+				$createdAt: "",
+				$updatedAt: "",
+				$permissions: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+};
+// node_modules/appwrite/dist/esm/services/teams.js
+var Teams = class {
+	constructor(client) {
+		this.client = client;
+	}
+	list(paramsOrFirst, ...rest) {
+		let params;
+		if (typeof paramsOrFirst === "undefined" && rest.length === 0 || paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			queries: paramsOrFirst,
+			search: rest[0],
+			total: rest[1]
+		};
+		const queries = params.queries;
+		const search = params.search;
+		const total = params.total;
+		const apiPath = "/teams";
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof search !== "undefined") apiPayload["search"] = search;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "teamList",
+			models: {
+				teamList: {
+					defaults: {
+						total: 0,
+						teams: []
+					},
+					properties: { teams: { items: "team" } }
+				},
+				team: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					name: "",
+					total: 0
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	create(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			name: rest[0],
+			roles: rest[1]
+		};
+		const teamId = params.teamId;
+		const name = params.name;
+		const roles = params.roles;
+		if (typeof teamId === "undefined") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof name === "undefined") throw new AppwriteException("Missing required parameter: \"name\"");
+		const apiPath = "/teams";
+		const apiPayload = {};
+		if (typeof teamId !== "undefined") apiPayload["teamId"] = teamId;
+		if (typeof name !== "undefined") apiPayload["name"] = name;
+		if (typeof roles !== "undefined") apiPayload["roles"] = roles;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "team",
+			models: { team: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				name: "",
+				total: 0
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	get(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { teamId: paramsOrFirst };
+		const teamId = params.teamId;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		const apiPath = "/teams/{teamId}".replace("{teamId}", encodePath(teamId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "team",
+			models: { team: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				name: "",
+				total: 0
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateName(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			name: rest[0]
+		};
+		const teamId = params.teamId;
+		const name = params.name;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof name === "undefined") throw new AppwriteException("Missing required parameter: \"name\"");
+		const apiPath = "/teams/{teamId}".replace("{teamId}", encodePath(teamId));
+		const apiPayload = {};
+		if (typeof name !== "undefined") apiPayload["name"] = name;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "team",
+			models: { team: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				name: "",
+				total: 0
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	delete(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { teamId: paramsOrFirst };
+		const teamId = params.teamId;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		const apiPath = "/teams/{teamId}".replace("{teamId}", encodePath(teamId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	listInstallations(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			queries: rest[0],
+			total: rest[1]
+		};
+		const teamId = params.teamId;
+		const queries = params.queries;
+		const total = params.total;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		const apiPath = "/teams/{teamId}/installations".replace("{teamId}", encodePath(teamId));
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "appInstallationList",
+			models: {
+				appInstallationList: {
+					defaults: {
+						total: 0,
+						installations: []
+					},
+					properties: { installations: { items: "appInstallation" } }
+				},
+				appInstallation: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					appId: "",
+					teamId: "",
+					scopes: [],
+					authorizationDetails: [],
+					createdById: "",
+					createdByName: ""
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createInstallation(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			appId: rest[0],
+			authorizationDetails: rest[1]
+		};
+		const teamId = params.teamId;
+		const appId = params.appId;
+		const authorizationDetails = params.authorizationDetails;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof appId === "undefined") throw new AppwriteException("Missing required parameter: \"appId\"");
+		const apiPath = "/teams/{teamId}/installations".replace("{teamId}", encodePath(teamId));
+		const apiPayload = {};
+		if (typeof appId !== "undefined") apiPayload["appId"] = appId;
+		if (typeof authorizationDetails !== "undefined") apiPayload["authorizationDetails"] = authorizationDetails;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "appInstallation",
+			models: { appInstallation: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				appId: "",
+				teamId: "",
+				scopes: [],
+				authorizationDetails: [],
+				createdById: "",
+				createdByName: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getInstallation(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			installationId: rest[0]
+		};
+		const teamId = params.teamId;
+		const installationId = params.installationId;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof installationId === "undefined" || installationId === "") throw new AppwriteException("Missing required parameter: \"installationId\"");
+		const apiPath = "/teams/{teamId}/installations/{installationId}".replace("{teamId}", encodePath(teamId)).replace("{installationId}", encodePath(installationId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "appInstallation",
+			models: { appInstallation: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				appId: "",
+				teamId: "",
+				scopes: [],
+				authorizationDetails: [],
+				createdById: "",
+				createdByName: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateInstallation(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			installationId: rest[0],
+			authorizationDetails: rest[1]
+		};
+		const teamId = params.teamId;
+		const installationId = params.installationId;
+		const authorizationDetails = params.authorizationDetails;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof installationId === "undefined" || installationId === "") throw new AppwriteException("Missing required parameter: \"installationId\"");
+		const apiPath = "/teams/{teamId}/installations/{installationId}".replace("{teamId}", encodePath(teamId)).replace("{installationId}", encodePath(installationId));
+		const apiPayload = {};
+		if (typeof authorizationDetails !== "undefined") apiPayload["authorizationDetails"] = authorizationDetails;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("put", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "appInstallation",
+			models: { appInstallation: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				appId: "",
+				teamId: "",
+				scopes: [],
+				authorizationDetails: [],
+				createdById: "",
+				createdByName: ""
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteInstallation(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			installationId: rest[0]
+		};
+		const teamId = params.teamId;
+		const installationId = params.installationId;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof installationId === "undefined" || installationId === "") throw new AppwriteException("Missing required parameter: \"installationId\"");
+		const apiPath = "/teams/{teamId}/installations/{installationId}".replace("{teamId}", encodePath(teamId)).replace("{installationId}", encodePath(installationId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	listMemberships(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			queries: rest[0],
+			search: rest[1],
+			total: rest[2]
+		};
+		const teamId = params.teamId;
+		const queries = params.queries;
+		const search = params.search;
+		const total = params.total;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		const apiPath = "/teams/{teamId}/memberships".replace("{teamId}", encodePath(teamId));
+		const apiPayload = {};
+		if (typeof queries !== "undefined") apiPayload["queries"] = queries;
+		if (typeof search !== "undefined") apiPayload["search"] = search;
+		if (typeof total !== "undefined") apiPayload["total"] = total;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "membershipList",
+			models: {
+				membershipList: {
+					defaults: {
+						total: 0,
+						memberships: []
+					},
+					properties: { memberships: { items: "membership" } }
+				},
+				membership: { defaults: {
+					$id: "",
+					$createdAt: "",
+					$updatedAt: "",
+					userId: "",
+					userName: "",
+					userEmail: "",
+					userPhone: "",
+					teamId: "",
+					teamName: "",
+					invited: "",
+					joined: "",
+					confirm: false,
+					mfa: false,
+					userAccessedAt: "",
+					roles: []
+				} }
+			}
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	createMembership(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			roles: rest[0],
+			email: rest[1],
+			userId: rest[2],
+			phone: rest[3],
+			url: rest[4],
+			name: rest[5],
+			membershipId: rest[6]
+		};
+		const teamId = params.teamId;
+		const roles = params.roles;
+		const email = params.email;
+		const userId = params.userId;
+		const phone = params.phone;
+		const url = params.url;
+		const name = params.name;
+		const membershipId = params.membershipId;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof roles === "undefined") throw new AppwriteException("Missing required parameter: \"roles\"");
+		const apiPath = "/teams/{teamId}/memberships".replace("{teamId}", encodePath(teamId));
+		const apiPayload = {};
+		if (typeof email !== "undefined") apiPayload["email"] = email;
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof phone !== "undefined") apiPayload["phone"] = phone;
+		if (typeof roles !== "undefined") apiPayload["roles"] = roles;
+		if (typeof url !== "undefined") apiPayload["url"] = url;
+		if (typeof name !== "undefined") apiPayload["name"] = name;
+		if (typeof membershipId !== "undefined") apiPayload["membershipId"] = membershipId;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("post", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "membership",
+			models: { membership: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				userEmail: "",
+				userPhone: "",
+				teamId: "",
+				teamName: "",
+				invited: "",
+				joined: "",
+				confirm: false,
+				mfa: false,
+				userAccessedAt: "",
+				roles: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getMembership(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			membershipId: rest[0]
+		};
+		const teamId = params.teamId;
+		const membershipId = params.membershipId;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof membershipId === "undefined" || membershipId === "") throw new AppwriteException("Missing required parameter: \"membershipId\"");
+		const apiPath = "/teams/{teamId}/memberships/{membershipId}".replace("{teamId}", encodePath(teamId)).replace("{membershipId}", encodePath(membershipId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		const request = this.client.call("get", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "membership",
+			models: { membership: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				userEmail: "",
+				userPhone: "",
+				teamId: "",
+				teamName: "",
+				invited: "",
+				joined: "",
+				confirm: false,
+				mfa: false,
+				userAccessedAt: "",
+				roles: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	updateMembership(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			membershipId: rest[0],
+			roles: rest[1]
+		};
+		const teamId = params.teamId;
+		const membershipId = params.membershipId;
+		const roles = params.roles;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof membershipId === "undefined" || membershipId === "") throw new AppwriteException("Missing required parameter: \"membershipId\"");
+		if (typeof roles === "undefined") throw new AppwriteException("Missing required parameter: \"roles\"");
+		const apiPath = "/teams/{teamId}/memberships/{membershipId}".replace("{teamId}", encodePath(teamId)).replace("{membershipId}", encodePath(membershipId));
+		const apiPayload = {};
+		if (typeof roles !== "undefined") apiPayload["roles"] = roles;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "membership",
+			models: { membership: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				userEmail: "",
+				userPhone: "",
+				teamId: "",
+				teamName: "",
+				invited: "",
+				joined: "",
+				confirm: false,
+				mfa: false,
+				userAccessedAt: "",
+				roles: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	deleteMembership(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			membershipId: rest[0]
+		};
+		const teamId = params.teamId;
+		const membershipId = params.membershipId;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof membershipId === "undefined" || membershipId === "") throw new AppwriteException("Missing required parameter: \"membershipId\"");
+		const apiPath = "/teams/{teamId}/memberships/{membershipId}".replace("{teamId}", encodePath(teamId)).replace("{membershipId}", encodePath(membershipId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("delete", uri, apiHeaders, apiPayload);
+	}
+	updateMembershipStatus(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			membershipId: rest[0],
+			userId: rest[1],
+			secret: rest[2]
+		};
+		const teamId = params.teamId;
+		const membershipId = params.membershipId;
+		const userId = params.userId;
+		const secret = params.secret;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof membershipId === "undefined" || membershipId === "") throw new AppwriteException("Missing required parameter: \"membershipId\"");
+		if (typeof userId === "undefined") throw new AppwriteException("Missing required parameter: \"userId\"");
+		if (typeof secret === "undefined") throw new AppwriteException("Missing required parameter: \"secret\"");
+		const apiPath = "/teams/{teamId}/memberships/{membershipId}/status".replace("{teamId}", encodePath(teamId)).replace("{membershipId}", encodePath(membershipId));
+		const apiPayload = {};
+		if (typeof userId !== "undefined") apiPayload["userId"] = userId;
+		if (typeof secret !== "undefined") apiPayload["secret"] = secret;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		const request = this.client.call("patch", uri, apiHeaders, apiPayload);
+		const defaults = {
+			root: "membership",
+			models: { membership: { defaults: {
+				$id: "",
+				$createdAt: "",
+				$updatedAt: "",
+				userId: "",
+				userName: "",
+				userEmail: "",
+				userPhone: "",
+				teamId: "",
+				teamName: "",
+				invited: "",
+				joined: "",
+				confirm: false,
+				mfa: false,
+				userAccessedAt: "",
+				roles: []
+			} } }
+		};
+		return request.then((response) => applyDefaults(response, defaults));
+	}
+	getPrefs(paramsOrFirst) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = { teamId: paramsOrFirst };
+		const teamId = params.teamId;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		const apiPath = "/teams/{teamId}/prefs".replace("{teamId}", encodePath(teamId));
+		const apiPayload = {};
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			accept: "application/json"
+		};
+		return this.client.call("get", uri, apiHeaders, apiPayload);
+	}
+	updatePrefs(paramsOrFirst, ...rest) {
+		let params;
+		if (paramsOrFirst && typeof paramsOrFirst === "object" && !Array.isArray(paramsOrFirst)) params = paramsOrFirst || {};
+		else params = {
+			teamId: paramsOrFirst,
+			prefs: rest[0]
+		};
+		const teamId = params.teamId;
+		const prefs = params.prefs;
+		if (typeof teamId === "undefined" || teamId === "") throw new AppwriteException("Missing required parameter: \"teamId\"");
+		if (typeof prefs === "undefined") throw new AppwriteException("Missing required parameter: \"prefs\"");
+		const apiPath = "/teams/{teamId}/prefs".replace("{teamId}", encodePath(teamId));
+		const apiPayload = {};
+		if (typeof prefs !== "undefined") apiPayload["prefs"] = prefs;
+		const uri = new URL(this.client.config.endpoint + apiPath);
+		const apiHeaders = {
+			"X-Appwrite-Project": this.client.config.project,
+			"content-type": "application/json",
+			accept: "application/json"
+		};
+		return this.client.call("put", uri, apiHeaders, apiPayload);
+	}
+};
+// src/website/appwrite.ts
+var endpoint = "https://sgp.cloud.appwrite.io/v1".trim().replace(/\/+$/, "");
+var projectId = "6b27c21f000868e9a7bc".trim();
+var APPWRITE_DATABASE_ID = "6b27c2cb0008f0845006".trim();
+var APPWRITE_COLLECTIONS = {
+	releases: "releases",
+	news: "news",
+	status: "site_status"
+};
+var APPWRITE_STATUS_DOC_ID = "status";
+var APPWRITE_ADMIN_TEAM_ID = "admins";
+function isAppwriteConfigured() {
+	return Boolean(endpoint && projectId);
+}
+var client = new Client();
+if (isAppwriteConfigured()) client.setEndpoint(endpoint).setProject(projectId);
+var appwriteAccount = isAppwriteConfigured() ? new Account(client) : null;
+var appwriteDatabases = isAppwriteConfigured() ? new Databases(client) : null;
+var appwriteTeams = isAppwriteConfigured() ? new Teams(client) : null;
+function getFriendlyAppwriteError(error, fallback) {
+	const raw = error instanceof Error ? error.message : typeof error === "object" && error !== null && "message" in error ? String(error.message) : String(error);
+	const lower = raw.toLowerCase();
+	if (lower.includes("invalid credentials") || lower.includes("invalid `email`") || lower.includes("invalid `password`")) return "ایمیل یا رمز عبور نادرست است.";
+	if (lower.includes("user with the same") || lower.includes("already exists")) return "حسابی با این ایمیل قبلاً ثبت شده است. از تب ورود استفاده کن.";
+	if (lower.includes("password must be between")) return "رمز عبور باید حداقل ۸ کاراکتر باشد.";
+	if (lower.includes("not authorized") || lower.includes("unauthorized") || lower.includes("missing scope")) return "این حساب دسترسی مدیر ندارد. در Appwrite برچسب (Label) با نام admin یا عضویت تیم admins را برای حساب خود اضافه کن.";
+	if (lower.includes("collection with the requested id could not be found")) return "کالکشن مورد نظر در Appwrite هنوز ساخته نشده است. فایل راهنمای appwrite/SETUP-FA.md را دنبال کن.";
+	if (lower.includes("database with the requested id could not be found")) return `دیتابیس ${APPWRITE_DATABASE_ID} در Appwrite پیدا نشد.`;
+	if (lower.includes("failed to fetch") || lower.includes("network")) return "اتصال به سرور Appwrite برقرار نشد. آدرس Endpoint و پلتفرم مجاز (Web Platform) را در کنسول Appwrite بررسی کن.";
+	if (lower.includes("too many requests") || lower.includes("rate limit")) return "تعداد درخواست‌ها زیاد است؛ کمی صبر کن و دوباره تلاش کن.";
+	if (raw && fallback) return `${fallback} (${raw})`;
+	return fallback || raw;
+}
 // node_modules/lucide-react/dist/esm/shared/src/utils.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 /**
@@ -11702,6 +19395,16 @@ var ShieldCheck = createLucideIcon("shield-check", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Shield = createLucideIcon("shield", [["path", {
+	d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+	key: "oel41y"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Trash2 = createLucideIcon("trash-2", [
 	["path", {
 		d: "M10 11v6",
@@ -11774,4 +19477,4 @@ var require_react_jsx_runtime_production = /* @__PURE__ */ __commonJSMin(((expor
 var require_jsx_runtime = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	module.exports = require_react_jsx_runtime_production();
 }));
-export { Plus as a, Cpu as c, ArrowRight as d, createLucideIcon as f, __toESM as h, ShieldCheck as i, Copy as l, require_react as m, X as n, Layers as o, require_client as p, Trash2 as r, Download as s, require_jsx_runtime as t, Check as u };
+export { ID as C, __toESM as D, require_react as E, isAppwriteConfigured as S, require_client as T, APPWRITE_STATUS_DOC_ID as _, ShieldCheck as a, appwriteTeams as b, Download as c, Check as d, ArrowRight as f, APPWRITE_DATABASE_ID as g, APPWRITE_COLLECTIONS as h, Shield as i, Cpu as l, APPWRITE_ADMIN_TEAM_ID as m, X as n, Plus as o, createLucideIcon as p, Trash2 as r, Layers as s, require_jsx_runtime as t, Copy as u, appwriteAccount as v, Query as w, getFriendlyAppwriteError as x, appwriteDatabases as y };

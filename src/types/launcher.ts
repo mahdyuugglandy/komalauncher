@@ -9,7 +9,7 @@ export type NavSectionId =
   | 'shader-packs'
   | 'worlds'
   | 'servers'
-  | 'skins'
+  | 'clothes'
   | 'accounts'
   | 'java-manager'
   | 'downloads'
@@ -19,7 +19,7 @@ export type NavSectionId =
 
 export type LoaderType = 'Vanilla' | 'Fabric' | 'Forge' | 'NeoForge' | 'Quilt';
 
-export type VersionType = 'release' | 'snapshot' | 'old_beta' | 'old_alpha' | 'rc';
+export type VersionType = 'custom' | 'release' | 'snapshot' | 'old_beta' | 'old_alpha' | 'rc';
 
 export interface MinecraftVersionItem {
   id: string;
@@ -27,6 +27,11 @@ export interface MinecraftVersionItem {
   releaseTime: string;
   url?: string;
   installed?: boolean;
+  displayName?: string;
+  baseVersion?: string;
+  loader?: LoaderType;
+  loaderVersion?: string;
+  custom?: boolean;
 }
 
 export interface Installation {
@@ -216,4 +221,100 @@ export interface LauncherSettings {
   updateManifestUrl?: string;
   updateStatusUrl?: string;
   developerMode?: boolean;
+}
+
+export type CosmeticCategory = 'skin' | 'capes' | 'glasses' | 'hats' | 'back' | 'other';
+
+export type CosmeticAttachment =
+  | 'head'
+  | 'face'
+  | 'body'
+  | 'back'
+  | 'rightShoulder'
+  | 'leftShoulder'
+  | 'world';
+
+export interface CosmeticTransform {
+  posX: number;
+  posY: number;
+  posZ: number;
+  rotX: number;
+  rotY: number;
+  rotZ: number;
+  scale: number;
+}
+
+export type CosmeticGeometryKey =
+  | 'cape_plain'
+  | 'cape_animated'
+  | 'glasses_visor'
+  | 'glasses_cyber'
+  | 'glasses_aviator'
+  | 'glasses_pixel'
+  | 'glasses_round'
+  | 'glasses_holo'
+  | 'hat_crown'
+  | 'hat_helmet'
+  | 'hat_beanie'
+  | 'hat_cap'
+  | 'hat_halo'
+  | 'hat_wizard'
+  | 'back_wings_void'
+  | 'back_wings_angel'
+  | 'back_jetpack'
+  | 'back_backpack'
+  | 'back_crystal_mantle'
+  | 'back_holo_ring'
+  | 'other_crystal'
+  | 'other_robot'
+  | 'other_slime'
+  | 'other_raven'
+  | 'other_orbs'
+  | 'custom_glb';
+
+export interface CosmeticItem {
+  id: string;
+  name: string;
+  category: Exclude<CosmeticCategory, 'skin'>;
+  description: string;
+  geometryKey: CosmeticGeometryKey;
+  attachment: CosmeticAttachment;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  supportsColor: boolean;
+  animated?: boolean;
+  custom?: boolean;
+  privateAsset?: boolean;
+  modelDataUrl?: string;
+  modelFormat?: 'glb' | 'gltf';
+  textureDataUrl?: string;
+  defaultTransform: CosmeticTransform;
+  tags: string[];
+  addedAt: string;
+}
+
+export interface EquippedCosmetic {
+  itemId: string;
+  category: Exclude<CosmeticCategory, 'skin'>;
+  attachment: CosmeticAttachment;
+  primaryColor?: string;
+  secondaryColor?: string;
+  accentColor?: string;
+  transform: CosmeticTransform;
+}
+
+export interface CosmeticProfile {
+  playerUuid: string;
+  username: string;
+  selectedSkinId: string;
+  skinModel: 'Classic' | 'Slim';
+  capeId: string | null;
+  capeColor?: string;
+  capeTextureDataUrl?: string;
+  equipped: Partial<Record<Exclude<CosmeticCategory, 'skin'>, EquippedCosmetic>>;
+  customAssets: CosmeticItem[];
+  recentItemIds: string[];
+  updatedAt: string;
+  syncStatus?: 'local' | 'synced' | 'offline';
 }
