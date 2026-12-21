@@ -9,8 +9,10 @@ import {
   loadSavedGitHubSession,
   type GitHubSession,
 } from './githubCms';
+import { clearStoreAuthCache } from './storeApi';
 import { WebsiteLayout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
+import { StorePage } from './pages/StorePage';
 import { DownloadPage } from './pages/DownloadPage';
 import { NewsDetailPage, NewsPage } from './pages/NewsPage';
 import { AuthPage } from './pages/AuthPage';
@@ -21,6 +23,10 @@ import type { LauncherRelease, NewsArticle, WebUser, WebsiteRoute } from './type
 function parseHashRoute(): WebsiteRoute {
   const raw = window.location.hash.replace(/^#\/?/, '').trim();
   if (!raw || raw === '/') return { page: 'home' };
+  if (raw === 'store') return { page: 'store' };
+  if (raw.startsWith('store/')) {
+    return { page: 'store', productId: decodeURIComponent(raw.slice(6)) };
+  }
   if (raw === 'download') return { page: 'download' };
   if (raw === 'news') return { page: 'news' };
   if (raw.startsWith('news/')) {
@@ -29,7 +35,9 @@ function parseHashRoute(): WebsiteRoute {
   if (raw === 'login') return { page: 'auth', mode: 'login' };
   if (raw === 'register') return { page: 'auth', mode: 'register' };
   if (raw === 'forgot') return { page: 'auth', mode: 'forgot' };
-  if (raw === 'dashboard') return { page: 'dashboard' };
+  if (raw === 'dashboard') return { page: 'dashboard', tab: 'profile' };
+  if (raw === 'dashboard/inventory') return { page: 'dashboard', tab: 'inventory' };
+  if (raw === 'dashboard/minecraft') return { page: 'dashboard', tab: 'minecraft' };
   if (raw === 'admin') return { page: 'admin' };
   return { page: 'home' };
 }
@@ -38,6 +46,8 @@ function routeToHash(route: WebsiteRoute): string {
   switch (route.page) {
     case 'home':
       return '#/';
+    case 'store':
+      return route.productId ? `#/store/${encodeURIComponent(route.productId)}` : '#/store';
     case 'download':
       return '#/download';
     case 'news':
@@ -47,6 +57,8 @@ function routeToHash(route: WebsiteRoute): string {
     case 'auth':
       return `#/${route.mode || 'login'}`;
     case 'dashboard':
+      if (route.tab === 'inventory') return '#/dashboard/inventory';
+      if (route.tab === 'minecraft') return '#/dashboard/minecraft';
       return '#/dashboard';
     case 'admin':
       return '#/admin';
@@ -64,6 +76,7 @@ export default function WebsiteApp() {
   const [apiToken, setApiToken] = useState<string | null>(null);
   const [user, setUser] = useState<WebUser | null>(() => loadSavedGitHubSession()?.user || null);
   const [authReady, setAuthReady] = useState(() => !isAppwriteConfigured());
+  const [pendingProductId, setPendingProductId] = useState<string | null>(null);
 
   const loadPublicData = useCallback(async (activeGhSession?: GitHubSession | null) => {
     const session = activeGhSession !== undefined ? activeGhSession : ghSession;
@@ -133,9 +146,36 @@ export default function WebsiteApp() {
     }
   }, []);
 
+  const handleRequireLoginForProduct = useCallback(
+    (productId: string) => {
+      setPendingProductId(productId);
+      navigate({ page: 'auth', mode: 'login' });
+    },
+    [navigate]
+  );
+
+  const returnToPendingOr = useCallback(
+    (fallback: WebsiteRoute) => {
+      if (pendingProductId) {
+        const id = pendingProductId;
+        setPendingProductId(null);
+        navigate({ page: 'store', productId: id });
+        return;
+      }
+      navigate(fallback);
+    },
+    [pendingProductId, navigate]
+  );
+
   const handleAppwriteAuth = (nextUser: WebUser) => {
+    clearStoreAuthCache();
     setUser(nextUser);
     void loadPublicData(null);
+    if (pendingProductId) {
+      const id = pendingProductId;
+      setPendingProductId(null);
+      navigate({ page: 'store', productId: id });
+    }
   };
 
   const handleGitHubLogin = (session: GitHubSession) => {
@@ -145,11 +185,16 @@ export default function WebsiteApp() {
   };
 
   const handleApiLogin = (token: string, nextUser: WebUser) => {
+    clearStoreAuthCache();
     setApiToken(token);
     setUser(nextUser);
+    if (pendingProductId) {
+      returnToPendingOr({ page: 'dashboard', tab: 'profile' });
+    }
   };
 
   const handleLogout = async () => {
+    clearStoreAuthCache();
     if (user?.provider === 'appwrite') {
       await signOutAppwrite();
     }
@@ -162,6 +207,7 @@ export default function WebsiteApp() {
       setApiToken(null);
     }
     setUser(null);
+    setPendingProductId(null);
     navigate({ page: 'home' });
   };
 
@@ -175,10 +221,11 @@ export default function WebsiteApp() {
 
   const renderAdminOrAuth = () => {
     if (!authReady) return renderLoading();
-    if (user?.provider === 'appwrite' || ghSession) {
+    if (user?.provider === 'appwrite' || user?.provider === 'api' || ghSession) {
       return (
         <AdminPage
           currentUser={user || ghSession!.user}
+          apiToken={apiToken}
           ghSession={user?.provider === 'github' ? ghSession : null}
           news={news}
           releases={releases}
@@ -212,6 +259,16 @@ export default function WebsiteApp() {
     switch (route.page) {
       case 'home':
         return <HomePage latestRelease={latestRelease} news={news} onNavigate={navigate} />;
+      case 'store':
+        return (
+          <StorePage
+            user={user}
+            apiToken={apiToken}
+            initialProductId={route.productId || null}
+            onNavigate={navigate}
+            onRequireLogin={handleRequireLoginForProduct}
+          />
+        );
       case 'download':
         return <DownloadPage releases={releases} source={releasesSource} />;
       case 'news':
@@ -225,6 +282,7 @@ export default function WebsiteApp() {
           return (
             <DashboardPage
               user={user}
+              apiToken={apiToken}
               repo={ghSession?.repo || null}
               news={news}
               onUserUpdated={setUser}
@@ -258,6 +316,8 @@ export default function WebsiteApp() {
         return (
           <DashboardPage
             user={user}
+            apiToken={apiToken}
+            initialTab={route.tab || 'profile'}
             repo={ghSession?.repo || null}
             news={news}
             onUserUpdated={setUser}

@@ -61,6 +61,13 @@ export function WebsiteLayout({ route, onNavigate, user, latestVersion, children
             </button>
             <button
               type="button"
+              onClick={() => navClick({ page: 'store' })}
+              className={linkClass(route.page === 'store')}
+            >
+              فروشگاه
+            </button>
+            <button
+              type="button"
               onClick={() => navClick({ page: 'download' })}
               className={linkClass(route.page === 'download')}
             >
@@ -126,6 +133,7 @@ export function WebsiteLayout({ route, onNavigate, user, latestVersion, children
           <div className="md:hidden border-b border-white/[0.08] bg-[#0D0D14] px-5 py-4 space-y-2">
             {[
               { label: 'خانه', action: () => navClick({ page: 'home' }) },
+              { label: 'فروشگاه KOMA', action: () => navClick({ page: 'store' }) },
               { label: 'دانلود', action: () => navClick({ page: 'download' }) },
               { label: 'اخبار', action: () => navClick({ page: 'news' }) },
               { label: 'امکانات', action: () => navClick({ page: 'home' }, 'features') },
@@ -174,6 +182,11 @@ export function WebsiteLayout({ route, onNavigate, user, latestVersion, children
               <li>
                 <button type="button" onClick={() => navClick({ page: 'home' })} className="hover:text-white cursor-pointer">
                   صفحه اصلی
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navClick({ page: 'store' })} className="hover:text-white cursor-pointer">
+                  فروشگاه KOMA Store
                 </button>
               </li>
               <li>

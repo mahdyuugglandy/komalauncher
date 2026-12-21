@@ -145,3 +145,59 @@ export async function syncCosmeticProfileToCloud(profile: CosmeticProfile): Prom
     };
   }
 }
+
+export interface ServerCosmeticsSyncResponse {
+  verified: boolean;
+  playerUuid: string;
+  username: string | null;
+  ownedProductIds: string[];
+  equipped: Record<
+    string,
+    {
+      itemId?: string;
+      productId?: string;
+      name: string;
+      category: string;
+      geometryKey: string;
+      modelUrl?: string;
+      modelFormat?: string;
+      attachment: string;
+      primaryColor: string;
+      secondaryColor: string;
+      accentColor: string;
+      animated?: boolean;
+    }
+  >;
+  updatedAt?: string;
+}
+
+/**
+ * Retrieves server-authoritative verified ownership and equipped cosmetics
+ * for a Minecraft UUID from the KOMA backend (/api/launcher/cosmetics/:uuid).
+ * Never trusts local client data as proof of Store ownership.
+ */
+export async function fetchServerCosmeticsByUuid(
+  playerUuid: string
+): Promise<{ ok: boolean; data?: ServerCosmeticsSyncResponse; error?: string }> {
+  if (!playerUuid) {
+    return { ok: false, error: 'Missing player UUID.' };
+  }
+  const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '')
+    .trim()
+    .replace(/\/+$/, '');
+  const url = `${apiBase}/api/launcher/cosmetics/${encodeURIComponent(playerUuid.trim())}`;
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) {
+      return { ok: false, error: `HTTP ${res.status}` };
+    }
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return { ok: false, error: 'Server returned non-JSON response.' };
+    }
+    const data = (await res.json()) as ServerCosmeticsSyncResponse;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: 'Unable to reach KOMA Store backend.' };
+  }
+}

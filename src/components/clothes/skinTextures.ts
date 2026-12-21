@@ -178,7 +178,8 @@ export function buildPresetSkinCanvas(skin: SkinEntry): HTMLCanvasElement {
 }
 
 /**
- * Generates a real procedural cape texture canvas (10x16 front/back aspect matching Minecraft capes).
+ * Generates a crisp pixel-art Minecraft-style cape texture (20x32 px = 2x cape detail).
+ * Displays a regal woven border, vertical center crest, and geometric KOMA diamond emblem.
  */
 export function buildProceduralCapeCanvas(
   primary: string,
@@ -187,53 +188,95 @@ export function buildProceduralCapeCanvas(
   animated = false,
   phase = 0
 ): HTMLCanvasElement {
+  const W = 20;
+  const H = 32;
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 96;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
+  ctx.imageSmoothingEnabled = false;
 
-  const grad = ctx.createLinearGradient(0, 0, 0, 96);
-  grad.addColorStop(0, primary);
-  grad.addColorStop(0.6, secondary);
-  grad.addColorStop(1, primary);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 96);
+  const pLight = shadeHex(primary, 0.14);
+  const pDark = shadeHex(primary, -0.18);
+  const sLight = shadeHex(secondary, 0.12);
+  const aGlow = animated ? shadeHex(accent, Math.sin(phase * 2.5) * 0.12) : accent;
 
-  // Border trim
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 60, 92);
+  // Vertical fabric bands with subtle cloth texture
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const edgeDist = Math.min(x, W - 1 - x, y, H - 1 - y);
+      const checker = ((x + y) & 1) === 0;
+      if (edgeDist === 0) {
+        ctx.fillStyle = pDark;
+      } else if (edgeDist === 1) {
+        // Ornate pixel border trim
+        ctx.fillStyle = (x + y) % 3 === 0 ? shadeHex(aGlow, -0.15) : aGlow;
+      } else if (y < 5) {
+        ctx.fillStyle = y === 2 ? aGlow : secondary;
+      } else if (y >= H - 4) {
+        ctx.fillStyle = y === H - 3 ? aGlow : (checker ? pDark : secondary);
+      } else {
+        const band = Math.sin((y / H) * Math.PI);
+        if (band > 0.65) ctx.fillStyle = checker ? sLight : secondary;
+        else if (band > 0.3) ctx.fillStyle = checker ? primary : pLight;
+        else ctx.fillStyle = checker ? pDark : primary;
+      }
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
 
-  // Subtle geometric KOMA chevron crest
-  ctx.fillStyle = accent;
-  ctx.globalAlpha = animated ? 0.8 + Math.sin(phase * 2.5) * 0.18 : 0.85;
-  ctx.beginPath();
-  ctx.moveTo(32, 18);
-  ctx.lineTo(48, 36);
-  ctx.lineTo(32, 54);
-  ctx.lineTo(16, 36);
-  ctx.closePath();
-  ctx.fill();
+  // Pixel corner studs
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(1, 1, 1, 1);
+  ctx.fillRect(W - 2, 1, 1, 1);
+  ctx.fillRect(1, H - 2, 1, 1);
+  ctx.fillRect(W - 2, H - 2, 1, 1);
 
-  ctx.fillStyle = primary;
-  ctx.globalAlpha = 1;
-  ctx.beginPath();
-  ctx.moveTo(32, 26);
-  ctx.lineTo(40, 36);
-  ctx.lineTo(32, 46);
-  ctx.lineTo(24, 36);
-  ctx.closePath();
-  ctx.fill();
+  // Center crisp KOMA diamond emblem (pixel-art raster)
+  const cx = 9.5;
+  const cy = 14.5;
+  for (let y = 7; y <= 22; y++) {
+    for (let x = 3; x <= 16; x++) {
+      const d = Math.abs(x - cx) * 1.15 + Math.abs(y - cy) * 0.92;
+      if (d <= 6.2 && d >= 4.4) {
+        ctx.fillStyle = aGlow;
+        ctx.fillRect(x, y, 1, 1);
+      } else if (d < 4.4 && d >= 2.2) {
+        ctx.fillStyle = pDark;
+        ctx.fillRect(x, y, 1, 1);
+      } else if (d < 2.2) {
+        ctx.fillStyle = d < 1.0 ? '#FFFFFF' : shadeHex(aGlow, 0.2);
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
 
-  // Bottom decorative stripes
-  ctx.fillStyle = accent;
-  ctx.globalAlpha = 0.65;
-  ctx.fillRect(14, 70, 36, 4);
-  ctx.fillRect(22, 78, 20, 4);
-  ctx.globalAlpha = 1;
+  // Subtle vertical center rib below emblem
+  ctx.fillStyle = aGlow;
+  ctx.fillRect(9, 23, 2, 3);
+  ctx.fillStyle = shadeHex(aGlow, -0.2);
+  ctx.fillRect(8, 25, 4, 1);
+  ctx.fillRect(6, 26, 8, 1);
 
   return canvas;
+}
+
+export interface PixelBuffer {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+}
+
+export function extractPixelBuffer(canvas: HTMLCanvasElement): PixelBuffer | null {
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return { width: img.width, height: img.height, data: img.data };
+  } catch {
+    return null;
+  }
 }
 
 export function loadImageAsync(src: string): Promise<HTMLImageElement> {

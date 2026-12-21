@@ -9,6 +9,7 @@ import {
   HardDrive,
   Lock,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
@@ -20,6 +21,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { fetchServerCosmeticsByUuid } from '../../services/cosmeticsSync';
 import { useLauncher } from '../../context/LauncherContext';
 import type {
   CosmeticAttachment,
@@ -125,6 +127,58 @@ export function ClothesView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'builtin' | 'custom'>('all');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [syncingStore, setSyncingStore] = useState(false);
+
+  const handleSyncFromStore = async () => {
+    const uuid = cosmeticProfile.playerUuid;
+    if (!uuid) {
+      notify('No Active UUID', isFa ? 'ابتدا حساب ماینکرفت خود را انتخاب کنید.' : 'Select a Minecraft account first.', 'warning');
+      return;
+    }
+    setSyncingStore(true);
+    try {
+      const res = await fetchServerCosmeticsByUuid(uuid);
+      if (!res.ok || !res.data) {
+        notify('Sync Failed', isFa ? 'ارتباط با سرور KOMA Store برقرار نشد.' : 'Could not reach KOMA Store server.', 'error');
+        return;
+      }
+      if (!res.data.verified) {
+        notify(
+          'Account Not Verified on Store',
+          isFa
+            ? 'این UUID هنوز در وب‌سایت KOMA Store متصل و تأیید نشده است.'
+            : 'Link and verify this Minecraft UUID on the KOMA website first.',
+          'warning'
+        );
+        return;
+      }
+      let applied = 0;
+      const equippedEntries = Object.entries(res.data.equipped || {});
+      for (const [slot, item] of equippedEntries) {
+        const itemId = item.itemId || item.productId;
+        if (!itemId) continue;
+        if (slot === 'capes') {
+          setActiveCape(itemId, item.primaryColor);
+          applied++;
+        } else if (slot === 'glasses' || slot === 'hats' || slot === 'back' || slot === 'other') {
+          const catalogItem = findCosmeticById(itemId, cosmeticProfile.customAssets);
+          if (catalogItem) {
+            equipCosmetic(catalogItem);
+            applied++;
+          }
+        }
+      }
+      notify(
+        'Store Inventory Synced',
+        isFa
+          ? `${res.data.ownedProductIds.length} آیتم تأییدشده دریافت شد (${applied} آیتم تجهیز شد).`
+          : `Synced ${res.data.ownedProductIds.length} verified items (${applied} equipped).`,
+        'success'
+      );
+    } finally {
+      setSyncingStore(false);
+    }
+  };
 
   // Skin preset form state (migrated from legacy SkinsView)
   const [skinName, setSkinName] = useState('');
@@ -237,8 +291,9 @@ export function ClothesView() {
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result || '');
+      const baseName = file.name.replace(/^.*[/\\]/, '').replace(/\.png$/i, '');
       addSkin({
-        name: file.name.replace(/\.png$/i, ''),
+        name: baseName || 'Custom Skin',
         model: cosmeticProfile.skinModel,
         primaryColor: '#5B21B6',
         secondaryColor: '#1E1B2E',
@@ -406,6 +461,15 @@ export function ClothesView() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            disabled={syncingStore}
+            onClick={() => void handleSyncFromStore()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600/15 hover:bg-purple-600/25 border border-purple-500/35 text-[11px] font-semibold text-purple-200 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncingStore ? 'animate-spin' : ''}`} />
+            {isFa ? 'همگام‌سازی Store' : 'Sync Store'}
+          </button>
           {/* Sync / Storage status */}
           <div
             className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[11px] text-slate-300"
@@ -444,7 +508,7 @@ export function ClothesView() {
       {/* Main 3-Zone Studio (LEFT Categories | CENTER 3D Preview | RIGHT Inspector) */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
         {/* LEFT: Unified Category Rail */}
-        <aside className="shrink-0 lg:w-[202px] border-b lg:border-b-0 lg:border-e border-white/[0.07] bg-[#0B0A12] p-2.5 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-y-auto koma-scrollbar">
+        <aside className="shrink-0 lg:w-[218px] border-b lg:border-b-0 lg:border-e border-white/[0.07] bg-[#0B0A12] p-2.5 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-y-auto koma-scrollbar">
           {CLOTHES_CATEGORIES.map((cat) => {
             const Icon = CATEGORY_ICONS[cat.id];
             const active = category === cat.id;
@@ -1037,13 +1101,22 @@ export function ClothesView() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div
-                      className="w-10 h-10 rounded-lg border border-white/[0.14] shrink-0"
-                      style={{
-                        background: s.imageDataUrl
-                          ? `url(${s.imageDataUrl}) center/cover`
-                          : `linear-gradient(135deg, ${s.primaryColor}, ${s.accentColor})`,
-                      }}
-                    />
+                      className="w-10 h-10 rounded-lg border border-white/[0.14] shrink-0 overflow-hidden"
+                      style={
+                        s.imageDataUrl
+                          ? undefined
+                          : { background: `linear-gradient(135deg, ${s.primaryColor}, ${s.accentColor})` }
+                      }
+                    >
+                      {s.imageDataUrl && (
+                        <img
+                          src={s.imageDataUrl}
+                          alt={s.name}
+                          className="w-full h-full object-cover"
+                          style={{ imageRendering: 'pixelated' }}
+                        />
+                      )}
+                    </div>
                     <div className="flex items-center gap-1">
                       {s.active && (
                         <span className="p-1 rounded-md bg-purple-500/30 text-purple-200">
@@ -1066,7 +1139,9 @@ export function ClothesView() {
                     </div>
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white truncate">{s.name}</div>
+                    <div className="text-xs font-semibold text-white truncate">
+                      {s.name.replace(/^.*[/\\]/, '').replace(/\.png$/i, '')}
+                    </div>
                     <div className="text-[10px] text-slate-400">
                       {s.model} · {s.imageDataUrl ? 'PNG' : 'Preset'}
                     </div>

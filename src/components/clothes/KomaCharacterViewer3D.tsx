@@ -21,17 +21,20 @@ import type {
 import { findCosmeticById } from '../../data/cosmeticsCatalog';
 import {
   buildProceduralCapeCanvas,
+  extractPixelBuffer,
   loadImageAsync,
   resolveSkinAtlas,
   type SkinAtlasResult,
 } from './skinTextures';
 import {
   animateCosmeticGroup,
-  ATTACHMENT_ANCHORS,
   buildThreeCosmeticGroup,
   disposeThreeObject,
-  getSoftwareCosmeticBoxes,
 } from './proceduralCosmetics';
+import {
+  renderSoftwareZBufferFrame,
+  SoftwareZBuffer,
+} from './softwareRenderer3D';
 
 export type CameraPreset = 'front' | 'back' | 'left' | 'right' | 'reset';
 
@@ -152,520 +155,7 @@ function applyCosmeticTransform(obj: THREE.Object3D, transform: CosmeticTransfor
   obj.scale.set(s, s, s);
 }
 
-// =========================================================================
-// Software 3D Canvas2D Rasterizer (JavaFX WebView WebGL-free fallback)
-// =========================================================================
-
-interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-interface ProjectedVertex {
-  x: number;
-  y: number;
-  z: number; // camera space depth (larger = farther)
-}
-
-interface SwFace {
-  verts: ProjectedVertex[];
-  depth: number;
-  shade: number;
-  color: string;
-  opacity: number;
-  emissive: boolean;
-  texCanvas?: HTMLCanvasElement;
-  uvRect?: [number, number, number, number]; // sx, sy, sw, sh in atlas pixels
-  flipU?: boolean;
-}
-
-function rotatePoint(p: Vec3, rx: number, ry: number, rz: number): Vec3 {
-  let { x, y, z } = p;
-  if (rx !== 0) {
-    const c = Math.cos(rx);
-    const s = Math.sin(rx);
-    const ny = y * c - z * s;
-    const nz = y * s + z * c;
-    y = ny;
-    z = nz;
-  }
-  if (ry !== 0) {
-    const c = Math.cos(ry);
-    const s = Math.sin(ry);
-    const nx = x * c + z * s;
-    const nz = -x * s + z * c;
-    x = nx;
-    z = nz;
-  }
-  if (rz !== 0) {
-    const c = Math.cos(rz);
-    const s = Math.sin(rz);
-    const nx = x * c - y * s;
-    const ny = x * s + y * c;
-    x = nx;
-    y = ny;
-  }
-  return { x, y, z };
-}
-
-function drawTexturedTriangle(
-  ctx: CanvasRenderingContext2D,
-  img: HTMLCanvasElement,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  u0: number,
-  v0: number,
-  u1: number,
-  v1: number,
-  u2: number,
-  v2: number
-) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(x0, y0);
-  ctx.lineTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.closePath();
-  ctx.clip();
-
-  const denom = u0 * (v2 - v1) - u1 * v2 + u2 * v1 + (u1 - u2) * v0;
-  if (Math.abs(denom) < 1e-6) {
-    ctx.restore();
-    return;
-  }
-  const m11 = -(v0 * (x2 - x1) - v1 * x2 + v2 * x1 + (v1 - v2) * x0) / denom;
-  const m12 = (v1 * y2 + v0 * (y1 - y2) - v2 * y1 + (v2 - v1) * y0) / denom;
-  const m21 = (u0 * (x2 - x1) - u1 * x2 + u2 * x1 + (u1 - u2) * x0) / denom;
-  const m22 = -(u1 * y2 + u0 * (y1 - y2) - u2 * y1 + (u2 - u1) * y0) / denom;
-  const dx = (u0 * (v2 * x1 - v1 * x2) + v0 * (u1 * x2 - u2 * x1) + (u2 * v1 - u1 * v2) * x0) / denom;
-  const dy = (u0 * (v2 * y1 - v1 * y2) + v0 * (u1 * y2 - u2 * y1) + (u2 * v1 - u1 * v2) * y0) / denom;
-
-  ctx.imageSmoothingEnabled = false;
-  ctx.transform(m11, m12, m21, m22, dx, dy);
-  ctx.drawImage(img, 0, 0);
-  ctx.restore();
-}
-
-function renderSoftwareFrame(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  atlas: SkinAtlasResult | null,
-  capeCanvas: HTMLCanvasElement | null,
-  skinModel: 'Classic' | 'Slim',
-  showOverlay: boolean,
-  equippedList: Array<{ item: CosmeticItem; eq: EquippedCosmetic }>,
-  yaw: number,
-  pitch: number,
-  distance: number,
-  timeSec: number,
-  walking: boolean
-) {
-  ctx.clearRect(0, 0, w, h);
-
-  // Subtle dark radial studio backdrop matching KOMA identity
-  const bg = ctx.createRadialGradient(w * 0.5, h * 0.44, 16, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
-  bg.addColorStop(0, '#1D1433');
-  bg.addColorStop(0.55, '#0F0B1A');
-  bg.addColorStop(1, '#09090D');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-
-  const fovScale = Math.min(w, h) * 1.15;
-  const targetY = 1.65;
-  const cyYaw = Math.cos(yaw);
-  const syYaw = Math.sin(yaw);
-  const cyPitch = Math.cos(pitch);
-  const syPitch = Math.sin(pitch);
-
-  const project = (pt: Vec3): ProjectedVertex => {
-    const lx = pt.x;
-    const ly = pt.y - targetY;
-    const lz = pt.z;
-    // Rotate world around Y (camera yaw) then X (camera pitch)
-    const x1 = lx * cyYaw - lz * syYaw;
-    const z1 = lx * syYaw + lz * cyYaw;
-    const y2 = ly * cyPitch - z1 * syPitch;
-    const z2 = ly * syPitch + z1 * cyPitch;
-    const cz = distance - z2;
-    const safeZ = Math.max(0.5, cz);
-    return {
-      x: w * 0.5 + (x1 / safeZ) * fovScale,
-      y: h * 0.52 - (y2 / safeZ) * fovScale,
-      z: safeZ,
-    };
-  };
-
-  // Soft ground shadow & pedestal ring at Y=0
-  const floorCenter = project({ x: 0, y: 0, z: 0 });
-  const floorRight = project({ x: 1.35, y: 0, z: 0 });
-  const ringR = Math.max(20, Math.abs(floorRight.x - floorCenter.x));
-  const ringRy = Math.max(6, ringR * Math.max(0.18, Math.abs(Math.sin(pitch)) * 0.9 + 0.2));
-  ctx.save();
-  const shadowGrad = ctx.createRadialGradient(
-    floorCenter.x,
-    floorCenter.y,
-    ringR * 0.1,
-    floorCenter.x,
-    floorCenter.y,
-    ringR
-  );
-  shadowGrad.addColorStop(0, 'rgba(0,0,0,0.68)');
-  shadowGrad.addColorStop(0.58, 'rgba(91,33,182,0.22)');
-  shadowGrad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = shadowGrad;
-  ctx.beginPath();
-  ctx.ellipse(floorCenter.x, floorCenter.y, ringR, ringRy, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(168,85,247,0.28)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(floorCenter.x, floorCenter.y, ringR * 0.88, ringRy * 0.88, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  const faces: SwFace[] = [];
-  const lightDir = { x: 0.45, y: 0.72, z: 0.53 };
-  const lLen = Math.hypot(lightDir.x, lightDir.y, lightDir.z);
-  lightDir.x /= lLen;
-  lightDir.y /= lLen;
-  lightDir.z /= lLen;
-
-  const pushBox = (
-    cx: number,
-    cy: number,
-    cz: number,
-    bw: number,
-    bh: number,
-    bd: number,
-    rot: [number, number, number],
-    pivot: Vec3 | null,
-    pivotRot: [number, number, number] | null,
-    style: {
-      color?: string;
-      opacity?: number;
-      emissive?: boolean;
-      texCanvas?: HTMLCanvasElement;
-      uv?: { u: number; v: number; w: number; h: number; d: number; mirror?: boolean };
-      doubleSide?: boolean;
-    }
-  ) => {
-    const hw = bw * 0.5;
-    const hh = bh * 0.5;
-    const hd = bd * 0.5;
-    const localCorners: Vec3[] = [
-      { x: -hw, y: -hh, z: hd },
-      { x: hw, y: -hh, z: hd },
-      { x: hw, y: hh, z: hd },
-      { x: -hw, y: hh, z: hd },
-      { x: -hw, y: -hh, z: -hd },
-      { x: hw, y: -hh, z: -hd },
-      { x: hw, y: hh, z: -hd },
-      { x: -hw, y: hh, z: -hd },
-    ];
-
-    const worldCorners = localCorners.map((c) => {
-      let p = rotatePoint(c, rot[0], rot[1], rot[2]);
-      p = { x: p.x + cx, y: p.y + cy, z: p.z + cz };
-      if (pivot && pivotRot) {
-        p = rotatePoint(
-          { x: p.x - pivot.x, y: p.y - pivot.y, z: p.z - pivot.z },
-          pivotRot[0],
-          pivotRot[1],
-          pivotRot[2]
-        );
-        p = { x: p.x + pivot.x, y: p.y + pivot.y, z: p.z + pivot.z };
-      }
-      return p;
-    });
-
-    const projected = worldCorners.map(project);
-    const uvDef = style.uv;
-    // CCW face indices looking from outside
-    const quads: Array<{ idx: [number, number, number, number]; uvRect?: [number, number, number, number]; flipU?: boolean }> = [
-      {
-        idx: [3, 2, 1, 0], // Front +Z (TL, TR, BR, BL)
-        uvRect: uvDef ? [uvDef.u + uvDef.d, uvDef.v + uvDef.d, uvDef.w, uvDef.h] : undefined,
-        flipU: uvDef?.mirror,
-      },
-      {
-        idx: [6, 7, 4, 5], // Back -Z
-        uvRect: uvDef ? [uvDef.u + 2 * uvDef.d + uvDef.w, uvDef.v + uvDef.d, uvDef.w, uvDef.h] : undefined,
-        flipU: uvDef?.mirror,
-      },
-      {
-        idx: [7, 3, 0, 4], // Right -X (char right)
-        uvRect: uvDef ? [uvDef.u, uvDef.v + uvDef.d, uvDef.d, uvDef.h] : undefined,
-        flipU: uvDef?.mirror,
-      },
-      {
-        idx: [2, 6, 5, 1], // Left +X (char left)
-        uvRect: uvDef ? [uvDef.u + uvDef.d + uvDef.w, uvDef.v + uvDef.d, uvDef.d, uvDef.h] : undefined,
-        flipU: uvDef?.mirror,
-      },
-      {
-        idx: [7, 6, 2, 3], // Top +Y
-        uvRect: uvDef ? [uvDef.u + uvDef.d, uvDef.v, uvDef.w, uvDef.d] : undefined,
-        flipU: uvDef?.mirror,
-      },
-      {
-        idx: [0, 1, 5, 4], // Bottom -Y
-        uvRect: uvDef ? [uvDef.u + uvDef.d + uvDef.w, uvDef.v, uvDef.w, uvDef.d] : undefined,
-        flipU: uvDef?.mirror,
-      },
-    ];
-
-    for (const q of quads) {
-      const a = worldCorners[q.idx[0]];
-      const b = worldCorners[q.idx[1]];
-      const c = worldCorners[q.idx[2]];
-      const p0 = projected[q.idx[0]];
-      const p1 = projected[q.idx[1]];
-      const p2 = projected[q.idx[2]];
-      const p3 = projected[q.idx[3]];
-
-      // Screen-space winding check for back-face culling
-      const cross2d = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
-      if (!style.doubleSide && cross2d < 0) continue;
-
-      // World-space face normal for directional Lambert shading
-      const ux = b.x - a.x;
-      const uy = b.y - a.y;
-      const uz = b.z - a.z;
-      const vx = c.x - a.x;
-      const vy = c.y - a.y;
-      const vz = c.z - a.z;
-      let nx = uy * vz - uz * vy;
-      let ny = uz * vx - ux * vz;
-      let nz = ux * vy - uy * vx;
-      const nLen = Math.hypot(nx, ny, nz) || 1;
-      nx /= nLen;
-      ny /= nLen;
-      nz /= nLen;
-      const diff = Math.max(0, -(nx * lightDir.x + ny * lightDir.y + nz * lightDir.z));
-      const shade = style.emissive ? 1.0 : 0.48 + diff * 0.52;
-
-      faces.push({
-        verts: [p0, p1, p2, p3],
-        depth: (p0.z + p1.z + p2.z + p3.z) * 0.25,
-        shade,
-        color: style.color || '#A855F7',
-        opacity: style.opacity ?? 1,
-        emissive: Boolean(style.emissive),
-        texCanvas: style.texCanvas,
-        uvRect: q.uvRect,
-        flipU: q.flipU,
-      });
-    }
-  };
-
-  // Animation angles
-  const swing = walking ? Math.sin(timeSec * 4.5) * 0.48 : Math.sin(timeSec * 1.4) * 0.04;
-  const headYaw = walking ? Math.sin(timeSec * 2.2) * 0.08 : Math.sin(timeSec * 0.9) * 0.06;
-  const headPitch = walking ? Math.cos(timeSec * 2.2) * 0.03 : Math.sin(timeSec * 1.2) * 0.025;
-  const armW = skinModel === 'Slim' ? 3 : 4;
-  const armCx = skinModel === 'Slim' ? 0.55 : 0.6;
-  const skinCanvas = atlas?.canvas;
-  const isLegacy = Boolean(atlas?.isLegacy64x32);
-  const scaleFactorX = atlas ? atlas.width / 64 : 1;
-  const scaleFactorY = atlas ? atlas.height / (isLegacy ? 32 : 64) : 1;
-
-  const uv = (u: number, v: number, bw: number, bh: number, bd: number, mirror = false) => ({
-    u: u * scaleFactorX,
-    v: v * scaleFactorY,
-    w: bw * scaleFactorX,
-    h: bh * scaleFactorY,
-    d: bd * scaleFactorX,
-    mirror,
-  });
-
-  // Character parts (base layer)
-  // Head
-  pushBox(0, 2.8, 0, 8 * PX, 8 * PX, 8 * PX, [0, 0, 0], { x: 0, y: 2.4, z: 0 }, [headPitch, headYaw, 0], {
-    texCanvas: skinCanvas,
-    uv: uv(0, 0, 8, 8, 8),
-  });
-  // Torso
-  pushBox(0, 1.8, 0, 8 * PX, 12 * PX, 4 * PX, [0, 0, 0], null, null, {
-    texCanvas: skinCanvas,
-    uv: uv(16, 16, 8, 12, 4),
-  });
-  // Right arm (-X)
-  pushBox(-armCx, 1.8, 0, armW * PX, 12 * PX, 4 * PX, [0, 0, 0], { x: -armCx, y: 2.4, z: 0 }, [swing, 0, -0.04], {
-    texCanvas: skinCanvas,
-    uv: uv(40, 16, armW, 12, 4),
-  });
-  // Left arm (+X)
-  pushBox(armCx, 1.8, 0, armW * PX, 12 * PX, 4 * PX, [0, 0, 0], { x: armCx, y: 2.4, z: 0 }, [-swing, 0, 0.04], {
-    texCanvas: skinCanvas,
-    uv: isLegacy ? uv(40, 16, armW, 12, 4, true) : uv(32, 48, armW, 12, 4),
-  });
-  // Right leg (-X)
-  pushBox(-0.2, 0.6, 0, 4 * PX, 12 * PX, 4 * PX, [0, 0, 0], { x: -0.2, y: 1.2, z: 0 }, [-swing, 0, 0], {
-    texCanvas: skinCanvas,
-    uv: uv(0, 16, 4, 12, 4),
-  });
-  // Left leg (+X)
-  pushBox(0.2, 0.6, 0, 4 * PX, 12 * PX, 4 * PX, [0, 0, 0], { x: 0.2, y: 1.2, z: 0 }, [swing, 0, 0], {
-    texCanvas: skinCanvas,
-    uv: isLegacy ? uv(0, 16, 4, 12, 4, true) : uv(16, 48, 4, 12, 4),
-  });
-
-  // Outer overlay layers (hat always for modern/legacy, body/limbs for 64x64+)
-  if (showOverlay && skinCanvas) {
-    pushBox(0, 2.8, 0, 8.8 * PX, 8.8 * PX, 8.8 * PX, [0, 0, 0], { x: 0, y: 2.4, z: 0 }, [headPitch, headYaw, 0], {
-      texCanvas: skinCanvas,
-      uv: uv(32, 0, 8, 8, 8),
-      doubleSide: true,
-    });
-    if (!isLegacy) {
-      pushBox(0, 1.8, 0, 8.4 * PX, 12.4 * PX, 4.4 * PX, [0, 0, 0], null, null, {
-        texCanvas: skinCanvas,
-        uv: uv(16, 32, 8, 12, 4),
-        doubleSide: true,
-      });
-    }
-  }
-
-  // Cape
-  if (capeCanvas) {
-    const capeSway = walking ? 0.24 + Math.sin(timeSec * 4.5) * 0.14 : 0.1 + Math.sin(timeSec * 1.8) * 0.05;
-    pushBox(0, 1.62, -0.25, 10 * PX, 16 * PX, 0.6 * PX, [0, 0, 0], { x: 0, y: 2.4, z: -0.22 }, [-capeSway, 0, 0], {
-      texCanvas: capeCanvas,
-      uv: { u: 0, v: 0, w: capeCanvas.width, h: capeCanvas.height, d: 0 },
-      doubleSide: true,
-    });
-  }
-
-  // Procedural 3D cosmetics
-  for (const { item, eq } of equippedList) {
-    if (item.category === 'capes' || item.geometryKey === 'custom_glb') continue;
-    const boxes = getSoftwareCosmeticBoxes(item.geometryKey);
-    const anchor = ATTACHMENT_ANCHORS[eq.attachment || item.attachment];
-    const t = eq.transform;
-    const isHead = eq.attachment === 'head' || eq.attachment === 'face';
-    const colors = {
-      primary: eq.primaryColor || item.primaryColor,
-      secondary: eq.secondaryColor || item.secondaryColor,
-      accent: eq.accentColor || item.accentColor,
-    };
-
-    for (const b of boxes) {
-      const col =
-        b.color === 'primary'
-          ? colors.primary
-          : b.color === 'secondary'
-            ? colors.secondary
-            : b.color === 'accent'
-              ? colors.accent
-              : b.color;
-      let bx = b.pos[0];
-      let by = b.pos[1];
-      let bz = b.pos[2];
-      let brx = b.rot?.[0] ?? 0;
-      let bry = b.rot?.[1] ?? 0;
-      let brz = b.rot?.[2] ?? 0;
-
-      if (b.anim === 'bob') by += Math.sin(timeSec * 2.2) * 0.06;
-      if (b.anim === 'wingL') bry += Math.sin(timeSec * 2.5) * (walking ? 0.24 : 0.1);
-      if (b.anim === 'wingR') bry -= Math.sin(timeSec * 2.5) * (walking ? 0.24 : 0.1);
-      if (b.anim === 'spin') {
-        const ang = timeSec * 1.1;
-        const rx = bx * Math.cos(ang) - bz * Math.sin(ang);
-        const rz = bx * Math.sin(ang) + bz * Math.cos(ang);
-        bx = rx;
-        bz = rz;
-      }
-
-      const sx = bx * t.scale;
-      const sy = by * t.scale;
-      const sz = bz * t.scale;
-      const worldX = anchor[0] + t.posX * PX + sx;
-      const worldY = anchor[1] + t.posY * PX + sy;
-      const worldZ = anchor[2] + t.posZ * PX + sz;
-
-      pushBox(
-        worldX,
-        worldY,
-        worldZ,
-        b.size[0] * t.scale,
-        b.size[1] * t.scale,
-        b.size[2] * t.scale,
-        [
-          brx + (t.rotX * Math.PI) / 180,
-          bry + (t.rotY * Math.PI) / 180,
-          brz + (t.rotZ * Math.PI) / 180,
-        ],
-        isHead ? { x: 0, y: 2.4, z: 0 } : null,
-        isHead ? [headPitch, headYaw, 0] : null,
-        {
-          color: col,
-          opacity: b.opacity ?? 1,
-          emissive: Boolean(b.emissive),
-          doubleSide: true,
-        }
-      );
-    }
-  }
-
-  // Painter's depth sort (farthest first)
-  faces.sort((a, b) => b.depth - a.depth);
-
-  for (const f of faces) {
-    const [p0, p1, p2, p3] = f.verts;
-    ctx.save();
-    ctx.globalAlpha = f.opacity;
-
-    if (f.texCanvas && f.uvRect) {
-      const [sx, sy, sw, sh] = f.uvRect;
-      if (sw > 0 && sh > 0) {
-        const uL = f.flipU ? sx + sw : sx;
-        const uR = f.flipU ? sx : sx + sw;
-        drawTexturedTriangle(ctx, f.texCanvas, p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, uL, sy, uR, sy, uR, sy + sh);
-        drawTexturedTriangle(ctx, f.texCanvas, p0.x, p0.y, p2.x, p2.y, p3.x, p3.y, uL, sy, uR, sy + sh, uL, sy + sh);
-        if (!f.emissive && f.shade < 0.99) {
-          ctx.fillStyle = `rgba(0,0,0,${Math.min(0.55, (1 - f.shade) * 0.9).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y);
-          ctx.lineTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-          ctx.lineTo(p3.x, p3.y);
-          ctx.closePath();
-          ctx.fill();
-        }
-        ctx.restore();
-        continue;
-      }
-    }
-
-    // Solid shaded 3D accessory polygon
-    ctx.fillStyle = f.color;
-    ctx.beginPath();
-    ctx.moveTo(p0.x, p0.y);
-    ctx.lineTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
-    ctx.lineTo(p3.x, p3.y);
-    ctx.closePath();
-    ctx.fill();
-
-    if (!f.emissive && f.shade < 0.99) {
-      ctx.fillStyle = `rgba(0,0,0,${Math.min(0.55, (1 - f.shade) * 0.85).toFixed(2)})`;
-      ctx.fill();
-    } else if (f.emissive) {
-      ctx.fillStyle = 'rgba(255,255,255,0.14)';
-      ctx.fill();
-    }
-    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-    ctx.lineWidth = 0.6;
-    ctx.stroke();
-    ctx.restore();
-  }
-}
+// Software 3D rendering is powered by the exact per-pixel Z-buffer in ./softwareRenderer3D.ts
 
 export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
   skin,
@@ -1195,7 +685,7 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
 
     const capeMesh = new THREE.Mesh(
       new THREE.BoxGeometry(10 * PX, 16 * PX, 0.75 * PX),
-      [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]
+      [sideMat, sideMat, sideMat, sideMat, sideMat, faceMat]
     );
     capeMesh.position.set(0, -0.8, -0.04);
     capeMesh.castShadow = true;
@@ -1219,18 +709,19 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
     rig.mixers.forEach((m) => m.stopAllAction());
     rig.mixers = [];
 
+    const hasCapeMesh = rig.capePivot.children.length > 0;
     const getParentPivot = (att: CosmeticItem['attachment']): { parent: THREE.Group; offset: [number, number, number] } => {
       switch (att) {
         case 'head':
-          return { parent: rig.headPivot, offset: [0, 0.8, 0] };
+          return { parent: rig.headPivot, offset: [0, 0.82, 0] };
         case 'face':
-          return { parent: rig.headPivot, offset: [0, 0.42, 0.42] };
+          return { parent: rig.headPivot, offset: [0, 0.41, 0.455] };
         case 'back':
-          return { parent: rig.bodyPivot, offset: [0, 0.3, -0.22] };
+          return { parent: rig.bodyPivot, offset: [0, 0.28, hasCapeMesh ? -0.35 : -0.24] };
         case 'rightShoulder':
-          return { parent: rig.bodyPivot, offset: [-0.62, 0.78, 0] };
+          return { parent: rig.bodyPivot, offset: [-0.64, 0.78, 0] };
         case 'leftShoulder':
-          return { parent: rig.bodyPivot, offset: [0.62, 0.78, 0] };
+          return { parent: rig.bodyPivot, offset: [0.64, 0.78, 0] };
         case 'body':
           return { parent: rig.bodyPivot, offset: [0, 0, 0] };
         case 'world':
@@ -1306,7 +797,7 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
     return () => {
       cancelled = true;
     };
-  }, [engineMode, equippedList]);
+  }, [engineMode, equippedList, capeCanvas]);
 
   // =========================================================================
   // SOFTWARE 3D CANVAS2D FALLBACK ENGINE (JavaFX WebView guaranteed 3D!)
@@ -1356,42 +847,64 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
       s.distance = Math.max(2.8, Math.min(11, s.distance + delta));
     };
 
+    const fb = new SoftwareZBuffer();
+
     const syncSize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const cw = Math.max(240, container.clientWidth || 640);
-      const ch = Math.max(260, container.clientHeight || 480);
-      canvas.width = Math.round(cw * dpr);
-      canvas.height = Math.round(ch * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const rawW = Math.max(200, container.clientWidth || 640);
+      const rawH = Math.max(200, container.clientHeight || 480);
+      const scale = Math.min(1, 420 / rawW, 320 / rawH);
+      const cw = Math.max(160, Math.round(rawW * scale));
+      const ch = Math.max(160, Math.round(rawH * scale));
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
     };
     syncSize();
     const ro = new ResizeObserver(syncSize);
     ro.observe(container);
 
+    const skinPixels = skinAtlas ? extractPixelBuffer(skinAtlas.canvas) : null;
+    const capePixels = capeCanvas ? extractPixelBuffer(capeCanvas) : null;
+    const capeBaseColor = profile.capeColor || activeCapeItem?.primaryColor || '#1E1033';
+
     let rafId = 0;
+    let lastDraw = 0;
+    let firstFrame = true;
     const start = performance.now();
     const loop = (now: number) => {
       rafId = requestAnimationFrame(loop);
       const s = swStateRef.current;
-      s.yaw += (s.targetYaw - s.yaw) * 0.18;
-      s.pitch += (s.targetPitch - s.pitch) * 0.18;
-      const cw = container.clientWidth || 640;
-      const ch = container.clientHeight || 480;
-      renderSoftwareFrame(
-        ctx,
-        cw,
-        ch,
-        skinAtlas,
-        capeCanvas,
-        profile.skinModel || skin?.model || 'Classic',
-        showOverlayRef.current,
+      const dyaw = s.targetYaw - s.yaw;
+      const dpitch = s.targetPitch - s.pitch;
+      const activeMotion =
+        firstFrame ||
+        s.dragging ||
+        walkingRef.current ||
+        Math.abs(dyaw) > 0.002 ||
+        Math.abs(dpitch) > 0.002;
+      // Full speed while dragging/walking; calm ~24fps breathing when idle so UI stays super snappy
+      const minInterval = activeMotion ? 16 : 42;
+      if (now - lastDraw < minInterval) return;
+      lastDraw = now;
+      firstFrame = false;
+
+      s.yaw += dyaw * 0.22;
+      s.pitch += dpitch * 0.22;
+      renderSoftwareZBufferFrame(ctx, fb, canvas.width, canvas.height, {
+        atlas: skinAtlas,
+        skinPixels,
+        capePixels,
+        capeBaseColor,
+        skinModel: profile.skinModel || skin?.model || 'Classic',
+        showOverlay: showOverlayRef.current,
         equippedList,
-        s.yaw,
-        s.pitch,
-        s.distance,
-        (now - start) / 1000,
-        walkingRef.current
-      );
+        yaw: s.yaw,
+        pitch: s.pitch,
+        distance: s.distance,
+        timeSec: (now - start) / 1000,
+        walking: walkingRef.current,
+      });
     };
     rafId = requestAnimationFrame(loop);
 
@@ -1399,7 +912,7 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
       cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, [engineMode, skinAtlas, capeCanvas, profile.skinModel, skin?.model, equippedList]);
+  }, [engineMode, skinAtlas, capeCanvas, profile.skinModel, profile.capeColor, activeCapeItem?.primaryColor, skin?.model, equippedList]);
 
   const handleSwPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const s = swStateRef.current;
@@ -1442,7 +955,7 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
             onPointerUp={handleSwPointerUp}
             onPointerCancel={handleSwPointerUp}
             onWheel={handleSwWheel}
-            className="w-full h-full block"
+            className="w-full h-full block [image-rendering:pixelated]"
           />
         )}
       </div>

@@ -1,4 +1,4 @@
-import { C as ID, D as __toESM, E as require_react, S as isAppwriteConfigured, T as require_client, _ as APPWRITE_STATUS_DOC_ID, a as ShieldCheck, b as appwriteTeams, c as Download, d as Check, f as ArrowRight, g as APPWRITE_DATABASE_ID, h as APPWRITE_COLLECTIONS, i as Shield, l as Cpu, n as X, o as Plus, p as createLucideIcon, r as Trash2, s as Layers, t as require_jsx_runtime, u as Copy, v as appwriteAccount, w as Query, x as getFriendlyAppwriteError, y as appwriteDatabases } from "./src-CcdyMxLf.js";
+import { $ as LoaderCircle, A as MeshBasicMaterial, C as DirectionalLight, Ct as require_react, F as PerspectiveCamera, G as Upload, H as require_jsx_runtime, I as PointLight, J as Shield, K as Trash2, L as RingGeometry, M as MeshStandardMaterial, N as NearestFilter, Q as Package, R as SRGBColorSpace, St as require_client, U as X, V as Vector3, W as User, X as Search, Y as ShieldCheck, Z as Plus, _ as Box3, _t as appwriteTeams, at as Cpu, b as Clock, bt as ID, ct as Box, d as GLTFLoader, et as Layers, f as OrbitControls, ft as APPWRITE_COLLECTIONS, gt as appwriteDatabases, h as AmbientLight, ht as appwriteAccount, i as disposeThreeObject, it as Crown, k as Mesh, lt as ArrowRight, m as WebGLRenderer, mt as APPWRITE_STATUS_DOC_ID, n as animateCosmeticGroup, nt as Glasses, ot as Copy, pt as APPWRITE_DATABASE_ID, q as Sparkles, r as buildThreeCosmeticGroup, rt as Download, st as Check, tt as Image, ut as createLucideIcon, v as BoxGeometry, vt as getFriendlyAppwriteError, w as Group, wt as __toESM, xt as Query, y as CanvasTexture, yt as isAppwriteConfigured, z as Scene } from "./src-CfbPQB_D.js";
 // src/website/appwriteService.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_client = require_client();
@@ -780,6 +780,221 @@ async function ghSaveStatus(session, status) {
 	}, status.maintenance ? "Enable maintenance mode" : "Update launcher status");
 	return status;
 }
+// src/website/storeApi.ts
+var cachedAppwriteJwt = null;
+function clearStoreAuthCache() {
+	cachedAppwriteJwt = null;
+}
+async function resolveAuthHeaders(user, apiToken) {
+	const headers = {};
+	if (apiToken) {
+		headers.Authorization = `Bearer ${apiToken}`;
+		return headers;
+	}
+	if (user?.provider === "appwrite" && isAppwriteConfigured() && appwriteAccount) {
+		if (cachedAppwriteJwt && cachedAppwriteJwt.expiresAt > Date.now()) {
+			headers["X-Appwrite-JWT"] = cachedAppwriteJwt.token;
+			return headers;
+		}
+		try {
+			const jwtRes = await appwriteAccount.createJWT();
+			if (jwtRes?.jwt) {
+				cachedAppwriteJwt = {
+					token: jwtRes.jwt,
+					expiresAt: Date.now() + 6e5
+				};
+				headers["X-Appwrite-JWT"] = jwtRes.jwt;
+			}
+		} catch {
+			cachedAppwriteJwt = null;
+		}
+	}
+	return headers;
+}
+async function storeRequest(path, options = {}, user = null, apiToken = null) {
+	const headers = {
+		"Content-Type": "application/json",
+		...await resolveAuthHeaders(user, apiToken),
+		...options.headers || {}
+	};
+	try {
+		const res = await fetch(buildApiUrl(path), {
+			...options,
+			headers,
+			credentials: "include"
+		});
+		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
+			ok: false,
+			status: res.status,
+			error: "پاسخ نامعتبر از سرور فروشگاه دریافت شد."
+		};
+		const body = await res.json();
+		if (!res.ok) return {
+			ok: false,
+			status: res.status,
+			code: typeof body.code === "string" ? body.code : void 0,
+			error: typeof body.error === "string" ? body.error : "درخواست با خطا مواجه شد."
+		};
+		return {
+			ok: true,
+			status: res.status,
+			data: body
+		};
+	} catch {
+		return {
+			ok: false,
+			status: 0,
+			error: "اتصال به سرور فروشگاه برقرار نشد."
+		};
+	}
+}
+var storeApi = {
+	getCategories: () => storeRequest("/api/store/categories"),
+	getProducts: (params, user, apiToken) => {
+		const qs = new URLSearchParams();
+		if (params.category && params.category !== "all") qs.set("category", params.category);
+		if (params.search?.trim()) qs.set("search", params.search.trim());
+		if (params.rarity) qs.set("rarity", params.rarity);
+		if (params.sort) qs.set("sort", params.sort);
+		return storeRequest(`/api/store/products${qs.toString() ? `?${qs.toString()}` : ""}`, {}, user, apiToken);
+	},
+	getProduct: (id, user, apiToken) => storeRequest(`/api/store/products/${encodeURIComponent(id)}`, {}, user, apiToken),
+	claimProduct: (id, user, apiToken) => storeRequest(`/api/store/products/${encodeURIComponent(id)}/claim`, { method: "POST" }, user, apiToken),
+	getInventory: (user, apiToken) => storeRequest("/api/store/inventory", {}, user, apiToken),
+	equipItem: (productId, user, apiToken) => storeRequest(`/api/store/inventory/${encodeURIComponent(productId)}/equip`, { method: "POST" }, user, apiToken),
+	unequipItem: (productId, user, apiToken) => storeRequest(`/api/store/inventory/${encodeURIComponent(productId)}/unequip`, { method: "POST" }, user, apiToken),
+	getMinecraftAccount: (user, apiToken) => storeRequest("/api/minecraft/account", {}, user, apiToken),
+	getMinecraftOAuthUrl: (user, apiToken) => storeRequest("/api/minecraft/oauth/url", {}, user, apiToken),
+	unlinkMinecraftAccount: (user, apiToken) => storeRequest("/api/minecraft/unlink", { method: "POST" }, user, apiToken),
+	adminGetStats: (user, apiToken) => storeRequest("/api/admin/store/stats", {}, user, apiToken),
+	adminGetProducts: (user, apiToken) => storeRequest("/api/admin/store/products", {}, user, apiToken),
+	adminCreateProduct: (payload, user, apiToken) => storeRequest("/api/admin/store/products", {
+		method: "POST",
+		body: JSON.stringify(payload)
+	}, user, apiToken),
+	adminUpdateProduct: (id, payload, user, apiToken) => storeRequest(`/api/admin/store/products/${encodeURIComponent(id)}`, {
+		method: "PUT",
+		body: JSON.stringify(payload)
+	}, user, apiToken),
+	adminToggleProductStatus: (id, enabled, user, apiToken) => storeRequest(`/api/admin/store/products/${encodeURIComponent(id)}/status`, {
+		method: "PATCH",
+		body: JSON.stringify({ enabled })
+	}, user, apiToken),
+	adminDeleteProduct: (id, user, apiToken) => storeRequest(`/api/admin/store/products/${encodeURIComponent(id)}`, { method: "DELETE" }, user, apiToken),
+	adminUploadAsset: (payload, user, apiToken) => storeRequest("/api/admin/store/upload", {
+		method: "POST",
+		body: JSON.stringify(payload)
+	}, user, apiToken)
+};
+/**
+* Starts the official Microsoft OAuth popup flow directly against Microsoft's authorization URL.
+* Validates message origin & source window and polls popup closure cleanly.
+*/
+async function launchMicrosoftLinkPopup(user, apiToken) {
+	const urlRes = await storeApi.getMinecraftOAuthUrl(user, apiToken);
+	if (!urlRes.ok || !urlRes.data?.url) return {
+		ok: false,
+		error: urlRes.error || "امکان شروع احراز هویت رسمی مایکروسافت وجود ندارد."
+	};
+	const popup = window.open(urlRes.data.url, "koma-microsoft-oauth", "width=520,height=680,menubar=no,toolbar=no,location=yes,status=no");
+	if (!popup) return {
+		ok: false,
+		error: "پنجره پاپ‌آپ توسط مرورگر مسدود شد. لطفاً اجازه باز کردن پاپ‌آپ را بدهید و دوباره تلاش کنید."
+	};
+	return new Promise((resolve) => {
+		let settled = false;
+		const finish = (outcome) => {
+			if (settled) return;
+			settled = true;
+			window.removeEventListener("message", onMessage);
+			window.clearInterval(pollTimer);
+			window.clearTimeout(timeoutTimer);
+			resolve(outcome);
+		};
+		const onMessage = (event) => {
+			if (event.origin !== window.location.origin) return;
+			if (event.source && event.source !== popup) return;
+			const data = event.data;
+			if (!data || typeof data !== "object") return;
+			if (data.type === "OAUTH_AUTH_SUCCESS") finish({
+				ok: true,
+				minecraftUsername: data.minecraftUsername,
+				minecraftUuid: data.minecraftUuid
+			});
+			else if (data.type === "OAUTH_AUTH_ERROR") finish({
+				ok: false,
+				error: data.error || "تأیید حساب مایکروسافت ناموفق بود."
+			});
+		};
+		window.addEventListener("message", onMessage);
+		const pollTimer = window.setInterval(() => {
+			if (popup.closed) window.setTimeout(async () => {
+				if (settled) return;
+				const statusRes = await storeApi.getMinecraftAccount(user, apiToken);
+				if (statusRes.ok && statusRes.data?.connected && statusRes.data.account) finish({
+					ok: true,
+					minecraftUsername: statusRes.data.account.minecraftUsername,
+					minecraftUuid: statusRes.data.account.minecraftUuid
+				});
+				else finish({
+					ok: false,
+					error: "پنجره احراز هویت بسته شد."
+				});
+			}, 350);
+		}, 500);
+		const timeoutTimer = window.setTimeout(() => {
+			try {
+				popup.close();
+			} catch {}
+			finish({
+				ok: false,
+				error: "زمان انتظار برای تأیید حساب مایکروسافت به پایان رسید."
+			});
+		}, 18e4);
+	});
+}
+var RARITY_STYLE = {
+	COMMON: {
+		label: "COMMON",
+		faLabel: "معمولی",
+		text: "text-slate-300",
+		border: "border-slate-500/30",
+		bg: "bg-slate-500/10",
+		glow: "from-slate-500/10"
+	},
+	RARE: {
+		label: "RARE",
+		faLabel: "کمیاب",
+		text: "text-sky-300",
+		border: "border-sky-500/35",
+		bg: "bg-sky-500/10",
+		glow: "from-sky-500/15"
+	},
+	EPIC: {
+		label: "EPIC",
+		faLabel: "حماسی",
+		text: "text-purple-300",
+		border: "border-purple-500/40",
+		bg: "bg-purple-500/15",
+		glow: "from-purple-500/20"
+	},
+	LEGENDARY: {
+		label: "LEGENDARY",
+		faLabel: "افسانه‌ای",
+		text: "text-amber-300",
+		border: "border-amber-500/40",
+		bg: "bg-amber-500/10",
+		glow: "from-amber-500/15"
+	},
+	MYTHIC: {
+		label: "MYTHIC",
+		faLabel: "اساطیری",
+		text: "text-fuchsia-300",
+		border: "border-fuchsia-500/45",
+		bg: "bg-fuchsia-500/15",
+		glow: "from-fuchsia-500/25"
+	}
+};
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -793,6 +1008,34 @@ var ArrowLeft = createLucideIcon("arrow-left", [["path", {
 	d: "M19 12H5",
 	key: "x3x0zl"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var CircleAlert = createLucideIcon("circle-alert", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "10",
+		key: "1mglay"
+	}],
+	["line", {
+		x1: "12",
+		x2: "12",
+		y1: "8",
+		y2: "12",
+		key: "1pkeuh"
+	}],
+	["line", {
+		x1: "12",
+		x2: "12.01",
+		y1: "16",
+		y2: "16",
+		key: "4dfq90"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -842,6 +1085,65 @@ var ExternalLink = createLucideIcon("external-link", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var EyeOff = createLucideIcon("eye-off", [
+	["path", {
+		d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
+		key: "ct8e1f"
+	}],
+	["path", {
+		d: "M14.084 14.158a3 3 0 0 1-4.242-4.242",
+		key: "151rxh"
+	}],
+	["path", {
+		d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+		key: "13bj9a"
+	}],
+	["path", {
+		d: "m2 2 20 20",
+		key: "1ooewy"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Eye = createLucideIcon("eye", [["path", {
+	d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+	key: "1nclc0"
+}], ["circle", {
+	cx: "12",
+	cy: "12",
+	r: "3",
+	key: "1v7zrd"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Feather = createLucideIcon("feather", [
+	["path", {
+		d: "M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z",
+		key: "18jl4k"
+	}],
+	["path", {
+		d: "M16 8 2 22",
+		key: "vp34q"
+	}],
+	["path", {
+		d: "M17.5 15H9",
+		key: "1oz8nu"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var KeyRound = createLucideIcon("key-round", [["path", {
 	d: "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z",
 	key: "1s6t7t"
@@ -852,6 +1154,49 @@ var KeyRound = createLucideIcon("key-round", [["path", {
 	fill: "currentColor",
 	key: "w0ekpg"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Link2 = createLucideIcon("link-2", [
+	["path", {
+		d: "M9 17H7A5 5 0 0 1 7 7h2",
+		key: "8i5ue5"
+	}],
+	["path", {
+		d: "M15 7h2a5 5 0 1 1 0 10h-2",
+		key: "1b9ql8"
+	}],
+	["line", {
+		x1: "8",
+		x2: "16",
+		y1: "12",
+		y2: "12",
+		key: "1jonct"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var LogIn = createLucideIcon("log-in", [
+	["path", {
+		d: "m10 17 5-5-5-5",
+		key: "1bsop3"
+	}],
+	["path", {
+		d: "M15 12H3",
+		key: "6jk70r"
+	}],
+	["path", {
+		d: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4",
+		key: "u53s6r"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -928,6 +1273,137 @@ var Monitor = createLucideIcon("monitor", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var PenLine = createLucideIcon("pen-line", [["path", {
+	d: "M13 21h8",
+	key: "1jsn5i"
+}], ["path", {
+	d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+	key: "1a8usu"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ShoppingBag = createLucideIcon("shopping-bag", [
+	["path", {
+		d: "M16 10a4 4 0 0 1-8 0",
+		key: "1ltviw"
+	}],
+	["path", {
+		d: "M3.103 6.034h17.794",
+		key: "awc11p"
+	}],
+	["path", {
+		d: "M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z",
+		key: "o988cm"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var SlidersHorizontal = createLucideIcon("sliders-horizontal", [
+	["path", {
+		d: "M10 5H3",
+		key: "1qgfaw"
+	}],
+	["path", {
+		d: "M12 19H3",
+		key: "yhmn1j"
+	}],
+	["path", {
+		d: "M14 3v4",
+		key: "1sua03"
+	}],
+	["path", {
+		d: "M16 17v4",
+		key: "1q0r14"
+	}],
+	["path", {
+		d: "M21 12h-9",
+		key: "1o4lsq"
+	}],
+	["path", {
+		d: "M21 19h-5",
+		key: "1rlt1p"
+	}],
+	["path", {
+		d: "M21 5h-7",
+		key: "1oszz2"
+	}],
+	["path", {
+		d: "M8 10v4",
+		key: "tgpxqk"
+	}],
+	["path", {
+		d: "M8 12H3",
+		key: "a7s4jb"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Star = createLucideIcon("star", [["path", {
+	d: "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z",
+	key: "r04s7s"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Unlink = createLucideIcon("unlink", [
+	["path", {
+		d: "m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71",
+		key: "yqzxt4"
+	}],
+	["path", {
+		d: "m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71",
+		key: "4qinb0"
+	}],
+	["line", {
+		x1: "8",
+		x2: "8",
+		y1: "2",
+		y2: "5",
+		key: "1041cp"
+	}],
+	["line", {
+		x1: "2",
+		x2: "5",
+		y1: "8",
+		y2: "8",
+		key: "14m1p5"
+	}],
+	["line", {
+		x1: "16",
+		x2: "16",
+		y1: "19",
+		y2: "22",
+		key: "rzdirn"
+	}],
+	["line", {
+		x1: "19",
+		x2: "22",
+		y1: "16",
+		y2: "16",
+		key: "ox905f"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Zap = createLucideIcon("zap", [["path", {
 	d: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
 	key: "1xq2db"
@@ -972,6 +1448,12 @@ function WebsiteLayout({ route, onNavigate, user, latestVersion, children }) {
 									onClick: () => navClick({ page: "home" }),
 									className: linkClass(route.page === "home"),
 									children: "خانه"
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => navClick({ page: "store" }),
+									className: linkClass(route.page === "store"),
+									children: "فروشگاه"
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsx("button", {
 									type: "button",
@@ -1029,6 +1511,10 @@ function WebsiteLayout({ route, onNavigate, user, latestVersion, children }) {
 						{
 							label: "خانه",
 							action: () => navClick({ page: "home" })
+						},
+						{
+							label: "فروشگاه KOMA",
+							action: () => navClick({ page: "store" })
 						},
 						{
 							label: "دانلود",
@@ -1115,6 +1601,12 @@ function WebsiteLayout({ route, onNavigate, user, latestVersion, children }) {
 										onClick: () => navClick({ page: "home" }),
 										className: "hover:text-white cursor-pointer",
 										children: "صفحه اصلی"
+									}) }),
+									/* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+										type: "button",
+										onClick: () => navClick({ page: "store" }),
+										className: "hover:text-white cursor-pointer",
+										children: "فروشگاه KOMA Store"
 									}) }),
 									/* @__PURE__ */ import_jsx_runtime.jsx("li", { children: /* @__PURE__ */ import_jsx_runtime.jsx("button", {
 										type: "button",
@@ -1532,6 +2024,1089 @@ function HomePage({ latestRelease, news, onNavigate }) {
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Download, { className: "w-4 h-4" }), "رفتن به صفحه دانلود"]
 					})]
 				})
+			})
+		]
+	});
+}
+// src/website/components/StoreCosmeticPreview.tsx
+function getCategoryIcon(category) {
+	switch (category) {
+		case "skins": return User;
+		case "capes": return Shield;
+		case "glasses": return Glasses;
+		case "hats": return Crown;
+		case "wings": return Feather;
+		case "back": return Box;
+		default: return Sparkles;
+	}
+}
+function buildMiniSkinPreview(primary, secondary, accent) {
+	const group = new Group();
+	const matBody = new MeshStandardMaterial({
+		color: secondary,
+		roughness: .72,
+		metalness: .08
+	});
+	const matPrimary = new MeshStandardMaterial({
+		color: primary,
+		roughness: .78,
+		metalness: .08
+	});
+	const matAccent = new MeshStandardMaterial({
+		color: accent,
+		emissive: accent,
+		emissiveIntensity: .55,
+		roughness: .35
+	});
+	const head = new Mesh(new BoxGeometry(.8, .8, .8), matPrimary);
+	head.position.set(0, 1.1, 0);
+	group.add(head);
+	const visor = new Mesh(new BoxGeometry(.68, .16, .08), matAccent);
+	visor.position.set(0, 1.12, .4);
+	group.add(visor);
+	const torso = new Mesh(new BoxGeometry(.8, 1.2, .4), matBody);
+	torso.position.set(0, .1, 0);
+	group.add(torso);
+	const stripe = new Mesh(new BoxGeometry(.24, .85, .42), matAccent);
+	stripe.position.set(0, .15, 0);
+	group.add(stripe);
+	const armGeom = new BoxGeometry(.4, 1.15, .4);
+	const armL = new Mesh(armGeom, matPrimary);
+	armL.position.set(-.62, .1, 0);
+	const armR = new Mesh(armGeom, matPrimary);
+	armR.position.set(.62, .1, 0);
+	group.add(armL, armR);
+	const legGeom = new BoxGeometry(.38, 1.1, .38);
+	const legL = new Mesh(legGeom, matPrimary);
+	legL.position.set(-.21, -1.05, 0);
+	const legR = new Mesh(legGeom, matPrimary);
+	legR.position.set(.21, -1.05, 0);
+	group.add(legL, legR);
+	return group;
+}
+function buildMiniCapePreview(primary, secondary, accent) {
+	const group = new Group();
+	const canvas = document.createElement("canvas");
+	canvas.width = 64;
+	canvas.height = 102;
+	const ctx = canvas.getContext("2d");
+	if (ctx) {
+		const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+		grad.addColorStop(0, primary);
+		grad.addColorStop(.55, secondary);
+		grad.addColorStop(1, primary);
+		ctx.fillStyle = grad;
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		ctx.strokeStyle = accent;
+		ctx.lineWidth = 4;
+		ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+		ctx.fillStyle = accent;
+		ctx.beginPath();
+		ctx.moveTo(32, 26);
+		ctx.lineTo(48, 50);
+		ctx.lineTo(32, 74);
+		ctx.lineTo(16, 50);
+		ctx.closePath();
+		ctx.fill();
+	}
+	const tex = new CanvasTexture(canvas);
+	tex.magFilter = NearestFilter;
+	tex.minFilter = NearestFilter;
+	tex.colorSpace = SRGBColorSpace;
+	const cape = new Mesh(new BoxGeometry(1, 1.6, .08), new MeshStandardMaterial({
+		map: tex,
+		roughness: .7,
+		metalness: .08
+	}));
+	cape.rotation.x = .14;
+	group.add(cape);
+	return group;
+}
+/**
+* Interactive 3D preview component for KOMA Store product details modal and cards.
+* Supports GLB/GLTF models, procedural 3D cosmetics, skins, capes, and graceful fallback visuals.
+*/
+function StoreCosmeticPreview({ product, interactive = false, className = "" }) {
+	const containerRef = import_react.useRef(null);
+	const [fallbackMode, setFallbackMode] = import_react.useState(false);
+	const showStaticImage = !interactive && Boolean(product.imageUrl);
+	import_react.useEffect(() => {
+		if (showStaticImage || !interactive) return;
+		const container = containerRef.current;
+		if (!container) return;
+		let renderer = null;
+		try {
+			renderer = new WebGLRenderer({
+				antialias: true,
+				alpha: true,
+				powerPreference: "low-power"
+			});
+		} catch {
+			setFallbackMode(true);
+			return;
+		}
+		const width = Math.max(container.clientWidth, 240);
+		const height = Math.max(container.clientHeight, 240);
+		renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+		renderer.setSize(width, height);
+		renderer.outputColorSpace = SRGBColorSpace;
+		container.innerHTML = "";
+		container.appendChild(renderer.domElement);
+		const scene = new Scene();
+		const camera = new PerspectiveCamera(36, width / height, .1, 100);
+		camera.position.set(1.9, 1.2, 3.2);
+		const controls = new OrbitControls(camera, renderer.domElement);
+		controls.enableDamping = true;
+		controls.enablePan = false;
+		controls.minDistance = 1.4;
+		controls.maxDistance = 7.5;
+		controls.autoRotate = true;
+		controls.autoRotateSpeed = 1.6;
+		scene.add(new AmbientLight("#e2e8f0", .9));
+		const keyLight = new DirectionalLight("#f8fafc", 1.8);
+		keyLight.position.set(4, 6, 5);
+		scene.add(keyLight);
+		const rimLight = new DirectionalLight("#a855f7", 1.5);
+		rimLight.position.set(-4, 2, -4);
+		scene.add(rimLight);
+		const fillLight = new PointLight(product.accentColor || "#c084fc", 1.8, 12);
+		fillLight.position.set(0, -1.5, 2.5);
+		scene.add(fillLight);
+		const ring = new Mesh(new RingGeometry(.85, .98, 48), new MeshBasicMaterial({
+			color: "#a855f7",
+			transparent: true,
+			opacity: .35,
+			side: 2
+		}));
+		ring.rotation.x = -Math.PI / 2;
+		ring.position.y = -1.65;
+		scene.add(ring);
+		const holder = new Group();
+		scene.add(holder);
+		let activeModel = null;
+		let disposed = false;
+		const fitAndCenter = (obj, targetSize = 1.8) => {
+			const box = new Box3().setFromObject(obj);
+			const size = new Vector3();
+			const center = new Vector3();
+			box.getSize(size);
+			box.getCenter(center);
+			const scale = targetSize / Math.max(size.x, size.y, size.z, .001);
+			obj.scale.setScalar(scale);
+			obj.position.sub(center.multiplyScalar(scale));
+			const fittedBox = new Box3().setFromObject(obj);
+			ring.position.y = fittedBox.min.y - .18;
+		};
+		const loadProcedural = () => {
+			let group;
+			if (product.category === "skins" || product.geometryKey === "skin_preset") group = buildMiniSkinPreview(product.primaryColor, product.secondaryColor, product.accentColor);
+			else if (product.category === "capes") group = buildMiniCapePreview(product.primaryColor, product.secondaryColor, product.accentColor);
+			else {
+				const fakeItem = {
+					id: product.id,
+					name: product.name,
+					category: product.category === "wings" ? "back" : product.category === "accessories" ? "other" : product.category,
+					description: "",
+					geometryKey: product.geometryKey || "other_crystal",
+					attachment: product.attachment,
+					primaryColor: product.primaryColor,
+					secondaryColor: product.secondaryColor,
+					accentColor: product.accentColor,
+					supportsColor: true,
+					animated: product.animated,
+					defaultTransform: {
+						posX: 0,
+						posY: 0,
+						posZ: 0,
+						rotX: 0,
+						rotY: 0,
+						rotZ: 0,
+						scale: 1
+					},
+					tags: [],
+					addedAt: ""
+				};
+				group = buildThreeCosmeticGroup(fakeItem, {
+					primary: product.primaryColor,
+					secondary: product.secondaryColor,
+					accent: product.accentColor
+				});
+			}
+			fitAndCenter(group, product.category === "skins" ? 2.4 : 1.9);
+			activeModel = group;
+			holder.add(group);
+		};
+		if (product.modelUrl && (product.modelFormat === "glb" || product.modelFormat === "gltf")) new GLTFLoader().load(product.modelUrl, (gltf) => {
+			if (disposed) return;
+			activeModel = gltf.scene;
+			fitAndCenter(activeModel, 2);
+			holder.add(activeModel);
+		}, void 0, () => {
+			if (disposed) return;
+			loadProcedural();
+		});
+		else loadProcedural();
+		const onResize = () => {
+			if (!container || !renderer) return;
+			const w = Math.max(container.clientWidth, 160);
+			const h = Math.max(container.clientHeight, 160);
+			camera.aspect = w / h;
+			camera.updateProjectionMatrix();
+			renderer.setSize(w, h);
+		};
+		const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
+		ro?.observe(container);
+		let rafId = 0;
+		const clock = new Clock();
+		const tick = () => {
+			if (disposed || !renderer) return;
+			const elapsed = clock.getElapsedTime();
+			if (activeModel) animateCosmeticGroup(activeModel, elapsed, false);
+			controls.update();
+			renderer.render(scene, camera);
+			rafId = requestAnimationFrame(tick);
+		};
+		tick();
+		return () => {
+			disposed = true;
+			cancelAnimationFrame(rafId);
+			ro?.disconnect();
+			controls.dispose();
+			if (activeModel) disposeThreeObject(activeModel);
+			disposeThreeObject(ring);
+			renderer?.dispose();
+		};
+	}, [
+		interactive,
+		showStaticImage,
+		product
+	]);
+	const Icon = getCategoryIcon(product.category);
+	if (showStaticImage) return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		className: `relative overflow-hidden bg-[#0D0B14] ${className}`,
+		children: /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+			src: product.imageUrl,
+			alt: product.name,
+			className: "w-full h-full object-cover",
+			referrerPolicy: "no-referrer"
+		})
+	});
+	if (interactive && !fallbackMode) return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		ref: containerRef,
+		className: `relative overflow-hidden bg-[radial-gradient(circle_at_50%_40%,rgba(124,58,237,0.22),#09090D_72%)] ${className}`
+	});
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: `relative overflow-hidden flex items-center justify-center ${className}`,
+		style: { background: `radial-gradient(circle at 50% 42%, ${product.secondaryColor}99 0%, ${product.primaryColor}55 38%, #09090D 82%)` },
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "absolute w-32 h-32 rounded-full blur-2xl opacity-50",
+				style: { backgroundColor: product.accentColor }
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "relative w-20 h-20 rounded-2xl border border-white/15 flex items-center justify-center shadow-2xl backdrop-blur-sm transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3",
+				style: {
+					background: `linear-gradient(135deg, ${product.primaryColor}ee, ${product.secondaryColor}dd)`,
+					boxShadow: `0 12px 36px -8px ${product.accentColor}80`
+				},
+				children: /* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "w-9 h-9 text-white drop-shadow" })
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "absolute bottom-3 left-3 flex items-center gap-1.5",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "w-2.5 h-2.5 rounded-full border border-white/25",
+						style: { backgroundColor: product.primaryColor }
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "w-2.5 h-2.5 rounded-full border border-white/25",
+						style: { backgroundColor: product.secondaryColor }
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+						className: "w-2.5 h-2.5 rounded-full border border-white/25",
+						style: { backgroundColor: product.accentColor }
+					})
+				]
+			})
+		]
+	});
+}
+// src/website/components/ProductDetailModal.tsx
+function ProductDetailModal({ product, categoryLabel, user, apiToken, mcAccount, onClose, onClaimed, onMcAccountChanged, onNavigate, onRequireLogin }) {
+	const [activeImage, setActiveImage] = import_react.useState("3d");
+	const [claiming, setClaiming] = import_react.useState(false);
+	const [linking, setLinking] = import_react.useState(false);
+	const [feedback, setFeedback] = import_react.useState(null);
+	const rarity = RARITY_STYLE[product.rarity] || RARITY_STYLE.RARE;
+	const isOwned = Boolean(product.owned);
+	const isConnected = Boolean(mcAccount?.connected && mcAccount.verified);
+	const handleConnectMinecraft = async () => {
+		setFeedback(null);
+		setLinking(true);
+		try {
+			const outcome = await launchMicrosoftLinkPopup(user, apiToken);
+			if (outcome.ok) {
+				await onMcAccountChanged();
+				setFeedback({
+					type: "ok",
+					text: `حساب Minecraft (${outcome.minecraftUsername || "تأیید‌شده"}) متصل شد! اکنون می‌توانید این آیتم رایگان را دریافت کنید.`
+				});
+			} else setFeedback({
+				type: "err",
+				text: outcome.error || "اتصال حساب مایکروسافت انجام نشد."
+			});
+		} finally {
+			setLinking(false);
+		}
+	};
+	const handleClaim = async () => {
+		setFeedback(null);
+		if (!user) {
+			onRequireLogin(product.id);
+			return;
+		}
+		if (!isConnected) {
+			setFeedback({
+				type: "warn",
+				text: "برای دریافت این آیتم رایگان، ابتدا حساب رسمی Minecraft Java خود را از طریق Microsoft OAuth متصل و تأیید کنید."
+			});
+			return;
+		}
+		if (isOwned) return;
+		setClaiming(true);
+		try {
+			const res = await storeApi.claimProduct(product.id, user, apiToken);
+			if (res.ok && res.data?.product) {
+				onClaimed(res.data.product);
+				setFeedback({
+					type: "ok",
+					text: res.data.message || `${product.name} با موفقیت به انبار شما اضافه شد!`
+				});
+			} else if (res.code === "MINECRAFT_NOT_CONNECTED") {
+				await onMcAccountChanged();
+				setFeedback({
+					type: "warn",
+					text: res.error || "ابتدا حساب Minecraft خود را متصل کنید."
+				});
+			} else if (res.code === "ALREADY_OWNED") {
+				onClaimed({
+					...product,
+					owned: true
+				});
+				setFeedback({
+					type: "ok",
+					text: "این آیتم قبلاً در انبار شما ثبت شده است."
+				});
+			} else setFeedback({
+				type: "err",
+				text: res.error || "دریافت آیتم با خطا مواجه شد."
+			});
+		} finally {
+			setClaiming(false);
+		}
+	};
+	const gallery = Array.from(new Set([product.imageUrl, ...product.galleryImages || []].filter(Boolean)));
+	return /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+		className: "fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md",
+		role: "dialog",
+		"aria-modal": "true",
+		"aria-label": product.name,
+		onClick: (e) => {
+			if (e.target === e.currentTarget) onClose();
+		},
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl border border-purple-500/25 bg-[#0C0B12] shadow-2xl shadow-purple-950/60",
+			children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+				type: "button",
+				onClick: onClose,
+				"aria-label": "بستن",
+				className: "absolute top-4 left-4 z-10 w-9 h-9 rounded-full bg-black/60 border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer transition-colors",
+				children: /* @__PURE__ */ import_jsx_runtime.jsx(X, { className: "w-4 h-4" })
+			}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "grid grid-cols-1 lg:grid-cols-12",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "lg:col-span-7 border-b lg:border-b-0 lg:border-l border-white/[0.08] bg-[#08070C] flex flex-col",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "relative h-72 sm:h-96 lg:h-[420px] w-full",
+						children: [
+							activeImage === "3d" ? /* @__PURE__ */ import_jsx_runtime.jsx(StoreCosmeticPreview, {
+								product,
+								interactive: true,
+								className: "w-full h-full"
+							}) : /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+								src: activeImage,
+								alt: product.name,
+								className: "w-full h-full object-contain bg-[#08070C]",
+								referrerPolicy: "no-referrer"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "pointer-events-none absolute top-4 right-4 flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: `inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide border ${rarity.text} ${rarity.border} ${rarity.bg}`,
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "w-3 h-3" }), rarity.label]
+								}), product.modelFormat !== "texture" && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/65 border border-white/15 text-purple-200",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Box, { className: "w-3 h-3" }), product.modelFormat === "glb" || product.modelFormat === "gltf" ? `${product.modelFormat.toUpperCase()} 3D` : "3D PREVIEW"]
+								})]
+							}),
+							activeImage === "3d" && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "pointer-events-none absolute bottom-3 inset-x-4 text-center text-[11px] text-slate-400",
+								children: "برای چرخش ۳۶۰ درجه بکشید · اسکرول برای بزرگ‌نمایی"
+							})
+						]
+					}), gallery.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "p-3 border-t border-white/[0.06] flex items-center gap-2 overflow-x-auto",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => setActiveImage("3d"),
+							className: `px-3 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer shrink-0 ${activeImage === "3d" ? "border-purple-500 bg-purple-600/20 text-purple-200" : "border-white/10 text-slate-400 hover:text-white"}`,
+							children: "پیش‌نمایش 3D"
+						}), gallery.map((url) => /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => setActiveImage(url),
+							className: `w-12 h-10 rounded-lg overflow-hidden border cursor-pointer shrink-0 ${activeImage === url ? "border-purple-500" : "border-white/10 opacity-70 hover:opacity-100"}`,
+							children: /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+								src: url,
+								alt: "",
+								className: "w-full h-full object-cover",
+								referrerPolicy: "no-referrer"
+							})
+						}, url))]
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "lg:col-span-5 p-6 sm:p-7 flex flex-col justify-between gap-6",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "space-y-5",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "space-y-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-2 text-xs text-purple-300 font-medium",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: categoryLabel }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "·" }),
+										/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: rarity.faLabel }),
+										product.animated && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "·" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-fuchsia-300",
+											children: "متحرک (Animated)"
+										})] })
+									]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+									className: "text-2xl font-bold text-white leading-snug",
+									dir: "ltr",
+									children: product.name
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "text-sm text-slate-300 leading-relaxed",
+								dir: "ltr",
+								children: product.description
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between p-4 rounded-2xl border border-purple-500/25 bg-purple-500/[0.06]",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "space-y-0.5",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "text-[11px] text-slate-400",
+										children: "قیمت این آیتم"
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "flex items-baseline gap-2",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-2xl font-bold text-white font-mono",
+											dir: "ltr",
+											children: "$0"
+										}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300",
+											children: "FREE"
+										})]
+									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "text-left text-[11px] text-slate-400",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", { children: "دریافت شده" }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "font-mono text-sm font-semibold text-purple-200 tabular-nums",
+										children: product.claimCount.toLocaleString("en-US")
+									})]
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "space-y-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-1.5 text-xs font-semibold text-slate-200",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx(Layers, { className: "w-3.5 h-3.5 text-purple-400" }), "سازگاری و پشتیبانی"]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "flex flex-wrap gap-1.5",
+									children: (product.compatibility || ["KOMA Launcher", "Forge 1.8.9 Mod"]).map((compat) => /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										dir: "ltr",
+										className: "px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-[11px] text-slate-300",
+										children: compat
+									}, compat))
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-2xl border border-white/[0.08] bg-[#12101A] p-3.5 space-y-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center justify-between gap-2 text-xs",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-slate-400",
+										children: "وضعیت اتصال ماینکرفت"
+									}), !user ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-amber-300 font-medium",
+										children: "نیاز به ورود به حساب KOMA"
+									}) : isConnected ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+										className: "inline-flex items-center gap-1 text-emerald-300 font-semibold",
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-3.5 h-3.5" }),
+											"تأیید شده (",
+											mcAccount?.account?.minecraftUsername,
+											")"
+										]
+									}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "text-amber-300 font-semibold",
+										children: "متصل نیست"
+									})]
+								}), isConnected && mcAccount?.account?.minecraftUuid && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "text-[10px] font-mono text-slate-500 truncate",
+									dir: "ltr",
+									children: ["UUID: ", mcAccount.account.minecraftUuid]
+								})]
+							}),
+							feedback && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: `rounded-xl px-3.5 py-2.5 text-xs leading-relaxed flex items-start gap-2 ${feedback.type === "ok" ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-200" : feedback.type === "warn" ? "bg-amber-500/10 border border-amber-500/30 text-amber-200" : "bg-red-500/10 border border-red-500/30 text-red-200"}`,
+								children: [feedback.type === "ok" ? /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "w-4 h-4 shrink-0 mt-0.5" }) : /* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "w-4 h-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: feedback.text })]
+							})
+						]
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "space-y-2.5",
+						children: isOwned ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							disabled: true,
+							className: "w-full py-3 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-200 text-sm font-bold inline-flex items-center justify-center gap-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "w-4 h-4" }), "OWNED — در انبار شما موجود است"]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => {
+								onClose();
+								onNavigate({
+									page: "dashboard",
+									tab: "inventory"
+								});
+							},
+							className: "w-full py-2.5 rounded-xl border border-purple-500/30 hover:bg-purple-500/10 text-xs font-semibold text-purple-200 cursor-pointer",
+							children: "مشاهده در انبار من (My Inventory)"
+						})] }) : !user ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => onRequireLogin(product.id),
+							className: "w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(LogIn, { className: "w-4 h-4" }), "ورود به حساب KOMA برای دریافت"]
+						}) : !isConnected ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "space-y-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								disabled: linking,
+								onClick: handleConnectMinecraft,
+								className: "w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors",
+								children: [linking ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Link2, { className: "w-4 h-4" }), linking ? "در حال اتصال به مایکروسافت..." : "Connect Minecraft Account"]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "text-[11px] text-center text-slate-400",
+								children: "پس از تأیید رسمی مایکروسافت، بلافاصله می‌توانید این آیتم را رایگان دریافت کنید."
+							})]
+						}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							disabled: claiming,
+							onClick: handleClaim,
+							className: "w-full py-3 rounded-xl bg-gradient-to-l from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-purple-900/50 transition-all",
+							children: [claiming ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "w-4 h-4" }), claiming ? "در حال ثبت در انبار..." : "GET NOW — FREE ($0)"]
+						})
+					})]
+				})]
+			})]
+		})
+	});
+}
+// src/website/pages/StorePage.tsx
+var SORT_OPTIONS = [
+	{
+		id: "featured",
+		label: "پیشنهادی"
+	},
+	{
+		id: "popular",
+		label: "محبوب‌ترین"
+	},
+	{
+		id: "newest",
+		label: "جدیدترین"
+	},
+	{
+		id: "rarity",
+		label: "کمیاب‌ترین"
+	},
+	{
+		id: "name",
+		label: "نام (A–Z)"
+	}
+];
+function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogin }) {
+	const [categories, setCategories] = import_react.useState([]);
+	const [products, setProducts] = import_react.useState([]);
+	const [mcAccount, setMcAccount] = import_react.useState(null);
+	const [loading, setLoading] = import_react.useState(true);
+	const [error, setError] = import_react.useState("");
+	const [toast, setToast] = import_react.useState(null);
+	const [selectedCategory, setSelectedCategory] = import_react.useState("all");
+	const [rarityFilter, setRarityFilter] = import_react.useState("");
+	const [sortBy, setSortBy] = import_react.useState("featured");
+	const [search, setSearch] = import_react.useState("");
+	const [activeProduct, setActiveProduct] = import_react.useState(null);
+	const [claimingId, setClaimingId] = import_react.useState(null);
+	const [linkingMc, setLinkingMc] = import_react.useState(false);
+	const loadCategories = import_react.useCallback(async () => {
+		const res = await storeApi.getCategories();
+		if (res.ok && Array.isArray(res.data)) setCategories(res.data);
+	}, []);
+	const loadProducts = import_react.useCallback(async () => {
+		setLoading(true);
+		setError("");
+		const res = await storeApi.getProducts({
+			category: selectedCategory,
+			rarity: rarityFilter || void 0,
+			search,
+			sort: sortBy
+		}, user, apiToken);
+		if (res.ok && Array.isArray(res.data)) setProducts(res.data);
+		else setError(res.error || "خطا در بارگذاری محصولات فروشگاه.");
+		setLoading(false);
+	}, [
+		selectedCategory,
+		rarityFilter,
+		search,
+		sortBy,
+		user,
+		apiToken
+	]);
+	const loadMcAccount = import_react.useCallback(async () => {
+		if (!user) {
+			setMcAccount(null);
+			return;
+		}
+		const res = await storeApi.getMinecraftAccount(user, apiToken);
+		if (res.ok && res.data) setMcAccount(res.data);
+	}, [user, apiToken]);
+	import_react.useEffect(() => {
+		loadCategories();
+	}, [loadCategories]);
+	import_react.useEffect(() => {
+		const timer = window.setTimeout(() => {
+			loadProducts();
+		}, 150);
+		return () => window.clearTimeout(timer);
+	}, [loadProducts]);
+	import_react.useEffect(() => {
+		loadMcAccount();
+	}, [loadMcAccount]);
+	import_react.useEffect(() => {
+		if (!initialProductId) return;
+		const match = products.find((p) => p.id === initialProductId || p.slug === initialProductId);
+		if (match) setActiveProduct(match);
+		else storeApi.getProduct(initialProductId, user, apiToken).then((res) => {
+			if (res.ok && res.data) setActiveProduct(res.data);
+		});
+	}, [
+		initialProductId,
+		products,
+		user,
+		apiToken
+	]);
+	const showToast = (type, text) => {
+		setToast({
+			type,
+			text
+		});
+		window.setTimeout(() => setToast(null), 4500);
+	};
+	const categoryMap = import_react.useMemo(() => {
+		const map = {};
+		for (const c of categories) map[c.id] = c;
+		return map;
+	}, [categories]);
+	const featuredProduct = import_react.useMemo(() => products.find((p) => p.featured) || products[0] || null, [products]);
+	const handleProductUpdated = (updated) => {
+		setProducts((prev) => prev.map((p) => p.id === updated.id ? {
+			...p,
+			...updated
+		} : p));
+		setActiveProduct((prev) => prev && prev.id === updated.id ? {
+			...prev,
+			...updated
+		} : prev);
+	};
+	const handleQuickClaim = async (e, product) => {
+		e.stopPropagation();
+		if (product.owned) {
+			setActiveProduct(product);
+			return;
+		}
+		if (!user) {
+			onRequireLogin(product.id);
+			return;
+		}
+		if (!mcAccount?.connected) {
+			setActiveProduct(product);
+			return;
+		}
+		setClaimingId(product.id);
+		try {
+			const res = await storeApi.claimProduct(product.id, user, apiToken);
+			if (res.ok && res.data?.product) {
+				handleProductUpdated(res.data.product);
+				showToast("ok", `${product.name} با موفقیت به انبار شما اضافه شد!`);
+			} else if (res.code === "MINECRAFT_NOT_CONNECTED") {
+				await loadMcAccount();
+				setActiveProduct(product);
+			} else if (res.code === "ALREADY_OWNED") handleProductUpdated({
+				...product,
+				owned: true
+			});
+			else showToast("err", res.error || "خطا در دریافت آیتم.");
+		} finally {
+			setClaimingId(null);
+		}
+	};
+	const handleHeaderConnectMc = async () => {
+		if (!user) {
+			onNavigate({
+				page: "auth",
+				mode: "login"
+			});
+			return;
+		}
+		setLinkingMc(true);
+		try {
+			const outcome = await launchMicrosoftLinkPopup(user, apiToken);
+			if (outcome.ok) {
+				await loadMcAccount();
+				showToast("ok", `حساب Minecraft (${outcome.minecraftUsername || ""}) با موفقیت متصل شد!`);
+			} else showToast("err", outcome.error || "اتصال حساب مایکروسافت ناموفق بود.");
+		} finally {
+			setLinkingMc(false);
+		}
+	};
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "min-h-screen bg-[#07060B] relative",
+		children: [
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				"aria-hidden": "true",
+				className: "pointer-events-none fixed inset-x-0 top-16 h-[420px] bg-[radial-gradient(ellipse_65%_55%_at_50%_0%,rgba(147,51,234,0.22),transparent_70%)]"
+			}),
+			toast && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: `fixed bottom-6 left-6 z-50 px-4 py-3 rounded-2xl border text-xs font-medium shadow-2xl flex items-center gap-2 ${toast.type === "ok" ? "bg-[#0E1A16]/95 border-emerald-500/40 text-emerald-200" : "bg-[#1D0E13]/95 border-red-500/40 text-red-200"}`,
+				children: [toast.type === "ok" ? /* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "w-4 h-4 text-emerald-400" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "w-4 h-4 text-red-400" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: toast.text })]
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "relative z-10 border-b border-white/[0.07] bg-[#0A0810]/85 backdrop-blur-md sticky top-16",
+				children: /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "max-w-7xl mx-auto px-5 sm:px-8 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar",
+					children: categories.map((cat) => {
+						const active = selectedCategory === cat.id;
+						return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => setSelectedCategory(cat.id),
+							className: `px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer border ${active ? "bg-gradient-to-l from-purple-600 to-violet-600 border-purple-400/50 text-white shadow-lg shadow-purple-900/40" : "bg-[#13101D] border-white/[0.08] text-slate-300 hover:text-white hover:border-purple-500/40"}`,
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: cat.faName }), typeof cat.count === "number" && cat.count > 0 && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: `mr-1.5 text-[10px] font-mono ${active ? "text-purple-100" : "text-slate-500"}`,
+								children: cat.count
+							})]
+						}, cat.id);
+					})
+				})
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "relative z-10 max-w-7xl mx-auto px-5 sm:px-8 py-8 space-y-10",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+						className: "relative rounded-3xl overflow-hidden border border-purple-500/25 bg-[linear-gradient(125deg,#190E2F_0%,#0B0812_52%,#210D33_100%)] shadow-2xl shadow-purple-950/35",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "absolute -top-24 -left-24 w-72 h-72 rounded-full bg-purple-600/25 blur-3xl pointer-events-none" }),
+							/* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "absolute -bottom-24 right-10 w-72 h-72 rounded-full bg-fuchsia-600/15 blur-3xl pointer-events-none" }),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "relative grid grid-cols-1 lg:grid-cols-12 items-center gap-6 p-6 sm:p-10",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "lg:col-span-7 space-y-4",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-400/35 text-[11px] font-semibold text-purple-200",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "w-3.5 h-3.5 text-fuchsia-300" }), "نسخه افتتاحیه KOMA Store · تمام آیتم‌ها $0 و رایگان"]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("h1", {
+											className: "text-3xl sm:text-4xl font-extrabold text-white leading-tight",
+											children: ["فروشگاه لوازم تزئینی ", /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "koma-brand-wordmark text-purple-400",
+												children: "KOMA"
+											})]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+											className: "text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl",
+											children: "بال‌ها، شنل‌های متحرک، عینک‌های سه‌بعدی، کلاه‌ها و همراهان سه‌بعدی را به‌صورت کاملاً رایگان دریافت کنید و به‌محض ورود به KOMA Launcher در بخش Clothes ببینید و تجهیز کنید."
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex flex-wrap items-center gap-3 pt-1",
+											children: [!user ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+												type: "button",
+												onClick: () => onNavigate({
+													page: "auth",
+													mode: "login"
+												}),
+												className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs sm:text-sm font-bold text-white cursor-pointer transition-colors",
+												children: ["ورود و اتصال حساب ماینکرفت", /* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeft, { className: "w-4 h-4" })]
+											}) : mcAccount?.connected && mcAccount.account ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs font-semibold text-emerald-200",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4 text-emerald-400" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["ماینکرفت متصل: ", mcAccount.account.minecraftUsername] })]
+											}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+												type: "button",
+												disabled: linkingMc,
+												onClick: handleHeaderConnectMc,
+												className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-xs sm:text-sm font-bold text-white cursor-pointer transition-colors",
+												children: [linkingMc ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Link2, { className: "w-4 h-4" }), "Connect Minecraft Account"]
+											}), user && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+												type: "button",
+												onClick: () => onNavigate({
+													page: "dashboard",
+													tab: "inventory"
+												}),
+												className: "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-xs sm:text-sm font-semibold text-slate-100 cursor-pointer",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx(Package, { className: "w-4 h-4 text-purple-300" }), "انبار من (My Inventory)"]
+											})]
+										})
+									]
+								}), featuredProduct && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "lg:col-span-5",
+									children: /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+										type: "button",
+										onClick: () => setActiveProduct(featuredProduct),
+										className: "w-full text-right rounded-2xl border border-purple-400/25 bg-[#09080E]/80 overflow-hidden group cursor-pointer hover:border-purple-400/60 transition-all",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx(StoreCosmeticPreview, {
+											product: featuredProduct,
+											className: "w-full h-44 sm:h-52"
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "p-4 flex items-center justify-between gap-3 border-t border-white/[0.07]",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "min-w-0",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "text-[11px] text-fuchsia-300 font-semibold",
+													children: "پیشنهاد ویژه"
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "text-sm font-bold text-white truncate",
+													dir: "ltr",
+													children: featuredProduct.name
+												})]
+											}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "px-3 py-1 rounded-lg bg-purple-600/25 border border-purple-400/40 text-xs font-bold text-purple-200 font-mono shrink-0",
+												children: "$0 FREE"
+											})]
+										})]
+									})
+								})]
+							})
+						]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+						className: "flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "relative flex-1 max-w-md",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Search, { className: "w-4 h-4 text-slate-500 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" }), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+								type: "search",
+								value: search,
+								onChange: (e) => setSearch(e.target.value),
+								placeholder: "جستجو در نام، دسته‌بندی یا ویژگی...",
+								className: "w-full pr-10 pl-4 py-2.5 rounded-xl bg-[#100E18] border border-white/[0.09] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500"
+							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex flex-wrap items-center gap-2.5",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#100E18] border border-white/[0.09]",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx(SlidersHorizontal, { className: "w-3.5 h-3.5 text-purple-400" }), /* @__PURE__ */ import_jsx_runtime.jsxs("select", {
+									value: rarityFilter,
+									onChange: (e) => setRarityFilter(e.target.value),
+									"aria-label": "فیلتر کمیابی",
+									className: "bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: "",
+											className: "bg-[#100E18]",
+											children: "همه درجات (Rarity)"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: "COMMON",
+											className: "bg-[#100E18]",
+											children: "Common"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: "RARE",
+											className: "bg-[#100E18]",
+											children: "Rare"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: "EPIC",
+											className: "bg-[#100E18]",
+											children: "Epic"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: "LEGENDARY",
+											className: "bg-[#100E18]",
+											children: "Legendary"
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("option", {
+											value: "MYTHIC",
+											className: "bg-[#100E18]",
+											children: "Mythic"
+										})
+									]
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#100E18] border border-white/[0.09]",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-[11px] text-slate-400",
+									children: "مرتب‌سازی:"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
+									value: sortBy,
+									onChange: (e) => setSortBy(e.target.value),
+									"aria-label": "مرتب‌سازی محصولات",
+									className: "bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer",
+									children: SORT_OPTIONS.map((opt) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: opt.id,
+										className: "bg-[#100E18]",
+										children: opt.label
+									}, opt.id))
+								})]
+							})]
+						})]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+						className: "space-y-4",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center justify-between",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+									className: "text-xl font-bold text-white",
+									children: categoryMap[selectedCategory]?.faName || "محصولات فروشگاه"
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									className: "text-xs text-slate-400 tabular-nums",
+									children: [products.length, " آیتم"]
+								})]
+							}),
+							error && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200",
+								children: error
+							}),
+							loading ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5",
+								children: Array.from({ length: 8 }).map((_, idx) => /* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "h-80 rounded-2xl border border-white/[0.06] bg-[#100E18] animate-pulse" }, idx))
+							}) : products.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-2xl border border-white/[0.08] bg-[#100E18] py-16 text-center space-y-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "text-sm font-semibold text-white",
+									children: "آیتمی با این فیلتر پیدا نشد"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									onClick: () => {
+										setSelectedCategory("all");
+										setRarityFilter("");
+										setSearch("");
+									},
+									className: "text-xs text-purple-400 hover:text-purple-300 cursor-pointer",
+									children: "پاک کردن فیلترها"
+								})]
+							}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5",
+								children: products.map((product) => {
+									const rarity = RARITY_STYLE[product.rarity] || RARITY_STYLE.RARE;
+									const isOwned = Boolean(product.owned);
+									const isClaiming = claimingId === product.id;
+									return /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
+										onClick: () => setActiveProduct(product),
+										className: `group rounded-2xl border bg-[#0E0C15] overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-purple-950/50 flex flex-col ${isOwned ? "border-emerald-500/35 hover:border-emerald-400/60" : "border-white/[0.08] hover:border-purple-500/50"}`,
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "relative aspect-[4/3] w-full overflow-hidden border-b border-white/[0.06]",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx(StoreCosmeticPreview, {
+													product,
+													className: "w-full h-full"
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "absolute top-3 right-3 flex items-center gap-1.5",
+													children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: `px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border backdrop-blur-sm ${rarity.text} ${rarity.border} ${rarity.bg}`,
+														children: rarity.label
+													})
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "absolute top-3 left-3 flex items-center gap-1.5",
+													children: product.modelFormat !== "texture" && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+														className: "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/70 border border-white/15 text-purple-200 backdrop-blur-sm",
+														children: [/* @__PURE__ */ import_jsx_runtime.jsx(Box, { className: "w-3 h-3" }), "3D"]
+													})
+												})
+											]
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "p-4 flex flex-col justify-between gap-4 flex-1",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "space-y-1",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+													className: "flex items-center justify-between gap-2",
+													children: /* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+														className: "text-sm font-bold text-white group-hover:text-purple-200 transition-colors truncate",
+														dir: "ltr",
+														children: product.name
+													})
+												}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+													className: "flex items-center justify-between text-[11px] text-slate-400",
+													children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: categoryMap[product.category]?.name || product.category }), product.animated && /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "text-fuchsia-300",
+														children: "Animated"
+													})]
+												})]
+											}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												className: "flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06]",
+												children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+													className: "flex items-center gap-1.5",
+													children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "text-sm font-extrabold text-white font-mono",
+														dir: "ltr",
+														children: "$0"
+													}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+														className: "px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25",
+														children: "FREE"
+													})]
+												}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+													type: "button",
+													disabled: isClaiming,
+													onClick: (e) => handleQuickClaim(e, product),
+													className: `px-3.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all inline-flex items-center gap-1.5 ${isOwned ? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/25" : "bg-purple-600 hover:bg-purple-500 text-white shadow-md shadow-purple-900/40"}`,
+													children: isClaiming ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin" }) : isOwned ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "w-3.5 h-3.5" }), "OWNED"] }) : "GET NOW"
+												})]
+											})]
+										})]
+									}, product.id);
+								})
+							})
+						]
+					})
+				]
+			}),
+			activeProduct && /* @__PURE__ */ import_jsx_runtime.jsx(ProductDetailModal, {
+				product: activeProduct,
+				categoryLabel: categoryMap[activeProduct.category]?.faName || activeProduct.category,
+				user,
+				apiToken,
+				mcAccount,
+				onClose: () => setActiveProduct(null),
+				onClaimed: handleProductUpdated,
+				onMcAccountChanged: loadMcAccount,
+				onNavigate,
+				onRequireLogin: (id) => {
+					setActiveProduct(null);
+					onRequireLogin(id);
+				}
 			})
 		]
 	});
@@ -2399,8 +3974,9 @@ function AuthPage({ initialMode = "login", onAppwriteAuth, onGitHubLogin, onApiL
 	});
 }
 // src/website/pages/DashboardPage.tsx
-function DashboardPage({ user, repo, news, onUserUpdated, onLogout, onNavigate }) {
+function DashboardPage({ user, apiToken, initialTab = "profile", repo, news, onUserUpdated, onLogout, onNavigate }) {
 	const isAppwrite = user.provider === "appwrite";
+	const [section, setSection] = import_react.useState(initialTab);
 	const [username, setUsername] = import_react.useState(user.username);
 	const [profileMsg, setProfileMsg] = import_react.useState(null);
 	const [savingProfile, setSavingProfile] = import_react.useState(false);
@@ -2409,6 +3985,75 @@ function DashboardPage({ user, repo, news, onUserUpdated, onLogout, onNavigate }
 	const [confirmPassword, setConfirmPassword] = import_react.useState("");
 	const [pwdMsg, setPwdMsg] = import_react.useState(null);
 	const [savingPwd, setSavingPwd] = import_react.useState(false);
+	const [mcInfo, setMcInfo] = import_react.useState(null);
+	const [mcBusy, setMcBusy] = import_react.useState(false);
+	const [mcMsg, setMcMsg] = import_react.useState(null);
+	const [inventory, setInventory] = import_react.useState([]);
+	const [invLoading, setInvLoading] = import_react.useState(false);
+	const [equipBusyId, setEquipBusyId] = import_react.useState(null);
+	import_react.useEffect(() => {
+		setSection(initialTab);
+	}, [initialTab]);
+	const loadMcInfo = import_react.useCallback(async () => {
+		const res = await storeApi.getMinecraftAccount(user, apiToken);
+		if (res.ok && res.data) setMcInfo(res.data);
+	}, [user, apiToken]);
+	const loadInventory = import_react.useCallback(async () => {
+		setInvLoading(true);
+		const res = await storeApi.getInventory(user, apiToken);
+		if (res.ok && res.data) setInventory(res.data.items);
+		setInvLoading(false);
+	}, [user, apiToken]);
+	import_react.useEffect(() => {
+		loadMcInfo();
+		loadInventory();
+	}, [loadMcInfo, loadInventory]);
+	const handleConnectMinecraft = async () => {
+		setMcMsg(null);
+		setMcBusy(true);
+		try {
+			const outcome = await launchMicrosoftLinkPopup(user, apiToken);
+			if (outcome.ok) {
+				await loadMcInfo();
+				setMcMsg({
+					type: "ok",
+					text: `حساب رسمی Minecraft (${outcome.minecraftUsername || ""}) با موفقیت متصل و تأیید شد!`
+				});
+			} else setMcMsg({
+				type: "err",
+				text: outcome.error || "اتصال حساب مایکروسافت ناموفق بود."
+			});
+		} finally {
+			setMcBusy(false);
+		}
+	};
+	const handleUnlinkMinecraft = async () => {
+		setMcMsg(null);
+		setMcBusy(true);
+		try {
+			const res = await storeApi.unlinkMinecraftAccount(user, apiToken);
+			if (res.ok) {
+				await loadMcInfo();
+				setMcMsg({
+					type: "ok",
+					text: res.data?.message || "اتصال حساب Minecraft قطع شد."
+				});
+			} else setMcMsg({
+				type: "err",
+				text: res.error || "خطا در قطع اتصال حساب."
+			});
+		} finally {
+			setMcBusy(false);
+		}
+	};
+	const handleToggleEquip = async (item) => {
+		setEquipBusyId(item.productId);
+		try {
+			if ((item.equipped ? await storeApi.unequipItem(item.productId, user, apiToken) : await storeApi.equipItem(item.productId, user, apiToken)).ok) await loadInventory();
+		} finally {
+			setEquipBusyId(null);
+		}
+	};
 	const handleSaveProfile = async (e) => {
 		e.preventDefault();
 		setProfileMsg(null);
@@ -2470,7 +4115,7 @@ function DashboardPage({ user, repo, news, onUserUpdated, onLogout, onNavigate }
 	};
 	const inputClass = "w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B11] border border-white/10 text-sm text-white focus:outline-none focus:border-purple-500 disabled:opacity-60";
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-		className: "max-w-5xl mx-auto px-5 sm:px-8 py-14 space-y-10",
+		className: "max-w-6xl mx-auto px-5 sm:px-8 py-14 space-y-8",
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6",
@@ -2499,10 +4144,16 @@ function DashboardPage({ user, repo, news, onUserUpdated, onLogout, onNavigate }
 				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex flex-wrap items-center gap-3",
 					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "button",
+							onClick: () => onNavigate({ page: "store" }),
+							className: "inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white cursor-pointer",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShoppingBag, { className: "w-4 h-4" }), "فروشگاه KOMA"]
+						}),
 						user.role === "ADMIN" && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 							type: "button",
 							onClick: () => onNavigate({ page: "admin" }),
-							className: "inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-semibold text-white cursor-pointer",
+							className: "inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-xs font-semibold text-purple-200 cursor-pointer",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx(Shield, { className: "w-4 h-4" }), "پنل مدیریت"]
 						}),
 						repo && /* @__PURE__ */ import_jsx_runtime.jsxs("a", {
@@ -2521,7 +4172,248 @@ function DashboardPage({ user, repo, news, onUserUpdated, onLogout, onNavigate }
 					]
 				})]
 			}),
-			isAppwrite && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#111119] border border-white/[0.08] w-fit",
+				children: [
+					{
+						id: "profile",
+						label: "حساب کاربری",
+						icon: Shield
+					},
+					{
+						id: "minecraft",
+						label: "اتصال ماینکرفت",
+						icon: Link2
+					},
+					{
+						id: "inventory",
+						label: `انبار من (${inventory.length})`,
+						icon: Package
+					}
+				].map((t) => {
+					const Icon = t.icon;
+					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => setSection(t.id),
+						className: `inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${section === t.id ? "bg-purple-600 text-white" : "text-slate-400 hover:text-white"}`,
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(Icon, { className: "w-3.5 h-3.5" }), t.label]
+					}, t.id);
+				})
+			}),
+			(section === "minecraft" || section === "profile") && /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+				className: "rounded-2xl border border-purple-500/25 bg-[linear-gradient(125deg,#130F20_0%,#0E0D15_60%,#160D24_100%)] p-6 space-y-5",
+				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex flex-col sm:flex-row sm:items-center justify-between gap-4",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center gap-4",
+							children: [mcInfo?.connected && mcInfo.account?.avatarUrl ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+								src: mcInfo.account.avatarUrl,
+								alt: mcInfo.account.minecraftUsername,
+								className: "w-14 h-14 rounded-xl border border-emerald-500/40 bg-[#09090D]",
+								referrerPolicy: "no-referrer"
+							}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "w-14 h-14 rounded-xl border border-purple-500/30 bg-purple-500/10 flex items-center justify-center",
+								children: /* @__PURE__ */ import_jsx_runtime.jsx(Link2, { className: "w-6 h-6 text-purple-300" })
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "space-y-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-2",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+										className: "text-lg font-bold text-white",
+										children: "Minecraft Account"
+									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: `px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${mcInfo?.connected ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300" : "bg-amber-500/15 border-amber-500/35 text-amber-300"}`,
+										children: mcInfo?.connected ? "Connected" : "Not Connected"
+									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+									className: "text-xs text-slate-400",
+									children: "احراز هویت رسمی از طریق Microsoft OAuth (هرگز رمز عبور مایکروسافت از شما پرسیده نمی‌شود)."
+								})]
+							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "flex flex-wrap items-center gap-2",
+							children: mcInfo?.connected ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								disabled: mcBusy,
+								onClick: handleUnlinkMinecraft,
+								className: "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 disabled:opacity-50 text-xs font-semibold text-red-200 cursor-pointer",
+								children: [mcBusy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Unlink, { className: "w-3.5 h-3.5" }), "قطع اتصال (Unlink)"]
+							}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+								type: "button",
+								disabled: mcBusy,
+								onClick: handleConnectMinecraft,
+								className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-bold text-white cursor-pointer",
+								children: [mcBusy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4" }), "Connect Minecraft Account"]
+							})
+						})]
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/[0.07]",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-[11px] text-slate-500",
+									children: "Minecraft Account"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: `text-sm font-bold ${mcInfo?.connected ? "text-emerald-300" : "text-amber-300"}`,
+									children: mcInfo?.connected ? "Connected" : "Not Connected"
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-[11px] text-slate-500",
+									children: "Minecraft Username"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-sm font-bold text-white font-mono",
+									dir: "ltr",
+									children: mcInfo?.account?.minecraftUsername || "—"
+								})]
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-[11px] text-slate-500",
+									children: "Minecraft UUID"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-xs font-mono text-purple-200 truncate",
+									dir: "ltr",
+									title: mcInfo?.account?.minecraftUuid || "",
+									children: mcInfo?.account?.minecraftUuid || "—"
+								})]
+							})
+						]
+					}),
+					mcInfo && !mcInfo.oauthConfigured && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-start gap-2",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "w-4 h-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
+							"اتصال رسمی Microsoft OAuth روی سرور هنوز پیکربندی نشده است (متغیرهای ",
+							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								dir: "ltr",
+								className: "font-mono",
+								children: "MICROSOFT_CLIENT_ID"
+							}),
+							" و ",
+							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								dir: "ltr",
+								className: "font-mono",
+								children: "MICROSOFT_CLIENT_SECRET"
+							}),
+							" باید در تنظیمات سرور ثبت شوند)."
+						] })]
+					}),
+					mcMsg && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: `rounded-xl px-4 py-2.5 text-xs ${mcMsg.type === "ok" ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-200" : "bg-red-500/10 border border-red-500/30 text-red-200"}`,
+						children: mcMsg.text
+					})
+				]
+			}),
+			section === "inventory" && /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+				className: "space-y-4",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex flex-wrap items-center justify-between gap-3",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+						className: "text-xl font-bold text-white",
+						children: "انبار من (My Inventory)"
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+						className: "text-xs text-slate-400",
+						children: "تمام آیتم‌هایی که از KOMA Store دریافت کرده‌اید به‌صورت خودکار با KOMA Launcher همگام‌سازی می‌شوند."
+					})] }), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => onNavigate({ page: "store" }),
+						className: "inline-flex items-center gap-1.5 text-xs font-semibold text-purple-400 hover:text-purple-300 cursor-pointer",
+						children: ["دریافت آیتم‌های بیشتر", /* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeft, { className: "w-3.5 h-3.5" })]
+					})]
+				}), invLoading ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4",
+					children: Array.from({ length: 4 }).map((_, i) => /* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "h-64 rounded-2xl bg-[#111119] border border-white/[0.06] animate-pulse" }, i))
+				}) : inventory.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "rounded-2xl border border-white/[0.08] bg-[#111119] py-16 px-6 text-center space-y-4",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsx(Sparkles, { className: "w-10 h-10 text-purple-400/70 mx-auto" }),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "space-y-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+								className: "text-base font-bold text-white",
+								children: "انبار شما هنوز خالی است"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "text-xs text-slate-400",
+								children: "از KOMA Store اولین آیتم سه‌بعدی رایگان خود را دریافت کنید."
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+							type: "button",
+							onClick: () => onNavigate({ page: "store" }),
+							className: "px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer",
+							children: "ورود به KOMA Store"
+						})
+					]
+				}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+					className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4",
+					children: inventory.map((item) => {
+						const rarity = RARITY_STYLE[item.rarity] || RARITY_STYLE.RARE;
+						const busy = equipBusyId === item.productId;
+						return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: `group rounded-2xl border bg-[#0E0C15] overflow-hidden flex flex-col ${item.equipped ? "border-purple-400/60 shadow-lg shadow-purple-900/30" : "border-white/[0.08]"}`,
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "relative h-36 border-b border-white/[0.06]",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx(StoreCosmeticPreview, {
+										product: {
+											id: item.productId,
+											name: item.name,
+											category: item.category,
+											geometryKey: item.geometryKey,
+											modelUrl: item.modelUrl,
+											modelFormat: item.modelFormat,
+											imageUrl: item.imageUrl,
+											attachment: item.attachment,
+											primaryColor: item.primaryColor,
+											secondaryColor: item.secondaryColor,
+											accentColor: item.accentColor,
+											animated: item.animated
+										},
+										className: "w-full h-full"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: `absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${rarity.text} ${rarity.border} ${rarity.bg}`,
+										children: rarity.label
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+										className: "absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 border border-emerald-500/40 text-emerald-200",
+										children: "OWNED"
+									})
+								]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "p-4 flex flex-col justify-between gap-3 flex-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "space-y-1",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("h3", {
+										className: "text-sm font-bold text-white truncate",
+										dir: "ltr",
+										children: item.name
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "text-[11px] text-slate-400 flex items-center justify-between",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: item.category }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+											className: "font-mono",
+											children: item.claimedAt.slice(0, 10)
+										})]
+									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+									type: "button",
+									disabled: busy,
+									onClick: () => void handleToggleEquip(item),
+									className: `w-full py-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${item.equipped ? "bg-purple-600/25 border border-purple-400/50 text-purple-200 hover:bg-purple-600/35" : "bg-purple-600 hover:bg-purple-500 text-white"}`,
+									children: busy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin" }) : item.equipped ? /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsx(Check, { className: "w-3.5 h-3.5" }), "Equipped (برداشتن)"] }) : "تجهیز در لانچر (Equip)"
+								})]
+							})]
+						}, item.ownershipId);
+					})
+				})]
+			}),
+			section === "profile" && isAppwrite && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "grid grid-cols-1 lg:grid-cols-2 gap-6",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
 					onSubmit: handleSaveProfile,
@@ -2667,11 +4559,595 @@ function DashboardPage({ user, repo, news, onUserUpdated, onLogout, onNavigate }
 		]
 	});
 }
+// src/website/components/AdminStoreTab.tsx
+var CATEGORY_OPTIONS = [
+	{
+		id: "skins",
+		label: "Skins (اسکین)"
+	},
+	{
+		id: "capes",
+		label: "Capes (شنل)"
+	},
+	{
+		id: "glasses",
+		label: "3D Glasses (عینک)"
+	},
+	{
+		id: "hats",
+		label: "Hats (کلاه و تاج)"
+	},
+	{
+		id: "back",
+		label: "Back Accessories (پشت)"
+	},
+	{
+		id: "wings",
+		label: "Wings (بال)"
+	},
+	{
+		id: "accessories",
+		label: "3D Accessories (سه‌بعدی)"
+	},
+	{
+		id: "other",
+		label: "Other Cosmetics (سایر)"
+	}
+];
+var RARITY_OPTIONS = [
+	"COMMON",
+	"RARE",
+	"EPIC",
+	"LEGENDARY",
+	"MYTHIC"
+];
+var ATTACHMENT_OPTIONS = [
+	"head",
+	"face",
+	"body",
+	"back",
+	"rightShoulder",
+	"leftShoulder",
+	"world"
+];
+function fileToBase64(file) {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result || ""));
+		reader.onerror = () => reject(/* @__PURE__ */ new Error("خطا در خواندن فایل."));
+		reader.readAsDataURL(file);
+	});
+}
+function AdminStoreTab({ currentUser, apiToken }) {
+	const [products, setProducts] = import_react.useState([]);
+	const [stats, setStats] = import_react.useState(null);
+	const [loading, setLoading] = import_react.useState(true);
+	const [busy, setBusy] = import_react.useState(false);
+	const [uploading, setUploading] = import_react.useState(null);
+	const [msg, setMsg] = import_react.useState(null);
+	const [editingId, setEditingId] = import_react.useState(null);
+	const [name, setName] = import_react.useState("");
+	const [category, setCategory] = import_react.useState("hats");
+	const [rarity, setRarity] = import_react.useState("EPIC");
+	const [description, setDescription] = import_react.useState("");
+	const [imageUrl, setImageUrl] = import_react.useState("");
+	const [modelUrl, setModelUrl] = import_react.useState("");
+	const [modelFormat, setModelFormat] = import_react.useState("procedural");
+	const [geometryKey, setGeometryKey] = import_react.useState("other_crystal");
+	const [attachment, setAttachment] = import_react.useState("head");
+	const [primaryColor, setPrimaryColor] = import_react.useState("#7C3AED");
+	const [secondaryColor, setSecondaryColor] = import_react.useState("#1E1B2E");
+	const [accentColor, setAccentColor] = import_react.useState("#E879F9");
+	const [animated, setAnimated] = import_react.useState(false);
+	const [featured, setFeatured] = import_react.useState(false);
+	const [enabled, setEnabled] = import_react.useState(true);
+	const loadAll = import_react.useCallback(async () => {
+		setLoading(true);
+		const [prodRes, statRes] = await Promise.all([storeApi.adminGetProducts(currentUser, apiToken), storeApi.adminGetStats(currentUser, apiToken)]);
+		if (prodRes.ok && Array.isArray(prodRes.data)) setProducts(prodRes.data);
+		else if (!prodRes.ok) setMsg({
+			type: "err",
+			text: prodRes.error || "خطا در بارگذاری محصولات."
+		});
+		if (statRes.ok && statRes.data) setStats(statRes.data);
+		setLoading(false);
+	}, [currentUser, apiToken]);
+	import_react.useEffect(() => {
+		loadAll();
+	}, [loadAll]);
+	const resetForm = () => {
+		setEditingId(null);
+		setName("");
+		setCategory("hats");
+		setRarity("EPIC");
+		setDescription("");
+		setImageUrl("");
+		setModelUrl("");
+		setModelFormat("procedural");
+		setGeometryKey("other_crystal");
+		setAttachment("head");
+		setPrimaryColor("#7C3AED");
+		setSecondaryColor("#1E1B2E");
+		setAccentColor("#E879F9");
+		setAnimated(false);
+		setFeatured(false);
+		setEnabled(true);
+	};
+	const handleEditStart = (p) => {
+		setMsg(null);
+		setEditingId(p.id);
+		setName(p.name);
+		setCategory(p.category);
+		setRarity(p.rarity);
+		setDescription(p.description);
+		setImageUrl(p.imageUrl);
+		setModelUrl(p.modelUrl);
+		setModelFormat(p.modelFormat);
+		setGeometryKey(p.geometryKey);
+		setAttachment(p.attachment);
+		setPrimaryColor(p.primaryColor);
+		setSecondaryColor(p.secondaryColor);
+		setAccentColor(p.accentColor);
+		setAnimated(p.animated);
+		setFeatured(p.featured);
+		setEnabled(p.enabled);
+	};
+	const handleAssetUpload = async (file, kind) => {
+		if (!file) return;
+		setMsg(null);
+		setUploading(kind);
+		try {
+			const dataBase64 = await fileToBase64(file);
+			const res = await storeApi.adminUploadAsset({
+				fileName: file.name,
+				contentType: file.type,
+				dataBase64
+			}, currentUser, apiToken);
+			if (res.ok && res.data?.url) {
+				if (kind === "image") setImageUrl(res.data.url);
+				else {
+					setModelUrl(res.data.url);
+					setModelFormat(res.data.format === "gltf" ? "gltf" : "glb");
+					setGeometryKey("custom_glb");
+				}
+				setMsg({
+					type: "ok",
+					text: `فایل ${file.name} با موفقیت آپلود و اعتبارسنجی شد.`
+				});
+			} else setMsg({
+				type: "err",
+				text: res.error || "آپلود فایل ناموفق بود."
+			});
+		} catch (err) {
+			setMsg({
+				type: "err",
+				text: err instanceof Error ? err.message : "خطا در آپلود فایل."
+			});
+		} finally {
+			setUploading(null);
+		}
+	};
+	const handleSubmit = async (e) => {
+		e.preventDefault();
+		setMsg(null);
+		setBusy(true);
+		try {
+			const payload = {
+				name: name.trim(),
+				category,
+				rarity,
+				description: description.trim(),
+				imageUrl: imageUrl.trim(),
+				modelUrl: modelUrl.trim(),
+				modelFormat,
+				geometryKey: geometryKey.trim() || (modelUrl ? "custom_glb" : "other_crystal"),
+				attachment,
+				primaryColor,
+				secondaryColor,
+				accentColor,
+				animated,
+				featured,
+				enabled
+			};
+			const res = editingId ? await storeApi.adminUpdateProduct(editingId, payload, currentUser, apiToken) : await storeApi.adminCreateProduct(payload, currentUser, apiToken);
+			if (res.ok) {
+				setMsg({
+					type: "ok",
+					text: editingId ? "محصول با موفقیت ویرایش شد." : "محصول رایگان جدید به فروشگاه اضافه شد."
+				});
+				resetForm();
+				await loadAll();
+			} else setMsg({
+				type: "err",
+				text: res.error || "ذخیره محصول ناموفق بود."
+			});
+		} finally {
+			setBusy(false);
+		}
+	};
+	const handleToggleEnabled = async (p) => {
+		setBusy(true);
+		const res = await storeApi.adminToggleProductStatus(p.id, !p.enabled, currentUser, apiToken);
+		if (res.ok) {
+			await loadAll();
+			setMsg({
+				type: "ok",
+				text: !p.enabled ? "محصول فعال شد." : "محصول غیرفعال شد."
+			});
+		} else setMsg({
+			type: "err",
+			text: res.error || "تغییر وضعیت ناموفق بود."
+		});
+		setBusy(false);
+	};
+	const handleDelete = async (id) => {
+		setBusy(true);
+		const res = await storeApi.adminDeleteProduct(id, currentUser, apiToken);
+		if (res.ok) {
+			if (editingId === id) resetForm();
+			await loadAll();
+			setMsg({
+				type: "ok",
+				text: "محصول حذف شد."
+			});
+		} else setMsg({
+			type: "err",
+			text: res.error || "حذف محصول ناموفق بود."
+		});
+		setBusy(false);
+	};
+	const inputClass = "w-full px-3.5 py-2.5 rounded-xl bg-[#0B0B11] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500";
+	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "space-y-6",
+		children: [
+			stats && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: "grid grid-cols-2 sm:grid-cols-4 gap-3",
+				children: [
+					{
+						label: "کل محصولات",
+						value: stats.totalProducts
+					},
+					{
+						label: "محصولات فعال",
+						value: stats.enabledProducts
+					},
+					{
+						label: "کل دریافت‌ها (Claims)",
+						value: stats.totalClaims
+					},
+					{
+						label: "حساب‌های Minecraft متصل",
+						value: stats.linkedAccounts
+					}
+				].map((stat) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "rounded-2xl border border-white/[0.08] bg-[#111119] p-4 space-y-1",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "text-[11px] text-slate-400",
+						children: stat.label
+					}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "text-2xl font-bold text-white font-mono tabular-nums",
+						children: stat.value
+					})]
+				}, stat.label))
+			}),
+			msg && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+				className: `rounded-xl px-4 py-3 text-xs ${msg.type === "ok" ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-200" : "bg-red-500/10 border border-red-500/30 text-red-200"}`,
+				children: msg.text
+			}),
+			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+				className: "grid grid-cols-1 lg:grid-cols-12 gap-6",
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("form", {
+					onSubmit: handleSubmit,
+					className: "lg:col-span-5 rounded-2xl border border-white/[0.08] bg-[#111119] p-6 space-y-4 h-fit",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex items-center justify-between",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+								className: "text-base font-bold text-white",
+								children: editingId ? "ویرایش محصول فروشگاه" : "افزودن محصول جدید ($0 رایگان)"
+							}), editingId && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								type: "button",
+								onClick: resetForm,
+								className: "text-xs text-slate-400 hover:text-white cursor-pointer",
+								children: "انصراف"
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+							value: name,
+							onChange: (e) => setName(e.target.value),
+							placeholder: "نام محصول (مثلاً Void Dragon Crown)",
+							dir: "ltr",
+							required: true,
+							className: inputClass
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "grid grid-cols-2 gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("select", {
+								value: category,
+								onChange: (e) => setCategory(e.target.value),
+								className: inputClass,
+								children: CATEGORY_OPTIONS.map((c) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+									value: c.id,
+									className: "bg-[#0B0B11]",
+									children: c.label
+								}, c.id))
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
+								value: rarity,
+								onChange: (e) => setRarity(e.target.value),
+								className: inputClass,
+								children: RARITY_OPTIONS.map((r) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+									value: r,
+									className: "bg-[#0B0B11]",
+									children: r
+								}, r))
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
+							value: description,
+							onChange: (e) => setDescription(e.target.value),
+							placeholder: "توضیحات محصول...",
+							rows: 3,
+							className: inputClass
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+								className: "text-[11px] text-slate-300 block",
+								children: "تصویر محصول (PNG/JPG/WEBP یا URL)"
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									value: imageUrl,
+									onChange: (e) => setImageUrl(e.target.value),
+									placeholder: "/api/store/assets/...",
+									dir: "ltr",
+									className: inputClass
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+									className: "shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-[11px] font-semibold text-purple-200 cursor-pointer",
+									children: [
+										uploading === "image" ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Image, { className: "w-3.5 h-3.5" }),
+										"آپلود",
+										/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "file",
+											accept: "image/png,image/jpeg,image/webp",
+											className: "hidden",
+											onChange: (e) => void handleAssetUpload(e.target.files?.[0], "image")
+										})
+									]
+								})]
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
+								className: "text-[11px] text-slate-300 block",
+								children: "مدل سه‌بعدی (GLB / GLTF — اختیاری)"
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									value: modelUrl,
+									onChange: (e) => setModelUrl(e.target.value),
+									placeholder: "/api/store/assets/...",
+									dir: "ltr",
+									className: inputClass
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+									className: "shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-[11px] font-semibold text-purple-200 cursor-pointer",
+									children: [
+										uploading === "model" ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Box, { className: "w-3.5 h-3.5" }),
+										"GLB",
+										/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+											type: "file",
+											accept: ".glb,.gltf",
+											className: "hidden",
+											onChange: (e) => void handleAssetUpload(e.target.files?.[0], "model")
+										})
+									]
+								})]
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "grid grid-cols-2 gap-3",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+								className: "space-y-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-[11px] text-slate-400",
+									children: "نقطه اتصال (Attachment)"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("select", {
+									value: attachment,
+									onChange: (e) => setAttachment(e.target.value),
+									className: inputClass,
+									children: ATTACHMENT_OPTIONS.map((a) => /* @__PURE__ */ import_jsx_runtime.jsx("option", {
+										value: a,
+										className: "bg-[#0B0B11]",
+										children: a
+									}, a))
+								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+								className: "space-y-1",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "text-[11px] text-slate-400",
+									children: "کلید مدل داخلی"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									value: geometryKey,
+									onChange: (e) => setGeometryKey(e.target.value),
+									dir: "ltr",
+									className: inputClass
+								})]
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "grid grid-cols-3 gap-2",
+							children: [
+								{
+									label: "اصلی",
+									value: primaryColor,
+									set: setPrimaryColor
+								},
+								{
+									label: "ثانویه",
+									value: secondaryColor,
+									set: setSecondaryColor
+								},
+								{
+									label: "تأکید",
+									value: accentColor,
+									set: setAccentColor
+								}
+							].map((c) => /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+								className: "flex items-center gap-2 rounded-xl border border-white/10 bg-[#0B0B11] px-2.5 py-2 text-[11px] text-slate-300",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+									type: "color",
+									value: c.value,
+									onChange: (e) => c.set(e.target.value),
+									className: "w-5 h-5 rounded cursor-pointer bg-transparent border-0"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", { children: c.label })]
+							}, c.label))
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "flex flex-wrap items-center gap-4 text-xs text-slate-300",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+									className: "inline-flex items-center gap-1.5 cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										type: "checkbox",
+										checked: enabled,
+										onChange: (e) => setEnabled(e.target.checked),
+										className: "accent-purple-500"
+									}), "فعال در فروشگاه"]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+									className: "inline-flex items-center gap-1.5 cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										type: "checkbox",
+										checked: featured,
+										onChange: (e) => setFeatured(e.target.checked),
+										className: "accent-purple-500"
+									}), "پیشنهاد ویژه"]
+								}),
+								/* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+									className: "inline-flex items-center gap-1.5 cursor-pointer",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+										type: "checkbox",
+										checked: animated,
+										onChange: (e) => setAnimated(e.target.checked),
+										className: "accent-purple-500"
+									}), "متحرک (Animated)"]
+								})
+							]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+							type: "submit",
+							disabled: busy || Boolean(uploading),
+							className: "w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer",
+							children: [busy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : editingId ? /* @__PURE__ */ import_jsx_runtime.jsx(Upload, { className: "w-4 h-4" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Plus, { className: "w-4 h-4" }), editingId ? "ذخیره تغییرات محصول" : "افزودن به KOMA Store"]
+						})
+					]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "lg:col-span-7 rounded-2xl border border-white/[0.08] bg-[#111119] overflow-hidden h-fit",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "px-5 py-3.5 border-b border-white/[0.07] flex items-center justify-between",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("h3", {
+							className: "text-sm font-bold text-white",
+							children: [
+								"لیست محصولات (",
+								products.length,
+								")"
+							]
+						}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "text-[11px] text-emerald-300 font-semibold",
+							children: "همه محصولات: $0 / FREE"
+						})]
+					}), loading ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "p-8 text-center text-xs text-slate-400",
+						children: "در حال بارگذاری..."
+					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "divide-y divide-white/[0.07] max-h-[680px] overflow-y-auto",
+						children: products.map((p) => {
+							const r = RARITY_STYLE[p.rarity] || RARITY_STYLE.RARE;
+							return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: `p-4 flex items-center justify-between gap-3 ${!p.enabled ? "opacity-55" : ""}`,
+								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-3 min-w-0",
+									children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+										className: "w-10 h-10 rounded-xl border border-white/10 shrink-0 overflow-hidden flex items-center justify-center",
+										style: { background: `linear-gradient(135deg, ${p.primaryColor}, ${p.secondaryColor})` },
+										children: p.imageUrl ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
+											src: p.imageUrl,
+											alt: "",
+											className: "w-full h-full object-cover",
+											referrerPolicy: "no-referrer"
+										}) : /* @__PURE__ */ import_jsx_runtime.jsx(Box, { className: "w-4 h-4 text-white/80" })
+									}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+										className: "min-w-0 space-y-0.5",
+										children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex items-center gap-2",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-sm font-semibold text-white truncate",
+												dir: "ltr",
+												children: p.name
+											}), p.featured && /* @__PURE__ */ import_jsx_runtime.jsx(Star, { className: "w-3.5 h-3.5 text-amber-400 shrink-0" })]
+										}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex flex-wrap items-center gap-2 text-[11px] text-slate-400",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: p.category }),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "·" }),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+													className: r.text,
+													children: r.label
+												}),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: "·" }),
+												/* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+													className: "font-mono text-purple-300",
+													children: [p.claimCount, " claims"]
+												}),
+												p.modelUrl && /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+													className: "text-fuchsia-300",
+													children: ["· ", p.modelFormat.toUpperCase()]
+												})
+											]
+										})]
+									})]
+								}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "flex items-center gap-1.5 shrink-0",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											disabled: busy,
+											onClick: () => void handleToggleEnabled(p),
+											title: p.enabled ? "غیرفعال کردن" : "فعال کردن",
+											className: "p-2 rounded-lg border border-white/10 hover:bg-white/[0.06] text-slate-300 cursor-pointer",
+											children: p.enabled ? /* @__PURE__ */ import_jsx_runtime.jsx(Eye, { className: "w-3.5 h-3.5 text-emerald-400" }) : /* @__PURE__ */ import_jsx_runtime.jsx(EyeOff, { className: "w-3.5 h-3.5 text-slate-500" })
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											onClick: () => handleEditStart(p),
+											title: "ویرایش",
+											className: "p-2 rounded-lg border border-white/10 hover:bg-white/[0.06] text-purple-300 cursor-pointer",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(PenLine, { className: "w-3.5 h-3.5" })
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+											type: "button",
+											disabled: busy,
+											onClick: () => void handleDelete(p.id),
+											title: "حذف",
+											className: "p-2 rounded-lg border border-white/10 hover:bg-red-500/15 text-slate-400 hover:text-red-300 cursor-pointer",
+											children: /* @__PURE__ */ import_jsx_runtime.jsx(Trash2, { className: "w-3.5 h-3.5" })
+										})
+									]
+								})]
+							}, p.id);
+						})
+					})]
+				})]
+			})
+		]
+	});
+}
 // src/website/pages/AdminPage.tsx
-function AdminPage({ currentUser, ghSession, news, releases, releasesSource, newsSource, onReleasesChange, onNewsChange, onRefreshData, onLogout }) {
+function AdminPage({ currentUser, apiToken, ghSession, news, releases, releasesSource, newsSource, onReleasesChange, onNewsChange, onRefreshData, onLogout }) {
 	const isAppwrite = currentUser.provider === "appwrite";
 	const activeRepo = ghSession?.repo || "mahdyuugglandy/komalauncher";
-	const [tab, setTab] = import_react.useState("releases");
+	const [tab, setTab] = import_react.useState("store");
 	const [busy, setBusy] = import_react.useState(false);
 	const [copiedJson, setCopiedJson] = import_react.useState(false);
 	const [statusMsg, setStatusMsg] = import_react.useState(null);
@@ -2976,6 +5452,10 @@ function AdminPage({ currentUser, ghSession, news, releases, releasesSource, new
 				className: "flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#111119] border border-white/[0.08] w-fit",
 				children: [
 					{
+						id: "store",
+						label: "فروشگاه (KOMA Store)"
+					},
+					{
 						id: "releases",
 						label: "نسخه‌های لانچر"
 					},
@@ -3000,6 +5480,10 @@ function AdminPage({ currentUser, ghSession, news, releases, releasesSource, new
 			statusMsg && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: `rounded-xl px-4 py-3 text-xs leading-relaxed ${statusMsg.type === "ok" ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-200" : "bg-red-500/10 border border-red-500/30 text-red-200"}`,
 				children: statusMsg.text
+			}),
+			tab === "store" && /* @__PURE__ */ import_jsx_runtime.jsx(AdminStoreTab, {
+				currentUser,
+				apiToken
 			}),
 			tab === "releases" && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "grid grid-cols-1 lg:grid-cols-12 gap-6",
@@ -3351,6 +5835,11 @@ function AdminPage({ currentUser, ghSession, news, releases, releasesSource, new
 function parseHashRoute() {
 	const raw = window.location.hash.replace(/^#\/?/, "").trim();
 	if (!raw || raw === "/") return { page: "home" };
+	if (raw === "store") return { page: "store" };
+	if (raw.startsWith("store/")) return {
+		page: "store",
+		productId: decodeURIComponent(raw.slice(6))
+	};
 	if (raw === "download") return { page: "download" };
 	if (raw === "news") return { page: "news" };
 	if (raw.startsWith("news/")) return {
@@ -3369,18 +5858,33 @@ function parseHashRoute() {
 		page: "auth",
 		mode: "forgot"
 	};
-	if (raw === "dashboard") return { page: "dashboard" };
+	if (raw === "dashboard") return {
+		page: "dashboard",
+		tab: "profile"
+	};
+	if (raw === "dashboard/inventory") return {
+		page: "dashboard",
+		tab: "inventory"
+	};
+	if (raw === "dashboard/minecraft") return {
+		page: "dashboard",
+		tab: "minecraft"
+	};
 	if (raw === "admin") return { page: "admin" };
 	return { page: "home" };
 }
 function routeToHash(route) {
 	switch (route.page) {
 		case "home": return "#/";
+		case "store": return route.productId ? `#/store/${encodeURIComponent(route.productId)}` : "#/store";
 		case "download": return "#/download";
 		case "news": return "#/news";
 		case "news-detail": return `#/news/${encodeURIComponent(route.id)}`;
 		case "auth": return `#/${route.mode || "login"}`;
-		case "dashboard": return "#/dashboard";
+		case "dashboard":
+			if (route.tab === "inventory") return "#/dashboard/inventory";
+			if (route.tab === "minecraft") return "#/dashboard/minecraft";
+			return "#/dashboard";
 		case "admin": return "#/admin";
 	}
 }
@@ -3394,6 +5898,7 @@ function WebsiteApp() {
 	const [apiToken, setApiToken] = import_react.useState(null);
 	const [user, setUser] = import_react.useState(() => loadSavedGitHubSession()?.user || null);
 	const [authReady, setAuthReady] = import_react.useState(() => !isAppwriteConfigured());
+	const [pendingProductId, setPendingProductId] = import_react.useState(null);
 	const loadPublicData = import_react.useCallback(async (activeGhSession) => {
 		const session = activeGhSession !== void 0 ? activeGhSession : ghSession;
 		if (session && !isAppwriteConfigured()) try {
@@ -3448,9 +5953,37 @@ function WebsiteApp() {
 			behavior: "smooth"
 		});
 	}, []);
+	const handleRequireLoginForProduct = import_react.useCallback((productId) => {
+		setPendingProductId(productId);
+		navigate({
+			page: "auth",
+			mode: "login"
+		});
+	}, [navigate]);
+	const returnToPendingOr = import_react.useCallback((fallback) => {
+		if (pendingProductId) {
+			const id = pendingProductId;
+			setPendingProductId(null);
+			navigate({
+				page: "store",
+				productId: id
+			});
+			return;
+		}
+		navigate(fallback);
+	}, [pendingProductId, navigate]);
 	const handleAppwriteAuth = (nextUser) => {
+		clearStoreAuthCache();
 		setUser(nextUser);
 		loadPublicData(null);
+		if (pendingProductId) {
+			const id = pendingProductId;
+			setPendingProductId(null);
+			navigate({
+				page: "store",
+				productId: id
+			});
+		}
 	};
 	const handleGitHubLogin = (session) => {
 		setGhSession(session);
@@ -3458,10 +5991,16 @@ function WebsiteApp() {
 		loadPublicData(session);
 	};
 	const handleApiLogin = (token, nextUser) => {
+		clearStoreAuthCache();
 		setApiToken(token);
 		setUser(nextUser);
+		if (pendingProductId) returnToPendingOr({
+			page: "dashboard",
+			tab: "profile"
+		});
 	};
 	const handleLogout = async () => {
+		clearStoreAuthCache();
 		if (user?.provider === "appwrite") await signOutAppwrite();
 		if (ghSession) {
 			clearGitHubSession();
@@ -3472,6 +6011,7 @@ function WebsiteApp() {
 			setApiToken(null);
 		}
 		setUser(null);
+		setPendingProductId(null);
 		navigate({ page: "home" });
 	};
 	const latestRelease = releases.find((r) => r.isLatest) || releases[0] || null;
@@ -3481,8 +6021,9 @@ function WebsiteApp() {
 	});
 	const renderAdminOrAuth = () => {
 		if (!authReady) return renderLoading();
-		if (user?.provider === "appwrite" || ghSession) return /* @__PURE__ */ import_jsx_runtime.jsx(AdminPage, {
+		if (user?.provider === "appwrite" || user?.provider === "api" || ghSession) return /* @__PURE__ */ import_jsx_runtime.jsx(AdminPage, {
 			currentUser: user || ghSession.user,
+			apiToken,
 			ghSession: user?.provider === "github" ? ghSession : null,
 			news,
 			releases,
@@ -3514,6 +6055,13 @@ function WebsiteApp() {
 				news,
 				onNavigate: navigate
 			});
+			case "store": return /* @__PURE__ */ import_jsx_runtime.jsx(StorePage, {
+				user,
+				apiToken,
+				initialProductId: route.productId || null,
+				onNavigate: navigate,
+				onRequireLogin: handleRequireLoginForProduct
+			});
 			case "download": return /* @__PURE__ */ import_jsx_runtime.jsx(DownloadPage, {
 				releases,
 				source: releasesSource
@@ -3532,6 +6080,7 @@ function WebsiteApp() {
 			case "auth":
 				if (user) return /* @__PURE__ */ import_jsx_runtime.jsx(DashboardPage, {
 					user,
+					apiToken,
 					repo: ghSession?.repo || null,
 					news,
 					onUserUpdated: setUser,
@@ -3556,6 +6105,8 @@ function WebsiteApp() {
 				});
 				return /* @__PURE__ */ import_jsx_runtime.jsx(DashboardPage, {
 					user,
+					apiToken,
+					initialTab: route.tab || "profile",
 					repo: ghSession?.repo || null,
 					news,
 					onUserUpdated: setUser,

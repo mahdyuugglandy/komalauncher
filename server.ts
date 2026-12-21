@@ -4,6 +4,29 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  buildSeedStoreProducts,
+  formatMinecraftUuidDashed,
+  isValidMinecraftUuid,
+  mapStoreCategoryToClothesSlot,
+  STORE_CATEGORIES,
+  type ClaimHistoryRecord,
+  type CosmeticOwnershipRecord,
+  type MinecraftAccountRecord,
+  type StoreCategoryId,
+  type StoreProductRecord,
+  type StoreRarity,
+} from './server/storeSchema.ts';
+import {
+  consumeOAuthState,
+  exchangeMicrosoftCodeForMinecraftProfile,
+  getAppBaseUrl,
+  getMicrosoftRedirectUri,
+  isMicrosoftOAuthConfigured,
+  renderOAuthCallbackHtml,
+  startMicrosoftOAuth,
+} from './server/minecraftAuth.ts';
+import { verifyAppwriteJwt, type VerifiedActor } from './server/appwriteVerify.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -82,15 +105,21 @@ interface ServerStore {
   news: NewsRecord[];
   adminClaimed: boolean;
   maintenanceState?: MaintenanceState;
+  storeProducts: StoreProductRecord[];
+  minecraftAccounts: MinecraftAccountRecord[];
+  cosmeticOwnership: CosmeticOwnershipRecord[];
+  claimHistory: ClaimHistoryRecord[];
 }
 
 interface AuthedRequest extends Request {
   user?: StoredUser;
+  actor?: VerifiedActor;
   rawToken?: string;
 }
 
 const DATA_DIR = path.resolve(__dirname, '.koma-server-data');
 const STORE_PATH = path.join(DATA_DIR, 'store.json');
+const STORE_ASSETS_DIR = path.join(DATA_DIR, 'store-assets');
 const SEED_RELEASES_PATH = path.resolve(__dirname, 'public', 'data', 'releases.json');
 const SEED_NEWS_PATH = path.resolve(__dirname, 'public', 'data', 'news.json');
 const SEED_MANIFEST_PATH = path.resolve(__dirname, 'public', 'data', 'manifest.json');
@@ -203,7 +232,15 @@ function loadStore(): ServerStore {
       estimatedReturn: '',
       minimumVersion: '1.0.0',
     },
+    storeProducts:
+      Array.isArray(loaded.storeProducts) && loaded.storeProducts.length > 0
+        ? loaded.storeProducts
+        : buildSeedStoreProducts(),
+    minecraftAccounts: Array.isArray(loaded.minecraftAccounts) ? loaded.minecraftAccounts : [],
+    cosmeticOwnership: Array.isArray(loaded.cosmeticOwnership) ? loaded.cosmeticOwnership : [],
+    claimHistory: Array.isArray(loaded.claimHistory) ? loaded.claimHistory : [],
   };
+  fs.mkdirSync(STORE_ASSETS_DIR, { recursive: true });
 
   // Optional env-configured admin account always overrides any fallback claim
   if (ENV_ADMIN_PASSWORD.length >= 8 && isValidEmail(ENV_ADMIN_EMAIL)) {
@@ -333,6 +370,59 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): vo
   });
 }
 
+async function resolveOptionalActor(req: AuthedRequest): Promise<VerifiedActor | null> {
+  const token = extractBearer(req);
+  if (token) {
+    const hashed = hashToken(token);
+    const session = store.sessions.find((s) => s.tokenHash === hashed && s.expiresAt > Date.now());
+    if (session) {
+      const user = store.users.find((u) => u.id === session.userId);
+      if (user) {
+        req.user = user;
+        req.rawToken = token;
+        return {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          role: user.role,
+          provider: 'api',
+        };
+      }
+    }
+  }
+  const appwriteActor = await verifyAppwriteJwt(req);
+  if (appwriteActor) {
+    req.actor = appwriteActor;
+    return appwriteActor;
+  }
+  return null;
+}
+
+function requireStoreAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
+  void resolveOptionalActor(req)
+    .then((actor) => {
+      if (!actor) {
+        res.status(401).json({ error: 'برای انجام این عملیات ابتدا وارد حساب کاربری KOMA شوید.' });
+        return;
+      }
+      req.actor = actor;
+      next();
+    })
+    .catch(() => {
+      res.status(401).json({ error: 'خطا در بررسی نشست کاربری.' });
+    });
+}
+
+function requireStoreAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
+  requireStoreAuth(req, res, () => {
+    if (!req.actor || req.actor.role !== 'ADMIN') {
+      res.status(403).json({ error: 'شما دسترسی مدیر برای مدیریت فروشگاه را ندارید.' });
+      return;
+    }
+    next();
+  });
+}
+
 function sortReleases(list: ReleaseRecord[]): ReleaseRecord[] {
   return [...list].sort((a, b) => {
     if (a.isLatest !== b.isLatest) return a.isLatest ? -1 : 1;
@@ -350,7 +440,14 @@ function sortNews(list: NewsRecord[]): NewsRecord[] {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(express.json({ limit: '256kb' }));
+const globalJsonParser = express.json({ limit: '256kb' });
+app.use((req, res, next) => {
+  if (req.path === '/api/admin/store/upload') {
+    next();
+    return;
+  }
+  globalJsonParser(req, res, next);
+});
 
 // Security headers & strict allowlisted CORS
 app.use((req, res, next) => {
@@ -366,7 +463,8 @@ app.use((req, res, next) => {
       res.setHeader('Access-Control-Allow-Origin', clean);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Appwrite-JWT');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
     }
   }
   if (req.method === 'OPTIONS') {
@@ -932,6 +1030,944 @@ app.patch('/api/admin/users/:id/role', requireAdmin, (req: AuthedRequest, res) =
   target.role = role;
   saveStore();
   res.json({ user: publicUser(target), message: 'نقش کاربر با موفقیت تغییر کرد.' });
+});
+
+// =====================================================================
+// KOMA STORE, INVENTORY, MINECRAFT OAUTH & LAUNCHER SYNC
+// =====================================================================
+
+const VALID_STORE_CATEGORIES = new Set<Exclude<StoreCategoryId, 'all'>>([
+  'skins',
+  'capes',
+  'glasses',
+  'hats',
+  'back',
+  'wings',
+  'accessories',
+  'other',
+]);
+const VALID_RARITIES = new Set<StoreRarity>(['COMMON', 'RARE', 'EPIC', 'LEGENDARY', 'MYTHIC']);
+const VALID_ATTACHMENTS = new Set<StoreProductRecord['attachment']>([
+  'head',
+  'face',
+  'body',
+  'back',
+  'rightShoulder',
+  'leftShoulder',
+  'world',
+]);
+const VALID_MODEL_FORMATS = new Set<StoreProductRecord['modelFormat']>(['procedural', 'glb', 'gltf', 'texture']);
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+const SAFE_ASSET_NAME_RE = /^[a-z0-9][a-z0-9_-]{4,80}\.(png|jpg|jpeg|webp|glb|gltf)$/i;
+const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_MODEL_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+function normalizeHex(value: unknown, fallback: string): string {
+  if (typeof value === 'string' && HEX_COLOR_RE.test(value.trim())) {
+    return value.trim().toUpperCase();
+  }
+  return fallback;
+}
+
+function getMinecraftAccountForUser(userId: string): MinecraftAccountRecord | null {
+  return store.minecraftAccounts.find((a) => a.userId === userId) || null;
+}
+
+function isProductOwnedByUser(userId: string, productId: string): boolean {
+  return store.cosmeticOwnership.some((o) => o.userId === userId && o.productId === productId);
+}
+
+function linkVerifiedMinecraftAccount(
+  userId: string,
+  identity: {
+    minecraftUuid: string;
+    minecraftUuidNoDash: string;
+    minecraftUsername: string;
+    avatarUrl: string;
+    xboxGamertag?: string;
+    verifiedAt: string;
+  }
+): { ok: true; account: MinecraftAccountRecord } | { ok: false; status: number; error: string } {
+  const normalizedUuid = formatMinecraftUuidDashed(identity.minecraftUuid);
+  if (!normalizedUuid || !isValidMinecraftUuid(normalizedUuid)) {
+    return { ok: false, status: 400, error: 'فرمت Minecraft UUID نامعتبر است.' };
+  }
+
+  // Prevent one Minecraft UUID from being linked to multiple KOMA accounts
+  const uuidConflict = store.minecraftAccounts.find(
+    (a) => a.minecraftUuid.toLowerCase() === normalizedUuid.toLowerCase() && a.userId !== userId
+  );
+  if (uuidConflict) {
+    return {
+      ok: false,
+      status: 409,
+      error: 'این حساب Minecraft قبلاً به یک حساب KOMA دیگر متصل شده است.',
+    };
+  }
+
+  const record: MinecraftAccountRecord = {
+    userId,
+    minecraftUuid: normalizedUuid,
+    minecraftUuidNoDash: normalizedUuid.replace(/-/g, ''),
+    minecraftUsername: sanitizeText(identity.minecraftUsername, 32),
+    avatarUrl: safeUrl(identity.avatarUrl),
+    verifiedAt: identity.verifiedAt,
+    verificationSource: 'microsoft_oauth',
+    xboxGamertag: identity.xboxGamertag ? sanitizeText(identity.xboxGamertag, 40) : undefined,
+  };
+
+  const existingIdx = store.minecraftAccounts.findIndex((a) => a.userId === userId);
+  if (existingIdx >= 0) {
+    store.minecraftAccounts[existingIdx] = record;
+  } else {
+    store.minecraftAccounts.push(record);
+  }
+  saveStore();
+  return { ok: true, account: record };
+}
+
+function buildPublicProduct(
+  product: StoreProductRecord,
+  userId?: string | null
+) {
+  const ownership = userId
+    ? store.cosmeticOwnership.find((o) => o.userId === userId && o.productId === product.id) || null
+    : null;
+  return {
+    ...product,
+    price: 0,
+    priceCents: 0,
+    isFree: true,
+    owned: Boolean(ownership),
+    equipped: Boolean(ownership?.equipped),
+    claimedAt: ownership?.claimedAt || null,
+  };
+}
+
+// --- Microsoft OAuth 2.0 Callback Routes (MUST be registered before Vite/static fallbacks) ---
+const handleMicrosoftOAuthCallback = async (req: Request, res: Response) => {
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  const stateParam = typeof req.query.state === 'string' ? req.query.state : '';
+  const oauthError = typeof req.query.error === 'string' ? req.query.error : '';
+  const oauthErrorDesc = typeof req.query.error_description === 'string' ? req.query.error_description : '';
+  const fallbackOrigin = getAppBaseUrl() || '*';
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (oauthError) {
+    res
+      .status(200)
+      .send(
+        renderOAuthCallbackHtml(
+          { type: 'OAUTH_AUTH_ERROR', error: oauthErrorDesc || 'ورود با مایکروسافت لغو شد.' },
+          fallbackOrigin
+        )
+      );
+    return;
+  }
+
+  const stateResult = consumeOAuthState(req, res, stateParam, true);
+  if (!stateResult.ok) {
+    res.status(200).send(renderOAuthCallbackHtml({ type: 'OAUTH_AUTH_ERROR', error: stateResult.error }, fallbackOrigin));
+    return;
+  }
+
+  const targetOrigin = stateResult.state.targetOrigin || fallbackOrigin;
+  if (!code) {
+    res
+      .status(200)
+      .send(renderOAuthCallbackHtml({ type: 'OAUTH_AUTH_ERROR', error: 'کد تأیید مایکروسافت دریافت نشد.' }, targetOrigin));
+    return;
+  }
+
+  try {
+    const verification = await exchangeMicrosoftCodeForMinecraftProfile(code);
+    if (!verification.ok) {
+      res
+        .status(200)
+        .send(renderOAuthCallbackHtml({ type: 'OAUTH_AUTH_ERROR', error: verification.error }, targetOrigin));
+      return;
+    }
+
+    const linkResult = linkVerifiedMinecraftAccount(stateResult.state.userId, verification.identity);
+    if (!linkResult.ok) {
+      res
+        .status(200)
+        .send(renderOAuthCallbackHtml({ type: 'OAUTH_AUTH_ERROR', error: linkResult.error }, targetOrigin));
+      return;
+    }
+
+    res.status(200).send(
+      renderOAuthCallbackHtml(
+        {
+          type: 'OAUTH_AUTH_SUCCESS',
+          minecraftUsername: linkResult.account.minecraftUsername,
+          minecraftUuid: linkResult.account.minecraftUuid,
+        },
+        targetOrigin
+      )
+    );
+  } catch {
+    res.status(200).send(
+      renderOAuthCallbackHtml(
+        { type: 'OAUTH_AUTH_ERROR', error: 'خطا در برقراری ارتباط با سرویس‌های مایکروسافت/ماینکرفت.' },
+        targetOrigin
+      )
+    );
+  }
+};
+
+app.get('/auth/callback', handleMicrosoftOAuthCallback);
+app.get('/auth/callback/', handleMicrosoftOAuthCallback);
+
+// --- Minecraft Account Connection Endpoints ---
+app.get('/api/minecraft/oauth/url', rateLimit(20, 5 * 60 * 1000), requireStoreAuth, (req: AuthedRequest, res) => {
+  const result = startMicrosoftOAuth(req, res, { id: req.actor!.id, email: req.actor!.email });
+  if (!result.ok || !result.url) {
+    res.status(result.status || 503).json({
+      configured: isMicrosoftOAuthConfigured(),
+      error: result.error || 'امکان شروع اتصال مایکروسافت وجود ندارد.',
+      redirectUri: getMicrosoftRedirectUri() || null,
+    });
+    return;
+  }
+  res.json({
+    configured: true,
+    url: result.url,
+    redirectUri: getMicrosoftRedirectUri(),
+  });
+});
+
+app.post('/api/minecraft/oauth/callback', rateLimit(20, 5 * 60 * 1000), requireStoreAuth, async (req: AuthedRequest, res) => {
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  const stateParam = typeof req.body?.state === 'string' ? req.body.state.trim() : '';
+  if (!code || !stateParam) {
+    res.status(400).json({ error: 'پارامترهای code و state الزامی هستند.' });
+    return;
+  }
+
+  const stateResult = consumeOAuthState(req, res, stateParam, false);
+  if (!stateResult.ok) {
+    res.status(400).json({ error: stateResult.error });
+    return;
+  }
+  if (stateResult.state.userId !== req.actor!.id) {
+    res.status(403).json({ error: 'این نشست OAuth متعلق به حساب کاربری فعلی نیست.' });
+    return;
+  }
+
+  const verification = await exchangeMicrosoftCodeForMinecraftProfile(code);
+  if (!verification.ok) {
+    res.status(400).json({ error: verification.error });
+    return;
+  }
+  const linkResult = linkVerifiedMinecraftAccount(req.actor!.id, verification.identity);
+  if (!linkResult.ok) {
+    res.status(linkResult.status).json({ error: linkResult.error });
+    return;
+  }
+  res.json({ connected: true, account: linkResult.account });
+});
+
+app.get('/api/minecraft/account', requireStoreAuth, (req: AuthedRequest, res) => {
+  const account = getMinecraftAccountForUser(req.actor!.id);
+  res.json({
+    connected: Boolean(account),
+    verified: Boolean(account),
+    oauthConfigured: isMicrosoftOAuthConfigured(),
+    redirectUri: getMicrosoftRedirectUri() || null,
+    account: account
+      ? {
+          minecraftUsername: account.minecraftUsername,
+          minecraftUuid: account.minecraftUuid,
+          avatarUrl: account.avatarUrl,
+          verifiedAt: account.verifiedAt,
+          verificationSource: account.verificationSource,
+        }
+      : null,
+  });
+});
+
+app.get('/api/minecraft/link/status', requireStoreAuth, (req: AuthedRequest, res) => {
+  const account = getMinecraftAccountForUser(req.actor!.id);
+  res.json({
+    connected: Boolean(account),
+    verified: Boolean(account),
+    oauthConfigured: isMicrosoftOAuthConfigured(),
+    minecraftUsername: account?.minecraftUsername || null,
+    minecraftUuid: account?.minecraftUuid || null,
+    verifiedAt: account?.verifiedAt || null,
+  });
+});
+
+// Explicitly refuse unverified username/UUID linking attempts
+app.post('/api/minecraft/link', rateLimit(15, 5 * 60 * 1000), requireStoreAuth, (_req, res) => {
+  res.status(403).json({
+    error:
+      'اتصال حساب ماینکرفت صرفاً از طریق احراز هویت رسمی Microsoft OAuth انجام می‌شود. نام کاربری یا UUID بدون تأیید پذیرفته نمی‌شود.',
+    useOAuthUrl: '/api/minecraft/oauth/url',
+    oauthConfigured: isMicrosoftOAuthConfigured(),
+  });
+});
+
+app.post('/api/minecraft/unlink', rateLimit(15, 5 * 60 * 1000), requireStoreAuth, (req: AuthedRequest, res) => {
+  const before = store.minecraftAccounts.length;
+  store.minecraftAccounts = store.minecraftAccounts.filter((a) => a.userId !== req.actor!.id);
+  if (store.minecraftAccounts.length !== before) {
+    saveStore();
+  }
+  res.json({ ok: true, connected: false, message: 'اتصال حساب Minecraft با موفقیت قطع شد.' });
+});
+
+// --- Store Public Catalog ---
+app.get('/api/store/categories', (_req, res) => {
+  const counts: Record<string, number> = { all: 0 };
+  for (const p of store.storeProducts) {
+    if (!p.enabled) continue;
+    counts.all = (counts.all || 0) + 1;
+    counts[p.category] = (counts[p.category] || 0) + 1;
+  }
+  res.json(
+    STORE_CATEGORIES.map((c) => ({
+      ...c,
+      count: counts[c.id] || 0,
+    }))
+  );
+});
+
+app.get('/api/store/products', async (req: AuthedRequest, res) => {
+  const actor = await resolveOptionalActor(req);
+  const category = sanitizeText(req.query.category, 32).toLowerCase();
+  const rarity = sanitizeText(req.query.rarity, 20).toUpperCase();
+  const search = sanitizeText(req.query.search, 80).toLowerCase();
+  const sort = sanitizeText(req.query.sort, 32).toLowerCase();
+
+  let items = store.storeProducts.filter((p) => p.enabled);
+
+  if (category && category !== 'all') {
+    items = items.filter((p) => p.category === category);
+  }
+  if (rarity && VALID_RARITIES.has(rarity as StoreRarity)) {
+    items = items.filter((p) => p.rarity === rarity);
+  }
+  if (search) {
+    items = items.filter(
+      (p) =>
+        p.name.toLowerCase().includes(search) ||
+        p.description.toLowerCase().includes(search) ||
+        p.category.toLowerCase().includes(search) ||
+        p.tags.some((t) => t.toLowerCase().includes(search))
+    );
+  }
+
+  const rarityRank: Record<StoreRarity, number> = {
+    COMMON: 1,
+    RARE: 2,
+    EPIC: 3,
+    LEGENDARY: 4,
+    MYTHIC: 5,
+  };
+
+  items = [...items].sort((a, b) => {
+    switch (sort) {
+      case 'popular':
+        if (b.claimCount !== a.claimCount) return b.claimCount - a.claimCount;
+        return Number(b.featured) - Number(a.featured);
+      case 'newest':
+        return b.createdAt.localeCompare(a.createdAt);
+      case 'rarity':
+        return (rarityRank[b.rarity] || 0) - (rarityRank[a.rarity] || 0);
+      case 'name':
+        return a.name.localeCompare(b.name);
+      case 'featured':
+      default:
+        if (a.featured !== b.featured) return a.featured ? -1 : 1;
+        return (rarityRank[b.rarity] || 0) - (rarityRank[a.rarity] || 0);
+    }
+  });
+
+  res.json(items.map((p) => buildPublicProduct(p, actor?.id || null)));
+});
+
+app.get('/api/store/products/:id', async (req: AuthedRequest, res) => {
+  const actor = await resolveOptionalActor(req);
+  const key = sanitizeText(req.params.id, 120);
+  const product = store.storeProducts.find((p) => (p.id === key || p.slug === key) && (p.enabled || actor?.role === 'ADMIN'));
+  if (!product) {
+    res.status(404).json({ error: 'محصول موردنظر در فروشگاه یافت نشد.' });
+    return;
+  }
+  res.json(buildPublicProduct(product, actor?.id || null));
+});
+
+// --- Store Claiming System (Free $0, Server-Verified, Duplicate-Protected) ---
+app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const productId = sanitizeText(req.params.id, 120);
+  const product = store.storeProducts.find((p) => p.id === productId || p.slug === productId);
+  if (!product || !product.enabled) {
+    res.status(404).json({ error: 'این محصول در حال حاضر در دسترس نیست.' });
+    return;
+  }
+
+  const mcAccount = getMinecraftAccountForUser(actor.id);
+  if (!mcAccount) {
+    res.status(403).json({
+      code: 'MINECRAFT_NOT_CONNECTED',
+      error: 'برای دریافت آیتم‌های رایگان، ابتدا حساب رسمی Minecraft Java خود را متصل و تأیید کنید.',
+    });
+    return;
+  }
+
+  if (isProductOwnedByUser(actor.id, product.id)) {
+    const existing = store.cosmeticOwnership.find((o) => o.userId === actor.id && o.productId === product.id);
+    res.status(409).json({
+      code: 'ALREADY_OWNED',
+      error: 'شما قبلاً این آیتم را دریافت کرده‌اید.',
+      ownership: existing,
+    });
+    return;
+  }
+
+  // Enforce $0 free release server-side (ready for future pricing checks)
+  const pricePaid = 0;
+  const now = new Date().toISOString();
+  const ownership: CosmeticOwnershipRecord = {
+    id: `own-${crypto.randomUUID()}`,
+    userId: actor.id,
+    minecraftUuid: mcAccount.minecraftUuid,
+    productId: product.id,
+    claimedAt: now,
+    pricePaid,
+    status: 'OWNED',
+    equipped: false,
+    equippedSlot: mapStoreCategoryToClothesSlot(product.category),
+  };
+
+  store.cosmeticOwnership.push(ownership);
+  store.claimHistory.push({
+    id: `clm-${crypto.randomUUID()}`,
+    userId: actor.id,
+    minecraftUuid: mcAccount.minecraftUuid,
+    productId: product.id,
+    productName: product.name,
+    pricePaid,
+    currency: 'USD',
+    claimedAt: now,
+  });
+  product.claimCount = (product.claimCount || 0) + 1;
+  product.updatedAt = now;
+  saveStore();
+
+  res.status(201).json({
+    ok: true,
+    message: `${product.name} با موفقیت به انبار شما و KOMA Launcher اضافه شد!`,
+    ownership,
+    product: buildPublicProduct(product, actor.id),
+  });
+});
+
+// --- User Inventory & Server-Verified Equipping ---
+app.get('/api/store/inventory', requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const mcAccount = getMinecraftAccountForUser(actor.id);
+  const ownerships = store.cosmeticOwnership
+    .filter((o) => o.userId === actor.id)
+    .sort((a, b) => b.claimedAt.localeCompare(a.claimedAt));
+
+  const items = ownerships
+    .map((o) => {
+      const product = store.storeProducts.find((p) => p.id === o.productId);
+      if (!product) return null;
+      return {
+        ownershipId: o.id,
+        productId: product.id,
+        name: product.name,
+        category: product.category,
+        clothesSlot: mapStoreCategoryToClothesSlot(product.category),
+        rarity: product.rarity,
+        description: product.description,
+        imageUrl: product.imageUrl,
+        modelUrl: product.modelUrl,
+        modelFormat: product.modelFormat,
+        geometryKey: product.geometryKey,
+        attachment: product.attachment,
+        primaryColor: product.primaryColor,
+        secondaryColor: product.secondaryColor,
+        accentColor: product.accentColor,
+        animated: product.animated,
+        claimedAt: o.claimedAt,
+        ownershipStatus: o.status,
+        equipped: Boolean(o.equipped),
+        equippedAt: o.equippedAt || null,
+        minecraftUuid: o.minecraftUuid,
+      };
+    })
+    .filter(Boolean);
+
+  res.json({
+    minecraftConnected: Boolean(mcAccount),
+    minecraftUuid: mcAccount?.minecraftUuid || null,
+    minecraftUsername: mcAccount?.minecraftUsername || null,
+    totalOwned: items.length,
+    items,
+  });
+});
+
+app.post('/api/store/inventory/:productId/equip', requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const productId = sanitizeText(req.params.productId, 120);
+  const ownership = store.cosmeticOwnership.find((o) => o.userId === actor.id && o.productId === productId);
+  if (!ownership) {
+    res.status(403).json({ error: 'فقط می‌توانید آیتم‌هایی را که مالک آن‌ها هستید فعال کنید.' });
+    return;
+  }
+  const product = store.storeProducts.find((p) => p.id === productId);
+  if (!product) {
+    res.status(404).json({ error: 'آیتم یافت نشد.' });
+    return;
+  }
+
+  const slot = mapStoreCategoryToClothesSlot(product.category);
+  // Unequip any other owned item in the same Clothes slot to prevent overlap
+  for (const o of store.cosmeticOwnership) {
+    if (o.userId !== actor.id) continue;
+    const otherProduct = store.storeProducts.find((p) => p.id === o.productId);
+    if (!otherProduct) continue;
+    if (mapStoreCategoryToClothesSlot(otherProduct.category) === slot) {
+      o.equipped = o.productId === productId;
+      o.equippedSlot = slot;
+      if (o.equipped) o.equippedAt = new Date().toISOString();
+    }
+  }
+  saveStore();
+  res.json({ ok: true, productId, slot, equipped: true });
+});
+
+app.post('/api/store/inventory/:productId/unequip', requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const productId = sanitizeText(req.params.productId, 120);
+  const ownership = store.cosmeticOwnership.find((o) => o.userId === actor.id && o.productId === productId);
+  if (!ownership) {
+    res.status(403).json({ error: 'این آیتم در انبار شما نیست.' });
+    return;
+  }
+  ownership.equipped = false;
+  saveStore();
+  res.json({ ok: true, productId, equipped: false });
+});
+
+// --- Confined Store Asset Serving (Images & GLB/GLTF models) ---
+app.get('/api/store/assets/:filename', (req, res) => {
+  const rawName = String(req.params.filename || '');
+  if (!SAFE_ASSET_NAME_RE.test(rawName)) {
+    res.status(400).json({ error: 'نام فایل نامعتبر است.' });
+    return;
+  }
+  const baseDir = path.resolve(STORE_ASSETS_DIR) + path.sep;
+  const resolved = path.resolve(STORE_ASSETS_DIR, rawName);
+  if (!resolved.startsWith(baseDir) || !fs.existsSync(resolved)) {
+    res.status(404).json({ error: 'فایل یافت نشد.' });
+    return;
+  }
+
+  const ext = path.extname(rawName).toLowerCase();
+  const mimeMap: Record<string, string> = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.glb': 'model/gltf-binary',
+    '.gltf': 'model/gltf+json',
+  };
+  res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.sendFile(resolved);
+});
+
+// --- KOMA Launcher & Forge 1.8.9 Authoritative Cosmetics Sync ---
+app.get('/api/launcher/inventory', requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const mcAccount = getMinecraftAccountForUser(actor.id);
+  const ownerships = store.cosmeticOwnership.filter((o) => o.userId === actor.id);
+  const ownedIds = ownerships.map((o) => o.productId);
+  const equippedMap: Record<string, unknown> = {};
+  for (const o of ownerships) {
+    if (!o.equipped) continue;
+    const p = store.storeProducts.find((item) => item.id === o.productId);
+    if (!p) continue;
+    const slot = mapStoreCategoryToClothesSlot(p.category);
+    equippedMap[slot] = {
+      productId: p.id,
+      name: p.name,
+      category: p.category,
+      geometryKey: p.geometryKey,
+      modelUrl: p.modelUrl,
+      modelFormat: p.modelFormat,
+      attachment: p.attachment,
+      primaryColor: p.primaryColor,
+      secondaryColor: p.secondaryColor,
+      accentColor: p.accentColor,
+      animated: p.animated,
+    };
+  }
+  res.json({
+    source: 'koma-server-authoritative',
+    minecraftConnected: Boolean(mcAccount),
+    minecraftUuid: mcAccount?.minecraftUuid || null,
+    minecraftUsername: mcAccount?.minecraftUsername || null,
+    ownedProductIds: ownedIds,
+    equipped: equippedMap,
+    updatedAt: new Date().toISOString(),
+  });
+});
+
+app.get('/api/launcher/cosmetics/:uuid', (req, res) => {
+  const formatted = formatMinecraftUuidDashed(String(req.params.uuid || ''));
+  if (!formatted) {
+    res.status(400).json({ error: 'Invalid Minecraft UUID.' });
+    return;
+  }
+  const mcAccount = store.minecraftAccounts.find(
+    (a) => a.minecraftUuid.toLowerCase() === formatted.toLowerCase()
+  );
+  if (!mcAccount) {
+    res.json({
+      verified: false,
+      playerUuid: formatted,
+      username: null,
+      ownedProductIds: [],
+      equipped: {},
+    });
+    return;
+  }
+  const ownerships = store.cosmeticOwnership.filter((o) => o.userId === mcAccount.userId);
+  const equipped: Record<string, unknown> = {};
+  for (const o of ownerships) {
+    if (!o.equipped) continue;
+    const p = store.storeProducts.find((item) => item.id === o.productId && item.enabled);
+    if (!p) continue;
+    const slot = mapStoreCategoryToClothesSlot(p.category);
+    equipped[slot] = {
+      itemId: p.id,
+      name: p.name,
+      category: p.category,
+      geometryKey: p.geometryKey,
+      modelUrl: p.modelUrl,
+      modelFormat: p.modelFormat,
+      attachment: p.attachment,
+      primaryColor: p.primaryColor,
+      secondaryColor: p.secondaryColor,
+      accentColor: p.accentColor,
+      animated: p.animated,
+    };
+  }
+  res.json({
+    verified: true,
+    playerUuid: mcAccount.minecraftUuid,
+    username: mcAccount.minecraftUsername,
+    ownedProductIds: ownerships.map((o) => o.productId),
+    equipped,
+    updatedAt: new Date().toISOString(),
+  });
+});
+
+// --- Admin Store Product Management (Server-enforced RBAC) ---
+app.get('/api/admin/store/stats', requireStoreAdmin, (_req, res) => {
+  const totalProducts = store.storeProducts.length;
+  const enabledProducts = store.storeProducts.filter((p) => p.enabled).length;
+  const totalClaims = store.claimHistory.length;
+  const linkedAccounts = store.minecraftAccounts.length;
+  const uniqueOwners = new Set(store.cosmeticOwnership.map((o) => o.userId)).size;
+  res.json({
+    totalProducts,
+    enabledProducts,
+    disabledProducts: totalProducts - enabledProducts,
+    totalClaims,
+    linkedAccounts,
+    uniqueOwners,
+  });
+});
+
+app.get('/api/admin/store/products', requireStoreAdmin, (_req, res) => {
+  const sorted = [...store.storeProducts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  res.json(sorted);
+});
+
+app.post('/api/admin/store/upload', rateLimit(30, 5 * 60 * 1000), express.json({ limit: '14mb' }), requireStoreAdmin, (req: AuthedRequest, res) => {
+  const fileName = sanitizeText(req.body?.fileName, 120);
+  const contentType = sanitizeText(req.body?.contentType, 80).toLowerCase();
+  const dataBase64 = typeof req.body?.dataBase64 === 'string' ? req.body.dataBase64.trim() : '';
+
+  if (!fileName || !dataBase64) {
+    res.status(400).json({ error: 'نام فایل و محتوای فایل الزامی هستند.' });
+    return;
+  }
+
+  const ext = path.extname(fileName).toLowerCase();
+  const allowedExts = new Set(['.png', '.jpg', '.jpeg', '.webp', '.glb', '.gltf']);
+  if (!allowedExts.has(ext)) {
+    res.status(400).json({ error: 'فرمت مجاز نیست. فقط PNG, JPG, WEBP, GLB و GLTF پشتیبانی می‌شوند.' });
+    return;
+  }
+
+  const cleanedBase64 = dataBase64.replace(/^data:[^;]+;base64,/, '');
+  const buffer = Buffer.from(cleanedBase64, 'base64');
+  const isModel = ext === '.glb' || ext === '.gltf';
+  const maxBytes = isModel ? MAX_MODEL_UPLOAD_BYTES : MAX_IMAGE_UPLOAD_BYTES;
+  if (buffer.length === 0 || buffer.length > maxBytes) {
+    res.status(400).json({
+      error: isModel
+        ? 'حجم فایل سه‌بعدی نباید بیشتر از ۸ مگابایت باشد.'
+        : 'حجم تصویر نباید بیشتر از ۵ مگابایت باشد.',
+    });
+    return;
+  }
+
+  // Magic-byte validation to reject spoofed file extensions
+  if (ext === '.png') {
+    const isPng =
+      buffer.length >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47;
+    if (!isPng) {
+      res.status(400).json({ error: 'فایل PNG نامعتبر است.' });
+      return;
+    }
+  } else if (ext === '.jpg' || ext === '.jpeg') {
+    const isJpg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    if (!isJpg) {
+      res.status(400).json({ error: 'فایل JPG نامعتبر است.' });
+      return;
+    }
+  } else if (ext === '.webp') {
+    const isWebp =
+      buffer.length >= 12 &&
+      buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP';
+    if (!isWebp) {
+      res.status(400).json({ error: 'فایل WEBP نامعتبر است.' });
+      return;
+    }
+  } else if (ext === '.glb') {
+    const isGlb = buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'glTF';
+    if (!isGlb) {
+      res.status(400).json({ error: 'فایل GLB نامعتبر است (هدر باینری glTF یافت نشد).' });
+      return;
+    }
+  } else if (ext === '.gltf') {
+    try {
+      const parsed = JSON.parse(buffer.toString('utf8')) as { asset?: { version?: string } };
+      if (!parsed || typeof parsed !== 'object' || !parsed.asset?.version) {
+        res.status(400).json({ error: 'فایل GLTF نامعتبر است (فیلد asset.version یافت نشد).' });
+        return;
+      }
+    } catch {
+      res.status(400).json({ error: 'فایل GLTF ساختار JSON معتبر ندارد.' });
+      return;
+    }
+  }
+
+  // Validate content type if provided
+  if (contentType && !isModel && !contentType.startsWith('image/')) {
+    res.status(400).json({ error: 'نوع فایل تصویر نامعتبر است.' });
+    return;
+  }
+
+  fs.mkdirSync(STORE_ASSETS_DIR, { recursive: true });
+  const storedName = `${isModel ? 'mdl' : 'img'}-${crypto.randomUUID().replace(/-/g, '')}${ext}`;
+  const baseDir = path.resolve(STORE_ASSETS_DIR) + path.sep;
+  const targetPath = path.resolve(STORE_ASSETS_DIR, storedName);
+  if (!targetPath.startsWith(baseDir)) {
+    res.status(400).json({ error: 'مسیر ذخیره نامعتبر است.' });
+    return;
+  }
+  fs.writeFileSync(targetPath, buffer, { mode: 0o600 });
+
+  res.status(201).json({
+    ok: true,
+    fileName: storedName,
+    url: `/api/store/assets/${storedName}`,
+    kind: isModel ? 'model' : 'image',
+    format: ext.slice(1),
+    sizeBytes: buffer.length,
+  });
+});
+
+app.post('/api/admin/store/products', requireStoreAdmin, (req: AuthedRequest, res) => {
+  const name = sanitizeText(req.body?.name, 100);
+  const category = sanitizeText(req.body?.category, 32).toLowerCase() as Exclude<StoreCategoryId, 'all'>;
+  const rarity = (sanitizeText(req.body?.rarity, 20).toUpperCase() || 'RARE') as StoreRarity;
+  const description = sanitizeText(req.body?.description, 800);
+  const imageUrl = safeUrl(req.body?.imageUrl);
+  const modelUrl = safeUrl(req.body?.modelUrl);
+  const rawFormat = sanitizeText(req.body?.modelFormat, 20).toLowerCase() as StoreProductRecord['modelFormat'];
+  const modelFormat = VALID_MODEL_FORMATS.has(rawFormat)
+    ? rawFormat
+    : modelUrl.toLowerCase().endsWith('.glb')
+      ? 'glb'
+      : modelUrl.toLowerCase().endsWith('.gltf')
+        ? 'gltf'
+        : category === 'skins'
+          ? 'texture'
+          : 'procedural';
+  const rawAttachment = sanitizeText(req.body?.attachment, 24) as StoreProductRecord['attachment'];
+  const attachment = VALID_ATTACHMENTS.has(rawAttachment)
+    ? rawAttachment
+    : category === 'glasses'
+      ? 'face'
+      : category === 'hats'
+        ? 'head'
+        : category === 'capes' || category === 'back' || category === 'wings'
+          ? 'back'
+          : category === 'skins'
+            ? 'body'
+            : 'rightShoulder';
+
+  if (name.length < 2) {
+    res.status(400).json({ error: 'نام محصول باید حداقل ۲ کاراکتر باشد.' });
+    return;
+  }
+  if (!VALID_STORE_CATEGORIES.has(category)) {
+    res.status(400).json({ error: 'دسته‌بندی محصول نامعتبر است.' });
+    return;
+  }
+  if (!VALID_RARITIES.has(rarity)) {
+    res.status(400).json({ error: 'درجه کمیابی (Rarity) نامعتبر است.' });
+    return;
+  }
+
+  const slugBase = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 36);
+  const id = `prd-${slugBase || 'item'}-${crypto.randomUUID().slice(0, 6)}`;
+  const now = new Date().toISOString();
+
+  const product: StoreProductRecord = {
+    id,
+    slug: id,
+    name,
+    category,
+    rarity,
+    description: description || 'KOMA Store exclusive free cosmetic item.',
+    imageUrl,
+    galleryImages: Array.isArray(req.body?.galleryImages)
+      ? req.body.galleryImages.map(safeUrl).filter(Boolean).slice(0, 8)
+      : imageUrl
+        ? [imageUrl]
+        : [],
+    modelUrl,
+    modelFormat,
+    geometryKey: sanitizeText(req.body?.geometryKey, 48) || (modelUrl ? 'custom_glb' : category === 'skins' ? 'skin_preset' : 'other_crystal'),
+    attachment,
+    primaryColor: normalizeHex(req.body?.primaryColor, '#7C3AED'),
+    secondaryColor: normalizeHex(req.body?.secondaryColor, '#1E1B2E'),
+    accentColor: normalizeHex(req.body?.accentColor, '#E879F9'),
+    animated: Boolean(req.body?.animated),
+    compatibility: Array.isArray(req.body?.compatibility)
+      ? req.body.compatibility.map((x: unknown) => sanitizeText(x, 60)).filter(Boolean).slice(0, 8)
+      : ['KOMA Launcher', 'Forge 1.8.9 Mod', 'Java Edition (Classic & Slim)'],
+    price: 0,
+    priceCents: 0,
+    currency: 'USD',
+    isFree: true,
+    enabled: req.body?.enabled !== false,
+    featured: Boolean(req.body?.featured),
+    claimCount: 0,
+    createdAt: now,
+    updatedAt: now,
+    tags: Array.isArray(req.body?.tags)
+      ? req.body.tags.map((t: unknown) => sanitizeText(t, 24).toLowerCase()).filter(Boolean).slice(0, 12)
+      : [category, rarity.toLowerCase()],
+  };
+
+  store.storeProducts.unshift(product);
+  saveStore();
+  res.status(201).json(product);
+});
+
+app.put('/api/admin/store/products/:id', requireStoreAdmin, (req: AuthedRequest, res) => {
+  const target = store.storeProducts.find((p) => p.id === req.params.id);
+  if (!target) {
+    res.status(404).json({ error: 'محصول یافت نشد.' });
+    return;
+  }
+  if (typeof req.body?.name === 'string' && req.body.name.trim().length >= 2) {
+    target.name = sanitizeText(req.body.name, 100);
+  }
+  if (typeof req.body?.category === 'string' && VALID_STORE_CATEGORIES.has(req.body.category as Exclude<StoreCategoryId, 'all'>)) {
+    target.category = req.body.category as Exclude<StoreCategoryId, 'all'>;
+  }
+  if (typeof req.body?.rarity === 'string' && VALID_RARITIES.has(req.body.rarity.toUpperCase() as StoreRarity)) {
+    target.rarity = req.body.rarity.toUpperCase() as StoreRarity;
+  }
+  if (typeof req.body?.description === 'string') {
+    target.description = sanitizeText(req.body.description, 800);
+  }
+  if (typeof req.body?.imageUrl === 'string') {
+    target.imageUrl = safeUrl(req.body.imageUrl);
+  }
+  if (typeof req.body?.modelUrl === 'string') {
+    target.modelUrl = safeUrl(req.body.modelUrl);
+  }
+  if (typeof req.body?.modelFormat === 'string' && VALID_MODEL_FORMATS.has(req.body.modelFormat as StoreProductRecord['modelFormat'])) {
+    target.modelFormat = req.body.modelFormat as StoreProductRecord['modelFormat'];
+  }
+  if (typeof req.body?.geometryKey === 'string' && req.body.geometryKey.trim()) {
+    target.geometryKey = sanitizeText(req.body.geometryKey, 48);
+  }
+  if (typeof req.body?.attachment === 'string' && VALID_ATTACHMENTS.has(req.body.attachment as StoreProductRecord['attachment'])) {
+    target.attachment = req.body.attachment as StoreProductRecord['attachment'];
+  }
+  if (typeof req.body?.primaryColor === 'string') target.primaryColor = normalizeHex(req.body.primaryColor, target.primaryColor);
+  if (typeof req.body?.secondaryColor === 'string') target.secondaryColor = normalizeHex(req.body.secondaryColor, target.secondaryColor);
+  if (typeof req.body?.accentColor === 'string') target.accentColor = normalizeHex(req.body.accentColor, target.accentColor);
+  if (typeof req.body?.animated === 'boolean') target.animated = req.body.animated;
+  if (typeof req.body?.enabled === 'boolean') target.enabled = req.body.enabled;
+  if (typeof req.body?.featured === 'boolean') target.featured = req.body.featured;
+  if (Array.isArray(req.body?.tags)) {
+    target.tags = req.body.tags.map((t: unknown) => sanitizeText(t, 24).toLowerCase()).filter(Boolean).slice(0, 12);
+  }
+  // Keep free release invariant server-side
+  target.price = 0;
+  target.priceCents = 0;
+  target.isFree = true;
+  target.updatedAt = new Date().toISOString();
+  saveStore();
+  res.json(target);
+});
+
+app.patch('/api/admin/store/products/:id/status', requireStoreAdmin, (req: AuthedRequest, res) => {
+  const target = store.storeProducts.find((p) => p.id === req.params.id);
+  if (!target) {
+    res.status(404).json({ error: 'محصول یافت نشد.' });
+    return;
+  }
+  if (typeof req.body?.enabled !== 'boolean') {
+    res.status(400).json({ error: 'مقدار enabled الزامی است.' });
+    return;
+  }
+  target.enabled = req.body.enabled;
+  target.updatedAt = new Date().toISOString();
+  saveStore();
+  res.json(target);
+});
+
+app.delete('/api/admin/store/products/:id', requireStoreAdmin, (req: AuthedRequest, res) => {
+  const idx = store.storeProducts.findIndex((p) => p.id === req.params.id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'محصول یافت نشد.' });
+    return;
+  }
+  store.storeProducts.splice(idx, 1);
+  saveStore();
+  res.json({ ok: true });
 });
 
 // --- Frontend Serving (Vite dev middleware or built dist/) ---

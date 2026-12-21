@@ -21,9 +21,11 @@ import {
   type GitHubSession,
 } from '../githubCms';
 import type { LauncherRelease, NewsArticle, SiteStatusConfig, WebUser } from '../types';
+import { AdminStoreTab } from '../components/AdminStoreTab';
 
 interface AdminPageProps {
   currentUser: WebUser;
+  apiToken: string | null;
   ghSession: GitHubSession | null;
   news: NewsArticle[];
   releases: LauncherRelease[];
@@ -37,6 +39,7 @@ interface AdminPageProps {
 
 export function AdminPage({
   currentUser,
+  apiToken,
   ghSession,
   news,
   releases,
@@ -50,7 +53,7 @@ export function AdminPage({
   const isAppwrite = currentUser.provider === 'appwrite';
   const activeRepo = ghSession?.repo || DEFAULT_GITHUB_REPO;
 
-  const [tab, setTab] = useState<'releases' | 'news' | 'status'>('releases');
+  const [tab, setTab] = useState<'store' | 'releases' | 'news' | 'status'>('store');
   const [busy, setBusy] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -392,6 +395,7 @@ export function AdminPage({
       <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#111119] border border-white/[0.08] w-fit">
         {(
           [
+            { id: 'store', label: 'فروشگاه (KOMA Store)' },
             { id: 'releases', label: 'نسخه‌های لانچر' },
             { id: 'news', label: 'مدیریت اخبار' },
             { id: 'status', label: 'وضعیت سرور' },
@@ -423,6 +427,10 @@ export function AdminPage({
         >
           {statusMsg.text}
         </div>
+      )}
+
+      {tab === 'store' && (
+        <AdminStoreTab currentUser={currentUser} apiToken={apiToken} />
       )}
 
       {tab === 'releases' && (
