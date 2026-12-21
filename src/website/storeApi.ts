@@ -45,6 +45,99 @@ export interface StoreApiResult<T> {
   data?: T;
   error?: string;
   code?: string;
+  source?: 'api' | 'static';
+}
+
+const RARITY_RANK: Record<StoreProduct['rarity'], number> = {
+  COMMON: 1,
+  RARE: 2,
+  EPIC: 3,
+  LEGENDARY: 4,
+  MYTHIC: 5,
+};
+
+let cachedStaticCategories: StoreCategory[] | null = null;
+let cachedStaticProducts: StoreProduct[] | null = null;
+
+async function loadStaticCategories(): Promise<StoreCategory[] | null> {
+  if (cachedStaticCategories) return cachedStaticCategories;
+  try {
+    const res = await fetch(`./data/store-categories.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('json')) return null;
+    const data = (await res.json()) as StoreCategory[];
+    if (Array.isArray(data) && data.length > 0) {
+      cachedStaticCategories = data;
+      return data;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+async function loadStaticProducts(): Promise<StoreProduct[] | null> {
+  if (cachedStaticProducts) return cachedStaticProducts;
+  try {
+    const res = await fetch(`./data/store-products.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('json')) return null;
+    const data = (await res.json()) as StoreProduct[];
+    if (Array.isArray(data) && data.length > 0) {
+      cachedStaticProducts = data;
+      return data;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function filterAndSortProducts(
+  source: StoreProduct[],
+  params: { category?: string; search?: string; rarity?: string; sort?: string }
+): StoreProduct[] {
+  const category = (params.category || '').trim().toLowerCase();
+  const rarity = (params.rarity || '').trim().toUpperCase();
+  const search = (params.search || '').trim().toLowerCase();
+  const sort = (params.sort || 'featured').trim().toLowerCase();
+
+  let items = source.filter((p) => p.enabled !== false);
+  if (category && category !== 'all') {
+    items = items.filter((p) => p.category === category);
+  }
+  if (rarity) {
+    items = items.filter((p) => p.rarity === rarity);
+  }
+  if (search) {
+    items = items.filter(
+      (p) =>
+        p.name.toLowerCase().includes(search) ||
+        p.description.toLowerCase().includes(search) ||
+        p.category.toLowerCase().includes(search) ||
+        (Array.isArray(p.tags) && p.tags.some((t) => t.toLowerCase().includes(search)))
+    );
+  }
+
+  return [...items].sort((a, b) => {
+    switch (sort) {
+      case 'popular':
+        if (b.claimCount !== a.claimCount) return b.claimCount - a.claimCount;
+        return Number(b.featured) - Number(a.featured);
+      case 'newest':
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
+      case 'rarity':
+        return (RARITY_RANK[b.rarity] || 0) - (RARITY_RANK[a.rarity] || 0);
+      case 'name':
+        return a.name.localeCompare(b.name);
+      case 'featured':
+      default:
+        if (a.featured !== b.featured) return a.featured ? -1 : 1;
+        return (RARITY_RANK[b.rarity] || 0) - (RARITY_RANK[a.rarity] || 0);
+    }
+  });
 }
 
 async function storeRequest<T>(
@@ -67,7 +160,12 @@ async function storeRequest<T>(
     });
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
-      return { ok: false, status: res.status, error: 'پاسخ نامعتبر از سرور فروشگاه دریافت شد.' };
+      return {
+        ok: false,
+        status: res.status,
+        code: 'BACKEND_UNAVAILABLE',
+        error: 'سرور بک‌اند فروشگاه روی این آدرس فعال نیست. برای ثبت مالکیت و همگام‌سازی انبار، آدرس سرور API را در VITE_API_BASE_URL تنظیم کنید.',
+      };
     }
     const body = (await res.json()) as Record<string, unknown>;
     if (!res.ok) {
@@ -78,31 +176,73 @@ async function storeRequest<T>(
         error: typeof body.error === 'string' ? body.error : 'درخواست با خطا مواجه شد.',
       };
     }
-    return { ok: true, status: res.status, data: body as unknown as T };
+    return { ok: true, status: res.status, data: body as unknown as T, source: 'api' };
   } catch {
-    return { ok: false, status: 0, error: 'اتصال به سرور فروشگاه برقرار نشد.' };
+    return {
+      ok: false,
+      status: 0,
+      code: 'BACKEND_UNAVAILABLE',
+      error: 'اتصال به سرور فروشگاه برقرار نشد.',
+    };
   }
 }
 
 export const storeApi = {
-  getCategories: () => storeRequest<StoreCategory[]>('/api/store/categories'),
+  getCategories: async (): Promise<StoreApiResult<StoreCategory[]>> => {
+    const res = await storeRequest<StoreCategory[]>('/api/store/categories');
+    if (res.ok && Array.isArray(res.data)) return res;
+    if (res.code === 'BACKEND_UNAVAILABLE') {
+      const fallback = await loadStaticCategories();
+      if (fallback) {
+        return { ok: true, status: 200, data: fallback, source: 'static' };
+      }
+    }
+    return res;
+  },
 
-  getProducts: (
+  getProducts: async (
     params: { category?: string; search?: string; rarity?: string; sort?: string },
     user: WebUser | null,
     apiToken: string | null
-  ) => {
+  ): Promise<StoreApiResult<StoreProduct[]>> => {
     const qs = new URLSearchParams();
     if (params.category && params.category !== 'all') qs.set('category', params.category);
     if (params.search?.trim()) qs.set('search', params.search.trim());
     if (params.rarity) qs.set('rarity', params.rarity);
     if (params.sort) qs.set('sort', params.sort);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return storeRequest<StoreProduct[]>(`/api/store/products${suffix}`, {}, user, apiToken);
+    const res = await storeRequest<StoreProduct[]>(`/api/store/products${suffix}`, {}, user, apiToken);
+    if (res.ok && Array.isArray(res.data)) return res;
+    if (res.code === 'BACKEND_UNAVAILABLE') {
+      const fallback = await loadStaticProducts();
+      if (fallback) {
+        return {
+          ok: true,
+          status: 200,
+          data: filterAndSortProducts(fallback, params),
+          source: 'static',
+        };
+      }
+    }
+    return res;
   },
 
-  getProduct: (id: string, user: WebUser | null, apiToken: string | null) =>
-    storeRequest<StoreProduct>(`/api/store/products/${encodeURIComponent(id)}`, {}, user, apiToken),
+  getProduct: async (
+    id: string,
+    user: WebUser | null,
+    apiToken: string | null
+  ): Promise<StoreApiResult<StoreProduct>> => {
+    const res = await storeRequest<StoreProduct>(`/api/store/products/${encodeURIComponent(id)}`, {}, user, apiToken);
+    if (res.ok && res.data) return res;
+    if (res.code === 'BACKEND_UNAVAILABLE') {
+      const fallback = await loadStaticProducts();
+      const match = fallback?.find((p) => p.id === id || p.slug === id);
+      if (match) {
+        return { ok: true, status: 200, data: match, source: 'static' };
+      }
+    }
+    return res;
+  },
 
   claimProduct: (id: string, user: WebUser | null, apiToken: string | null) =>
     storeRequest<{ ok: boolean; message: string; product: StoreProduct }>(

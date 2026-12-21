@@ -1,0 +1,74 @@
+[
+  {
+    "id": "all",
+    "name": "All Products",
+    "faName": "همه محصولات",
+    "description": "Complete KOMA Store cosmetics catalog",
+    "sortOrder": 0,
+    "count": 30
+  },
+  {
+    "id": "skins",
+    "name": "Skins",
+    "faName": "اسکین‌ها",
+    "description": "Custom HD & classic Minecraft player skins",
+    "sortOrder": 1,
+    "count": 3
+  },
+  {
+    "id": "capes",
+    "name": "Capes",
+    "faName": "شنل‌ها",
+    "description": "Animated and royal woven capes",
+    "sortOrder": 2,
+    "count": 4
+  },
+  {
+    "id": "glasses",
+    "name": "3D Glasses",
+    "faName": "عینک سه‌بعدی",
+    "description": "Futuristic visors, shades & tactical HUDs",
+    "sortOrder": 3,
+    "count": 6
+  },
+  {
+    "id": "hats",
+    "name": "Hats",
+    "faName": "کلاه و تاج",
+    "description": "Crowns, helmets, beanies & celestial halos",
+    "sortOrder": 4,
+    "count": 6
+  },
+  {
+    "id": "back",
+    "name": "Back Accessories",
+    "faName": "اکسسوری پشت",
+    "description": "Jetpacks, backpacks & floating rings",
+    "sortOrder": 5,
+    "count": 4
+  },
+  {
+    "id": "wings",
+    "name": "Wings",
+    "faName": "بال‌ها",
+    "description": "Animated dragon and seraphim wings",
+    "sortOrder": 6,
+    "count": 2
+  },
+  {
+    "id": "accessories",
+    "name": "3D Accessories",
+    "faName": "اکسسوری سه‌بعدی",
+    "description": "Floating crystals, robots & energy orbs",
+    "sortOrder": 7,
+    "count": 3
+  },
+  {
+    "id": "other",
+    "name": "Other Cosmetics",
+    "faName": "سایر آیتم‌ها",
+    "description": "Pets, shoulder companions & aura effects",
+    "sortOrder": 8,
+    "count": 2
+  }
+]

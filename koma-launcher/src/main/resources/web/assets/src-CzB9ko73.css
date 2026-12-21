@@ -1604,16 +1604,6 @@
     }
   }
 
-  .border-amber-500\/35 {
-    border-color: #f99c0059;
-  }
-
-  @supports (color: color-mix(in lab, red, red)) {
-    .border-amber-500\/35 {
-      border-color: color-mix(in oklab, var(--color-amber-500) 35%, transparent);
-    }
-  }
-
   .border-amber-500\/40 {
     border-color: #f99c0066;
   }
@@ -1855,16 +1845,6 @@
   @supports (color: color-mix(in lab, red, red)) {
     .border-red-500\/30 {
       border-color: color-mix(in oklab, var(--color-red-500) 30%, transparent);
-    }
-  }
-
-  .border-red-500\/35 {
-    border-color: #fb2c3659;
-  }
-
-  @supports (color: color-mix(in lab, red, red)) {
-    .border-red-500\/35 {
-      border-color: color-mix(in oklab, var(--color-red-500) 35%, transparent);
     }
   }
 

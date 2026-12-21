@@ -1,4 +1,4 @@
-import { $ as LoaderCircle, A as MeshBasicMaterial, C as DirectionalLight, Ct as require_react, F as PerspectiveCamera, G as Upload, H as require_jsx_runtime, I as PointLight, J as Shield, K as Trash2, L as RingGeometry, M as MeshStandardMaterial, N as NearestFilter, Q as Package, R as SRGBColorSpace, St as require_client, U as X, V as Vector3, W as User, X as Search, Y as ShieldCheck, Z as Plus, _ as Box3, _t as appwriteTeams, at as Cpu, b as Clock, bt as ID, ct as Box, d as GLTFLoader, et as Layers, f as OrbitControls, ft as APPWRITE_COLLECTIONS, gt as appwriteDatabases, h as AmbientLight, ht as appwriteAccount, i as disposeThreeObject, it as Crown, k as Mesh, lt as ArrowRight, m as WebGLRenderer, mt as APPWRITE_STATUS_DOC_ID, n as animateCosmeticGroup, nt as Glasses, ot as Copy, pt as APPWRITE_DATABASE_ID, q as Sparkles, r as buildThreeCosmeticGroup, rt as Download, st as Check, tt as Image, ut as createLucideIcon, v as BoxGeometry, vt as getFriendlyAppwriteError, w as Group, wt as __toESM, xt as Query, y as CanvasTexture, yt as isAppwriteConfigured, z as Scene } from "./src-DxRdoHHh.js";
+import { $ as LoaderCircle, A as MeshBasicMaterial, C as DirectionalLight, Ct as require_react, F as PerspectiveCamera, G as Upload, H as require_jsx_runtime, I as PointLight, J as Shield, K as Trash2, L as RingGeometry, M as MeshStandardMaterial, N as NearestFilter, Q as Package, R as SRGBColorSpace, St as require_client, U as X, V as Vector3, W as User, X as Search, Y as ShieldCheck, Z as Plus, _ as Box3, _t as appwriteTeams, at as Cpu, b as Clock, bt as ID, ct as Box, d as GLTFLoader, et as Layers, f as OrbitControls, ft as APPWRITE_COLLECTIONS, gt as appwriteDatabases, h as AmbientLight, ht as appwriteAccount, i as disposeThreeObject, it as Crown, k as Mesh, lt as ArrowRight, m as WebGLRenderer, mt as APPWRITE_STATUS_DOC_ID, n as animateCosmeticGroup, nt as Glasses, ot as Copy, pt as APPWRITE_DATABASE_ID, q as Sparkles, r as buildThreeCosmeticGroup, rt as Download, st as Check, tt as Image, ut as createLucideIcon, v as BoxGeometry, vt as getFriendlyAppwriteError, w as Group, wt as __toESM, xt as Query, y as CanvasTexture, yt as isAppwriteConfigured, z as Scene } from "./src-CvEjhPXU.js";
 // src/website/appwriteService.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_client = require_client();
@@ -811,6 +811,66 @@ async function resolveAuthHeaders(user, apiToken) {
 	}
 	return headers;
 }
+var RARITY_RANK = {
+	COMMON: 1,
+	RARE: 2,
+	EPIC: 3,
+	LEGENDARY: 4,
+	MYTHIC: 5
+};
+var cachedStaticCategories = null;
+var cachedStaticProducts = null;
+async function loadStaticCategories() {
+	if (cachedStaticCategories) return cachedStaticCategories;
+	try {
+		const res = await fetch(`./data/store-categories.json?t=${Date.now()}`, { cache: "no-store" });
+		if (!res.ok) return null;
+		if (!(res.headers.get("content-type") || "").includes("json")) return null;
+		const data = await res.json();
+		if (Array.isArray(data) && data.length > 0) {
+			cachedStaticCategories = data;
+			return data;
+		}
+	} catch {}
+	return null;
+}
+async function loadStaticProducts() {
+	if (cachedStaticProducts) return cachedStaticProducts;
+	try {
+		const res = await fetch(`./data/store-products.json?t=${Date.now()}`, { cache: "no-store" });
+		if (!res.ok) return null;
+		if (!(res.headers.get("content-type") || "").includes("json")) return null;
+		const data = await res.json();
+		if (Array.isArray(data) && data.length > 0) {
+			cachedStaticProducts = data;
+			return data;
+		}
+	} catch {}
+	return null;
+}
+function filterAndSortProducts(source, params) {
+	const category = (params.category || "").trim().toLowerCase();
+	const rarity = (params.rarity || "").trim().toUpperCase();
+	const search = (params.search || "").trim().toLowerCase();
+	const sort = (params.sort || "featured").trim().toLowerCase();
+	let items = source.filter((p) => p.enabled !== false);
+	if (category && category !== "all") items = items.filter((p) => p.category === category);
+	if (rarity) items = items.filter((p) => p.rarity === rarity);
+	if (search) items = items.filter((p) => p.name.toLowerCase().includes(search) || p.description.toLowerCase().includes(search) || p.category.toLowerCase().includes(search) || Array.isArray(p.tags) && p.tags.some((t) => t.toLowerCase().includes(search)));
+	return [...items].sort((a, b) => {
+		switch (sort) {
+			case "popular":
+				if (b.claimCount !== a.claimCount) return b.claimCount - a.claimCount;
+				return Number(b.featured) - Number(a.featured);
+			case "newest": return (b.createdAt || "").localeCompare(a.createdAt || "");
+			case "rarity": return (RARITY_RANK[b.rarity] || 0) - (RARITY_RANK[a.rarity] || 0);
+			case "name": return a.name.localeCompare(b.name);
+			default:
+				if (a.featured !== b.featured) return a.featured ? -1 : 1;
+				return (RARITY_RANK[b.rarity] || 0) - (RARITY_RANK[a.rarity] || 0);
+		}
+	});
+}
 async function storeRequest(path, options = {}, user = null, apiToken = null) {
 	const headers = {
 		"Content-Type": "application/json",
@@ -826,7 +886,8 @@ async function storeRequest(path, options = {}, user = null, apiToken = null) {
 		if (!(res.headers.get("content-type") || "").includes("application/json")) return {
 			ok: false,
 			status: res.status,
-			error: "پاسخ نامعتبر از سرور فروشگاه دریافت شد."
+			code: "BACKEND_UNAVAILABLE",
+			error: "سرور بک‌اند فروشگاه روی این آدرس فعال نیست. برای ثبت مالکیت و همگام‌سازی انبار، آدرس سرور API را در VITE_API_BASE_URL تنظیم کنید."
 		};
 		const body = await res.json();
 		if (!res.ok) return {
@@ -838,27 +899,66 @@ async function storeRequest(path, options = {}, user = null, apiToken = null) {
 		return {
 			ok: true,
 			status: res.status,
-			data: body
+			data: body,
+			source: "api"
 		};
 	} catch {
 		return {
 			ok: false,
 			status: 0,
+			code: "BACKEND_UNAVAILABLE",
 			error: "اتصال به سرور فروشگاه برقرار نشد."
 		};
 	}
 }
 var storeApi = {
-	getCategories: () => storeRequest("/api/store/categories"),
-	getProducts: (params, user, apiToken) => {
+	getCategories: async () => {
+		const res = await storeRequest("/api/store/categories");
+		if (res.ok && Array.isArray(res.data)) return res;
+		if (res.code === "BACKEND_UNAVAILABLE") {
+			const fallback = await loadStaticCategories();
+			if (fallback) return {
+				ok: true,
+				status: 200,
+				data: fallback,
+				source: "static"
+			};
+		}
+		return res;
+	},
+	getProducts: async (params, user, apiToken) => {
 		const qs = new URLSearchParams();
 		if (params.category && params.category !== "all") qs.set("category", params.category);
 		if (params.search?.trim()) qs.set("search", params.search.trim());
 		if (params.rarity) qs.set("rarity", params.rarity);
 		if (params.sort) qs.set("sort", params.sort);
-		return storeRequest(`/api/store/products${qs.toString() ? `?${qs.toString()}` : ""}`, {}, user, apiToken);
+		const res = await storeRequest(`/api/store/products${qs.toString() ? `?${qs.toString()}` : ""}`, {}, user, apiToken);
+		if (res.ok && Array.isArray(res.data)) return res;
+		if (res.code === "BACKEND_UNAVAILABLE") {
+			const fallback = await loadStaticProducts();
+			if (fallback) return {
+				ok: true,
+				status: 200,
+				data: filterAndSortProducts(fallback, params),
+				source: "static"
+			};
+		}
+		return res;
 	},
-	getProduct: (id, user, apiToken) => storeRequest(`/api/store/products/${encodeURIComponent(id)}`, {}, user, apiToken),
+	getProduct: async (id, user, apiToken) => {
+		const res = await storeRequest(`/api/store/products/${encodeURIComponent(id)}`, {}, user, apiToken);
+		if (res.ok && res.data) return res;
+		if (res.code === "BACKEND_UNAVAILABLE") {
+			const match = (await loadStaticProducts())?.find((p) => p.id === id || p.slug === id);
+			if (match) return {
+				ok: true,
+				status: 200,
+				data: match,
+				source: "static"
+			};
+		}
+		return res;
+	},
 	claimProduct: (id, user, apiToken) => storeRequest(`/api/store/products/${encodeURIComponent(id)}/claim`, { method: "POST" }, user, apiToken),
 	getInventory: (user, apiToken) => storeRequest("/api/store/inventory", {}, user, apiToken),
 	equipItem: (productId, user, apiToken) => storeRequest(`/api/store/inventory/${encodeURIComponent(productId)}/equip`, { method: "POST" }, user, apiToken),
