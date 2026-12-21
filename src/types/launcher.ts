@@ -270,7 +270,8 @@ export type CosmeticGeometryKey =
   | 'other_slime'
   | 'other_raven'
   | 'other_orbs'
-  | 'custom_glb';
+  | 'custom_glb'
+  | 'custom_mcjson';
 
 export interface CosmeticItem {
   id: string;
@@ -287,7 +288,9 @@ export interface CosmeticItem {
   custom?: boolean;
   privateAsset?: boolean;
   modelDataUrl?: string;
-  modelFormat?: 'glb' | 'gltf';
+  modelUrl?: string;
+  modelFormat?: 'glb' | 'gltf' | 'mcjson';
+  modelTextures?: Partial<Record<'primary' | 'secondary' | 'metal' | 'glow' | 'lens', string>>;
   textureDataUrl?: string;
   defaultTransform: CosmeticTransform;
   tags: string[];

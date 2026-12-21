@@ -10,9 +10,10 @@ import {
   Box,
   Image as ImageIcon,
   Star,
+  RefreshCw,
 } from 'lucide-react';
 import type { AdminStoreStats, StoreCategoryId, StoreProduct, StoreRarity, WebUser } from '../types';
-import { RARITY_STYLE, storeApi } from '../storeApi';
+import { clearStaticStoreCache, RARITY_STYLE, storeApi } from '../storeApi';
 
 interface AdminStoreTabProps {
   currentUser: WebUser;
@@ -55,20 +56,22 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
   const [stats, setStats] = useState<AdminStoreStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState<'image' | 'model' | null>(null);
+  const [uploading, setUploading] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Form state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [category, setCategory] = useState<Exclude<StoreCategoryId, 'all'>>('hats');
+  const [category, setCategory] = useState<Exclude<StoreCategoryId, 'all'>>('wings');
   const [rarity, setRarity] = useState<StoreRarity>('EPIC');
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [modelUrl, setModelUrl] = useState('');
   const [modelFormat, setModelFormat] = useState<StoreProduct['modelFormat']>('procedural');
-  const [geometryKey, setGeometryKey] = useState('other_crystal');
-  const [attachment, setAttachment] = useState<StoreProduct['attachment']>('head');
+  const [syncingPack, setSyncingPack] = useState(false);
+  const [modelTextures, setModelTextures] = useState<Partial<Record<'primary' | 'secondary' | 'metal' | 'glow' | 'lens', string>>>({});
+  const [geometryKey, setGeometryKey] = useState('custom_mcjson');
+  const [attachment, setAttachment] = useState<StoreProduct['attachment']>('back');
   const [primaryColor, setPrimaryColor] = useState('#7C3AED');
   const [secondaryColor, setSecondaryColor] = useState('#1E1B2E');
   const [accentColor, setAccentColor] = useState('#E879F9');
@@ -95,14 +98,15 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
   const resetForm = () => {
     setEditingId(null);
     setName('');
-    setCategory('hats');
+    setCategory('wings');
     setRarity('EPIC');
     setDescription('');
     setImageUrl('');
     setModelUrl('');
     setModelFormat('procedural');
-    setGeometryKey('other_crystal');
-    setAttachment('head');
+    setModelTextures({});
+    setGeometryKey('custom_mcjson');
+    setAttachment('back');
     setPrimaryColor('#7C3AED');
     setSecondaryColor('#1E1B2E');
     setAccentColor('#E879F9');
@@ -121,6 +125,7 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
     setImageUrl(p.imageUrl);
     setModelUrl(p.modelUrl);
     setModelFormat(p.modelFormat);
+    setModelTextures(p.modelTextures || {});
     setGeometryKey(p.geometryKey);
     setAttachment(p.attachment);
     setPrimaryColor(p.primaryColor);
@@ -131,7 +136,10 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
     setEnabled(p.enabled);
   };
 
-  const handleAssetUpload = async (file: File | undefined, kind: 'image' | 'model') => {
+  const handleAssetUpload = async (
+    file: File | undefined,
+    kind: 'image' | 'model' | 'tex_primary' | 'tex_secondary' | 'tex_metal' | 'tex_glow' | 'tex_lens'
+  ) => {
     if (!file) return;
     setMsg(null);
     setUploading(kind);
@@ -145,10 +153,25 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
       if (res.ok && res.data?.url) {
         if (kind === 'image') {
           setImageUrl(res.data.url);
-        } else {
+        } else if (kind === 'model') {
           setModelUrl(res.data.url);
-          setModelFormat(res.data.format === 'gltf' ? 'gltf' : 'glb');
-          setGeometryKey('custom_glb');
+          if (res.data.format === 'mcjson' || file.name.toLowerCase().endsWith('.json')) {
+            setModelFormat('mcjson');
+            setGeometryKey('custom_mcjson');
+            if (!name.trim()) {
+              const pretty = file.name
+                .replace(/\.json$/i, '')
+                .replace(/[-_]+/g, ' ')
+                .replace(/\b\w/g, (ch) => ch.toUpperCase());
+              setName(pretty);
+            }
+          } else {
+            setModelFormat(res.data.format === 'gltf' ? 'gltf' : 'glb');
+            setGeometryKey('custom_glb');
+          }
+        } else {
+          const slot = kind.replace('tex_', '') as 'primary' | 'secondary' | 'metal' | 'glow' | 'lens';
+          setModelTextures((prev) => ({ ...prev, [slot]: res.data!.url }));
         }
         setMsg({ type: 'ok', text: `فایل ${file.name} با موفقیت آپلود و اعتبارسنجی شد.` });
       } else {
@@ -166,6 +189,13 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
     setMsg(null);
     setBusy(true);
     try {
+      const cleanedTextures = Object.fromEntries(
+        Object.entries(modelTextures).filter(([, v]) => typeof v === 'string' && v.trim())
+      ) as Partial<Record<'primary' | 'secondary' | 'metal' | 'glow' | 'lens', string>>;
+      const effectiveFormat: StoreProduct['modelFormat'] =
+        modelUrl.toLowerCase().endsWith('.json') && modelFormat === 'procedural'
+          ? 'mcjson'
+          : modelFormat;
       const payload: Partial<StoreProduct> = {
         name: name.trim(),
         category,
@@ -173,8 +203,11 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
         description: description.trim(),
         imageUrl: imageUrl.trim(),
         modelUrl: modelUrl.trim(),
-        modelFormat,
-        geometryKey: geometryKey.trim() || (modelUrl ? 'custom_glb' : 'other_crystal'),
+        modelFormat: effectiveFormat,
+        modelTextures: Object.keys(cleanedTextures).length > 0 ? cleanedTextures : undefined,
+        geometryKey:
+          geometryKey.trim() ||
+          (effectiveFormat === 'mcjson' ? 'custom_mcjson' : modelUrl ? 'custom_glb' : 'other_crystal'),
         attachment,
         primaryColor,
         secondaryColor,
@@ -208,6 +241,23 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
       setMsg({ type: 'err', text: res.error || 'تغییر وضعیت ناموفق بود.' });
     }
     setBusy(false);
+  };
+
+  const handleSyncPack = async () => {
+    setMsg(null);
+    setSyncingPack(true);
+    try {
+      const res = await storeApi.adminSyncPack(currentUser, apiToken);
+      if (res.ok && res.data) {
+        clearStaticStoreCache();
+        setMsg({ type: 'ok', text: res.data.message });
+        await loadAll();
+      } else {
+        setMsg({ type: 'err', text: res.error || 'خطا در همگام‌سازی پک کازمتیک.' });
+      }
+    } finally {
+      setSyncingPack(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -247,6 +297,25 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
           ))}
         </div>
       )}
+
+      {/* Local Cosmetics Pack Sync Bar */}
+      <div className="rounded-2xl border border-purple-500/25 bg-[#100E1B] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="text-xs font-bold text-purple-200">همگام‌سازی خودکار پک کازمتیک (public/cosmetics-pack)</div>
+          <p className="text-[11px] text-slate-400">
+            هر زمان فایل .json یا شنل .webp جدیدی به <span dir="ltr" className="font-mono text-purple-300">public/cosmetics-pack/assets/minecraft/</span> اضافه یا حذف کردید، این دکمه را بزنید.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={syncingPack || busy}
+          onClick={() => void handleSyncPack()}
+          className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/35 border border-purple-400/40 disabled:opacity-50 text-xs font-bold text-purple-100 cursor-pointer"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${syncingPack ? 'animate-spin' : ''}`} />
+          {syncingPack ? 'در حال اسکن...' : 'اسکن و همگام‌سازی پک'}
+        </button>
+      </div>
 
       {msg && (
         <div
@@ -344,9 +413,11 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
             </div>
           </div>
 
-          {/* 3D GLB/GLTF Upload */}
+          {/* 3D Minecraft JSON / GLB / GLTF Upload */}
           <div className="space-y-1.5">
-            <label className="text-[11px] text-slate-300 block">مدل سه‌بعدی (GLB / GLTF — اختیاری)</label>
+            <label className="text-[11px] text-slate-300 block">
+              مدل سه‌بعدی (JSON ماینکرفت / GLB / GLTF)
+            </label>
             <div className="flex items-center gap-2">
               <input
                 value={modelUrl}
@@ -355,18 +426,70 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
                 dir="ltr"
                 className={inputClass}
               />
-              <label className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-[11px] font-semibold text-purple-200 cursor-pointer">
+              <label className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-[11px] font-semibold text-purple-200 cursor-pointer whitespace-nowrap">
                 {uploading === 'model' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Box className="w-3.5 h-3.5" />}
-                GLB
+                آپلود مدل
                 <input
                   type="file"
-                  accept=".glb,.gltf"
+                  accept=".json,.glb,.gltf"
                   className="hidden"
-                  onChange={(e) => void handleAssetUpload(e.target.files?.[0], 'model')}
+                  onChange={(e) => {
+                    void handleAssetUpload(e.target.files?.[0], 'model');
+                    e.target.value = '';
+                  }}
                 />
               </label>
             </div>
           </div>
+
+          {/* 4-slot crisp 16x16 PNG texture uploader for Minecraft JSON models */}
+          {(modelFormat === 'mcjson' || modelUrl.toLowerCase().endsWith('.json')) && (
+            <div className="rounded-xl border border-purple-500/25 bg-[#0A0912] p-3 space-y-2">
+              <div className="text-[11px] font-semibold text-purple-200">
+                تکسچرهای مدل JSON (فایل‌های ۱۶×۱۶ PNG — اختیاری)
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { key: 'primary', label: 'Primary' },
+                    { key: 'secondary', label: 'Secondary' },
+                    { key: 'metal', label: 'Metal' },
+                    { key: 'glow', label: 'Glow' },
+                    { key: 'lens', label: 'Lens (عینک)' },
+                  ] as const
+                ).map((slot) => {
+                  const hasTex = Boolean(modelTextures[slot.key]);
+                  const isBusy = uploading === `tex_${slot.key}`;
+                  return (
+                    <label
+                      key={slot.key}
+                      className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-[11px] cursor-pointer transition-colors ${
+                        hasTex
+                          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                          : 'border-white/10 bg-[#111119] text-slate-300 hover:border-purple-500/40'
+                      }`}
+                    >
+                      <span className="truncate font-mono">{slot.label}</span>
+                      {isBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <span className="text-[10px] shrink-0">{hasTex ? 'ثبت شد' : 'PNG'}</span>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/png"
+                        className="hidden"
+                        onChange={(e) => {
+                          void handleAssetUpload(e.target.files?.[0], `tex_${slot.key}`);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <label className="space-y-1">
@@ -446,6 +569,14 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
 
           {loading ? (
             <div className="p-8 text-center text-xs text-slate-400">در حال بارگذاری...</div>
+          ) : products.length === 0 ? (
+            <div className="p-12 text-center space-y-2">
+              <Box className="w-8 h-8 text-purple-400/60 mx-auto" />
+              <div className="text-sm font-semibold text-white">هنوز محصولی اضافه نشده است</div>
+              <p className="text-xs text-slate-400">
+                اولین کاسمتیک خود (فایل .json ماینکرفت، GLB/GLTF یا تصویر PNG) را از فرم کنار آپلود کنید.
+              </p>
+            </div>
           ) : (
             <div className="divide-y divide-white/[0.07] max-h-[680px] overflow-y-auto">
               {products.map((p) => {

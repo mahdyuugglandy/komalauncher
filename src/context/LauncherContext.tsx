@@ -328,10 +328,27 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
   const [cosmeticProfile, setCosmeticProfile] = useState<CosmeticProfile>(() => {
     const existing = persisted?.cosmeticProfile as CosmeticProfile | undefined;
     if (existing && typeof existing === 'object' && existing.equipped) {
+      const assets = Array.isArray(existing.customAssets) ? existing.customAssets : [];
+      const assetIds = new Set(assets.map((a) => a.id));
+      const cleanEquipped: CosmeticProfile['equipped'] = {};
+      for (const [slot, item] of Object.entries(existing.equipped)) {
+        if (item && assetIds.has(item.itemId)) {
+          cleanEquipped[slot as keyof CosmeticProfile['equipped']] = item;
+        }
+      }
+      const cleanCapeId =
+        existing.capeId && (assetIds.has(existing.capeId) || Boolean(existing.capeTextureDataUrl))
+          ? existing.capeId
+          : null;
+      const cleanRecent = Array.isArray(existing.recentItemIds)
+        ? existing.recentItemIds.filter((id) => assetIds.has(id))
+        : [];
       return {
         ...existing,
-        customAssets: Array.isArray(existing.customAssets) ? existing.customAssets : [],
-        recentItemIds: Array.isArray(existing.recentItemIds) ? existing.recentItemIds : [],
+        capeId: cleanCapeId,
+        equipped: cleanEquipped,
+        customAssets: assets,
+        recentItemIds: cleanRecent,
         syncStatus: existing.syncStatus || 'local',
       };
     }
@@ -343,10 +360,10 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
       username: 'Player',
       selectedSkinId: defaultSkin?.id || '',
       skinModel: defaultSkin?.model || 'Classic',
-      capeId: 'cape-koma-void',
+      capeId: null,
       equipped: {},
       customAssets: [],
-      recentItemIds: ['cape-koma-void'],
+      recentItemIds: [],
       updatedAt: new Date().toISOString(),
       syncStatus: 'local',
     };

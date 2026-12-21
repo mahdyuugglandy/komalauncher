@@ -59,6 +59,11 @@ const RARITY_RANK: Record<StoreProduct['rarity'], number> = {
 let cachedStaticCategories: StoreCategory[] | null = null;
 let cachedStaticProducts: StoreProduct[] | null = null;
 
+export function clearStaticStoreCache(): void {
+  cachedStaticCategories = null;
+  cachedStaticProducts = null;
+}
+
 async function loadStaticCategories(): Promise<StoreCategory[] | null> {
   if (cachedStaticCategories) return cachedStaticCategories;
   try {
@@ -85,7 +90,7 @@ async function loadStaticProducts(): Promise<StoreProduct[] | null> {
     const ct = res.headers.get('content-type') || '';
     if (!ct.includes('json')) return null;
     const data = (await res.json()) as StoreProduct[];
-    if (Array.isArray(data) && data.length > 0) {
+    if (Array.isArray(data)) {
       cachedStaticProducts = data;
       return data;
     }
@@ -330,6 +335,19 @@ export const storeApi = {
     storeRequest<{ ok: boolean; url: string; fileName: string; kind: 'image' | 'model'; format: string }>(
       '/api/admin/store/upload',
       { method: 'POST', body: JSON.stringify(payload) },
+      user,
+      apiToken
+    ),
+
+  adminSyncPack: (user: WebUser | null, apiToken: string | null) =>
+    storeRequest<{
+      ok: boolean;
+      packFound: boolean;
+      message: string;
+      summary: { total: number; capes: number; models: number; disabled: number; added: number; updated: number; removed: number };
+    }>(
+      '/api/admin/store/sync-pack',
+      { method: 'POST' },
       user,
       apiToken
     ),

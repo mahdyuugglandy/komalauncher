@@ -453,13 +453,19 @@ export async function appwriteSaveStatus(status: SiteStatusConfig): Promise<Site
       APPWRITE_STATUS_DOC_ID,
       data
     );
-  } catch {
-    await databases.createDocument(
-      APPWRITE_DATABASE_ID,
-      APPWRITE_COLLECTIONS.status,
-      APPWRITE_STATUS_DOC_ID,
-      data
-    );
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? Number((err as { code: unknown }).code) : 0;
+    const msg = err instanceof Error ? err.message.toLowerCase() : '';
+    if (code === 404 || msg.includes('not found')) {
+      await databases.createDocument(
+        APPWRITE_DATABASE_ID,
+        APPWRITE_COLLECTIONS.status,
+        APPWRITE_STATUS_DOC_ID,
+        data
+      );
+    } else {
+      throw err;
+    }
   }
   return status;
 }
@@ -533,8 +539,14 @@ export async function appwriteSeedFromStatic(): Promise<{ releasesCount: number;
       };
       try {
         await databases.updateDocument(APPWRITE_DATABASE_ID, APPWRITE_COLLECTIONS.news, docId, data);
-      } catch {
-        await databases.createDocument(APPWRITE_DATABASE_ID, APPWRITE_COLLECTIONS.news, docId, data);
+      } catch (err) {
+        const code = typeof err === 'object' && err !== null && 'code' in err ? Number((err as { code: unknown }).code) : 0;
+        const msg = err instanceof Error ? err.message.toLowerCase() : '';
+        if (code === 404 || msg.includes('not found')) {
+          await databases.createDocument(APPWRITE_DATABASE_ID, APPWRITE_COLLECTIONS.news, docId, data);
+        } else {
+          throw err;
+        }
       }
       newsCount++;
     }

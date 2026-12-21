@@ -1,4 +1,4 @@
-import { $ as LoaderCircle, A as MeshBasicMaterial, C as DirectionalLight, Ct as require_react, F as PerspectiveCamera, G as Upload, H as require_jsx_runtime, I as PointLight, J as Shield, K as Trash2, L as RingGeometry, M as MeshStandardMaterial, N as NearestFilter, Q as Package, R as SRGBColorSpace, St as require_client, U as X, V as Vector3, W as User, X as Search, Y as ShieldCheck, Z as Plus, _ as Box3, _t as appwriteTeams, at as Cpu, b as Clock, bt as ID, ct as Box, d as GLTFLoader, et as Layers, f as OrbitControls, ft as APPWRITE_COLLECTIONS, gt as appwriteDatabases, h as AmbientLight, ht as appwriteAccount, i as disposeThreeObject, it as Crown, k as Mesh, lt as ArrowRight, m as WebGLRenderer, mt as APPWRITE_STATUS_DOC_ID, n as animateCosmeticGroup, nt as Glasses, ot as Copy, pt as APPWRITE_DATABASE_ID, q as Sparkles, r as buildThreeCosmeticGroup, rt as Download, st as Check, tt as Image, ut as createLucideIcon, v as BoxGeometry, vt as getFriendlyAppwriteError, w as Group, wt as __toESM, xt as Query, y as CanvasTexture, yt as isAppwriteConfigured, z as Scene } from "./src-CvEjhPXU.js";
+import { $ as Package, A as MeshBasicMaterial, B as TextureLoader, C as DirectionalLight, Ct as require_client, F as PerspectiveCamera, G as User, H as Vector3, I as PointLight, J as Sparkles, K as Upload, L as RingGeometry, M as MeshStandardMaterial, N as NearestFilter, O as MathUtils, Q as Plus, R as SRGBColorSpace, St as Query, Tt as __toESM, U as require_jsx_runtime, W as X, X as ShieldCheck, Y as Shield, Z as Search, _ as Box3, _t as appwriteDatabases, at as Crown, b as Clock, bt as isAppwriteConfigured, ct as Check, d as GLTFLoader, dt as createLucideIcon, et as LoaderCircle, f as OrbitControls, gt as appwriteAccount, h as AmbientLight, ht as APPWRITE_STATUS_DOC_ID, i as disposeThreeObject, it as Download, k as Mesh, lt as Box, m as WebGLRenderer, mt as APPWRITE_DATABASE_ID, n as animateCosmeticGroup, nt as Image, ot as Cpu, pt as APPWRITE_COLLECTIONS, q as Trash2, r as buildThreeCosmeticGroup, rt as Glasses, st as Copy, tt as Layers, ut as ArrowRight, v as BoxGeometry, vt as appwriteTeams, w as Group, wt as require_react, x as Color, xt as ID, y as CanvasTexture, yt as getFriendlyAppwriteError, z as Scene } from "./src-BaAg2pOO.js";
 // src/website/appwriteService.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_client = require_client();
@@ -841,7 +841,7 @@ async function loadStaticProducts() {
 		if (!res.ok) return null;
 		if (!(res.headers.get("content-type") || "").includes("json")) return null;
 		const data = await res.json();
-		if (Array.isArray(data) && data.length > 0) {
+		if (Array.isArray(data)) {
 			cachedStaticProducts = data;
 			return data;
 		}
@@ -1995,6 +1995,148 @@ function HomePage({ latestRelease, news, onNavigate }) {
 		]
 	});
 }
+// src/utils/mcJsonModel.ts
+var BOX_FACE_ORDER = [
+	"east",
+	"west",
+	"up",
+	"down",
+	"south",
+	"north"
+];
+function normalizeTexSlot(rawTex) {
+	if (!rawTex) return "primary";
+	const clean = rawTex.replace(/^#/, "").toLowerCase();
+	if (clean.includes("glow") || clean.includes("emissive")) return "glow";
+	if (clean.includes("metal") || clean.includes("trim") || clean.includes("steel")) return "metal";
+	if (clean.includes("secondary")) return "secondary";
+	return "primary";
+}
+function loadPixelTexture(url) {
+	return new Promise((resolve) => {
+		const loader = new TextureLoader();
+		loader.setCrossOrigin("anonymous");
+		loader.load(url, (tex) => {
+			tex.magFilter = NearestFilter;
+			tex.minFilter = NearestFilter;
+			tex.generateMipmaps = false;
+			tex.colorSpace = SRGBColorSpace;
+			tex.needsUpdate = true;
+			resolve(tex);
+		}, void 0, () => resolve(null));
+	});
+}
+/**
+* Fetches a Minecraft Java Edition JSON 3D item/cosmetic model and constructs a crisp
+* pixelated Three.js Group with arbitrary element bounds and pivot rotations.
+*/
+async function buildMcJsonModelGroup(modelUrl, options = {}) {
+	const res = await fetch(modelUrl, { cache: "no-store" });
+	if (!res.ok) throw new Error(`Failed to fetch Minecraft JSON model (${res.status})`);
+	const model = await res.json();
+	if (!model || !Array.isArray(model.elements) || model.elements.length === 0) throw new Error("Invalid Minecraft JSON model: missing elements");
+	const slotUrls = options.modelTextures || {};
+	const loadedTextures = {};
+	await Promise.all([
+		"primary",
+		"secondary",
+		"metal",
+		"glow"
+	].map(async (slot) => {
+		const url = slotUrls[slot];
+		if (!url) return;
+		const tex = await loadPixelTexture(url);
+		if (tex) loadedTextures[slot] = tex;
+	}));
+	const primaryColor = options.primaryColor || "#7C3AED";
+	const secondaryColor = options.secondaryColor || "#1E1B2E";
+	const accentColor = options.accentColor || "#E879F9";
+	const makeSlotMaterial = (slot) => {
+		const tex = loadedTextures[slot];
+		if (slot === "glow") return new MeshStandardMaterial({
+			color: tex ? "#ffffff" : accentColor,
+			map: tex || null,
+			emissive: new Color(tex ? "#ffffff" : accentColor),
+			emissiveMap: tex || null,
+			emissiveIntensity: tex ? .85 : 1.05,
+			roughness: .25,
+			metalness: .05,
+			transparent: Boolean(tex),
+			alphaTest: tex ? .1 : 0
+		});
+		if (slot === "metal") return new MeshStandardMaterial({
+			color: tex ? "#ffffff" : "#94A3B8",
+			map: tex || null,
+			roughness: .28,
+			metalness: .82,
+			transparent: Boolean(tex),
+			alphaTest: tex ? .1 : 0
+		});
+		if (slot === "secondary") return new MeshStandardMaterial({
+			color: tex ? "#ffffff" : secondaryColor,
+			map: tex || null,
+			roughness: .72,
+			metalness: .12,
+			transparent: Boolean(tex),
+			alphaTest: tex ? .1 : 0
+		});
+		return new MeshStandardMaterial({
+			color: tex ? "#ffffff" : primaryColor,
+			map: tex || null,
+			roughness: .65,
+			metalness: .18,
+			transparent: Boolean(tex),
+			alphaTest: tex ? .1 : 0
+		});
+	};
+	const materialCache = {
+		primary: makeSlotMaterial("primary"),
+		secondary: makeSlotMaterial("secondary"),
+		metal: makeSlotMaterial("metal"),
+		glow: makeSlotMaterial("glow")
+	};
+	const root = new Group();
+	root.name = model.credit || "mcjson_cosmetic";
+	for (const el of model.elements) {
+		if (!Array.isArray(el.from) || !Array.isArray(el.to)) continue;
+		const minX = Math.min(el.from[0], el.to[0]);
+		const maxX = Math.max(el.from[0], el.to[0]);
+		const minY = Math.min(el.from[1], el.to[1]);
+		const maxY = Math.max(el.from[1], el.to[1]);
+		const minZ = Math.min(el.from[2], el.to[2]);
+		const maxZ = Math.max(el.from[2], el.to[2]);
+		const sx = Math.max(.004, (maxX - minX) / 16);
+		const sy = Math.max(.004, (maxY - minY) / 16);
+		const sz = Math.max(.004, (maxZ - minZ) / 16);
+		const cx = (minX + maxX) / 32 - .5;
+		const cy = (minY + maxY) / 32 - .5;
+		const cz = (minZ + maxZ) / 32 - .5;
+		const geom = new BoxGeometry(sx, sy, sz);
+		const faces = el.faces || {};
+		const faceSlots = BOX_FACE_ORDER.map((dir) => normalizeTexSlot(faces[dir]?.texture));
+		const material = new Set(faceSlots).size === 1 ? materialCache[faceSlots[0]] : faceSlots.map((slot) => materialCache[slot]);
+		const mesh = new Mesh(geom, material);
+		mesh.name = el.name || "element";
+		if (el.rotation && Array.isArray(el.rotation.origin)) {
+			const px = el.rotation.origin[0] / 16 - .5;
+			const py = el.rotation.origin[1] / 16 - .5;
+			const pz = el.rotation.origin[2] / 16 - .5;
+			const pivot = new Group();
+			pivot.position.set(px, py, pz);
+			mesh.position.set(cx - px, cy - py, cz - pz);
+			pivot.add(mesh);
+			const rad = MathUtils.degToRad(el.rotation.angle || 0);
+			if (el.rotation.axis === "x") pivot.rotation.x = rad;
+			else if (el.rotation.axis === "y") pivot.rotation.y = rad;
+			else if (el.rotation.axis === "z") pivot.rotation.z = rad;
+			root.add(pivot);
+		} else {
+			mesh.position.set(cx, cy, cz);
+			root.add(mesh);
+		}
+	}
+	return root;
+}
 // src/website/components/StoreCosmeticPreview.tsx
 function getCategoryIcon(category) {
 	switch (category) {
@@ -2203,7 +2345,24 @@ function StoreCosmeticPreview({ product, interactive = false, className = "" }) 
 			activeModel = group;
 			holder.add(group);
 		};
-		if (product.modelUrl && (product.modelFormat === "glb" || product.modelFormat === "gltf")) new GLTFLoader().load(product.modelUrl, (gltf) => {
+		if (Boolean(product.modelUrl) && (product.modelFormat === "mcjson" || product.modelUrl.toLowerCase().endsWith(".json"))) buildMcJsonModelGroup(product.modelUrl, {
+			modelTextures: product.modelTextures,
+			primaryColor: product.primaryColor,
+			secondaryColor: product.secondaryColor,
+			accentColor: product.accentColor
+		}).then((group) => {
+			if (disposed) {
+				disposeThreeObject(group);
+				return;
+			}
+			activeModel = group;
+			fitAndCenter(activeModel, 2.15);
+			holder.add(activeModel);
+		}).catch(() => {
+			if (disposed) return;
+			loadProcedural();
+		});
+		else if (product.modelUrl && (product.modelFormat === "glb" || product.modelFormat === "gltf")) new GLTFLoader().load(product.modelUrl, (gltf) => {
 			if (disposed) return;
 			activeModel = gltf.scene;
 			fitAndCenter(activeModel, 2);
@@ -2872,7 +3031,20 @@ function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogi
 							loading ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 								className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5",
 								children: Array.from({ length: 8 }).map((_, idx) => /* @__PURE__ */ import_jsx_runtime.jsx("div", { className: "h-80 rounded-2xl border border-white/[0.06] bg-[#100E18] animate-pulse" }, idx))
-							}) : products.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							}) : products.length === 0 ? selectedCategory === "all" && !rarityFilter && !search.trim() ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "rounded-2xl border border-purple-500/20 bg-[#100E18] py-16 px-6 text-center space-y-2.5",
+								children: [
+									/* @__PURE__ */ import_jsx_runtime.jsx(Package, { className: "w-10 h-10 text-purple-400/70 mx-auto" }),
+									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "text-base font-bold text-white",
+										children: "هنوز کاسمتیکی در فروشگاه منتشر نشده است"
+									}),
+									/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+										className: "text-xs text-slate-400 max-w-md mx-auto leading-relaxed",
+										children: "همه آیتم‌های پیش‌فرض حذف شده‌اند. مدیر می‌تواند مدل‌های سه‌بعدی (JSON ماینکرفت، GLB/GLTF و تکسچرهای PNG) را از بخش «پنل مدیریت ← فروشگاه» آپلود کند."
+									})
+								]
+							}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "rounded-2xl border border-white/[0.08] bg-[#100E18] py-16 text-center space-y-2",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx("p", {
 									className: "text-sm font-semibold text-white",
@@ -4411,14 +4583,15 @@ function AdminStoreTab({ currentUser, apiToken }) {
 	const [msg, setMsg] = import_react.useState(null);
 	const [editingId, setEditingId] = import_react.useState(null);
 	const [name, setName] = import_react.useState("");
-	const [category, setCategory] = import_react.useState("hats");
+	const [category, setCategory] = import_react.useState("wings");
 	const [rarity, setRarity] = import_react.useState("EPIC");
 	const [description, setDescription] = import_react.useState("");
 	const [imageUrl, setImageUrl] = import_react.useState("");
 	const [modelUrl, setModelUrl] = import_react.useState("");
 	const [modelFormat, setModelFormat] = import_react.useState("procedural");
-	const [geometryKey, setGeometryKey] = import_react.useState("other_crystal");
-	const [attachment, setAttachment] = import_react.useState("head");
+	const [modelTextures, setModelTextures] = import_react.useState({});
+	const [geometryKey, setGeometryKey] = import_react.useState("custom_mcjson");
+	const [attachment, setAttachment] = import_react.useState("back");
 	const [primaryColor, setPrimaryColor] = import_react.useState("#7C3AED");
 	const [secondaryColor, setSecondaryColor] = import_react.useState("#1E1B2E");
 	const [accentColor, setAccentColor] = import_react.useState("#E879F9");
@@ -4442,14 +4615,15 @@ function AdminStoreTab({ currentUser, apiToken }) {
 	const resetForm = () => {
 		setEditingId(null);
 		setName("");
-		setCategory("hats");
+		setCategory("wings");
 		setRarity("EPIC");
 		setDescription("");
 		setImageUrl("");
 		setModelUrl("");
 		setModelFormat("procedural");
-		setGeometryKey("other_crystal");
-		setAttachment("head");
+		setModelTextures({});
+		setGeometryKey("custom_mcjson");
+		setAttachment("back");
 		setPrimaryColor("#7C3AED");
 		setSecondaryColor("#1E1B2E");
 		setAccentColor("#E879F9");
@@ -4467,6 +4641,7 @@ function AdminStoreTab({ currentUser, apiToken }) {
 		setImageUrl(p.imageUrl);
 		setModelUrl(p.modelUrl);
 		setModelFormat(p.modelFormat);
+		setModelTextures(p.modelTextures || {});
 		setGeometryKey(p.geometryKey);
 		setAttachment(p.attachment);
 		setPrimaryColor(p.primaryColor);
@@ -4489,10 +4664,25 @@ function AdminStoreTab({ currentUser, apiToken }) {
 			}, currentUser, apiToken);
 			if (res.ok && res.data?.url) {
 				if (kind === "image") setImageUrl(res.data.url);
-				else {
+				else if (kind === "model") {
 					setModelUrl(res.data.url);
-					setModelFormat(res.data.format === "gltf" ? "gltf" : "glb");
-					setGeometryKey("custom_glb");
+					if (res.data.format === "mcjson" || file.name.toLowerCase().endsWith(".json")) {
+						setModelFormat("mcjson");
+						setGeometryKey("custom_mcjson");
+						if (!name.trim()) {
+							const pretty = file.name.replace(/\.json$/i, "").replace(/[-_]+/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
+							setName(pretty);
+						}
+					} else {
+						setModelFormat(res.data.format === "gltf" ? "gltf" : "glb");
+						setGeometryKey("custom_glb");
+					}
+				} else {
+					const slot = kind.replace("tex_", "");
+					setModelTextures((prev) => ({
+						...prev,
+						[slot]: res.data.url
+					}));
 				}
 				setMsg({
 					type: "ok",
@@ -4516,6 +4706,8 @@ function AdminStoreTab({ currentUser, apiToken }) {
 		setMsg(null);
 		setBusy(true);
 		try {
+			const cleanedTextures = Object.fromEntries(Object.entries(modelTextures).filter(([, v]) => typeof v === "string" && v.trim()));
+			const effectiveFormat = modelUrl.toLowerCase().endsWith(".json") && modelFormat === "procedural" ? "mcjson" : modelFormat;
 			const payload = {
 				name: name.trim(),
 				category,
@@ -4523,8 +4715,9 @@ function AdminStoreTab({ currentUser, apiToken }) {
 				description: description.trim(),
 				imageUrl: imageUrl.trim(),
 				modelUrl: modelUrl.trim(),
-				modelFormat,
-				geometryKey: geometryKey.trim() || (modelUrl ? "custom_glb" : "other_crystal"),
+				modelFormat: effectiveFormat,
+				modelTextures: Object.keys(cleanedTextures).length > 0 ? cleanedTextures : void 0,
+				geometryKey: geometryKey.trim() || (effectiveFormat === "mcjson" ? "custom_mcjson" : modelUrl ? "custom_glb" : "other_crystal"),
 				attachment,
 				primaryColor,
 				secondaryColor,
@@ -4705,7 +4898,7 @@ function AdminStoreTab({ currentUser, apiToken }) {
 							className: "space-y-1.5",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx("label", {
 								className: "text-[11px] text-slate-300 block",
-								children: "مدل سه‌بعدی (GLB / GLTF — اختیاری)"
+								children: "مدل سه‌بعدی (JSON ماینکرفت / GLB / GLTF)"
 							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 								className: "flex items-center gap-2",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsx("input", {
@@ -4715,18 +4908,73 @@ function AdminStoreTab({ currentUser, apiToken }) {
 									dir: "ltr",
 									className: inputClass
 								}), /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
-									className: "shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-[11px] font-semibold text-purple-200 cursor-pointer",
+									className: "shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/20 text-[11px] font-semibold text-purple-200 cursor-pointer whitespace-nowrap",
 									children: [
 										uploading === "model" ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Box, { className: "w-3.5 h-3.5" }),
-										"GLB",
+										"آپلود مدل",
 										/* @__PURE__ */ import_jsx_runtime.jsx("input", {
 											type: "file",
-											accept: ".glb,.gltf",
+											accept: ".json,.glb,.gltf",
 											className: "hidden",
-											onChange: (e) => void handleAssetUpload(e.target.files?.[0], "model")
+											onChange: (e) => {
+												handleAssetUpload(e.target.files?.[0], "model");
+												e.target.value = "";
+											}
 										})
 									]
 								})]
+							})]
+						}),
+						(modelFormat === "mcjson" || modelUrl.toLowerCase().endsWith(".json")) && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-xl border border-purple-500/25 bg-[#0A0912] p-3 space-y-2",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-[11px] font-semibold text-purple-200",
+								children: "تکسچرهای مدل JSON (فایل‌های ۱۶×۱۶ PNG — اختیاری)"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "grid grid-cols-2 gap-2",
+								children: [
+									{
+										key: "primary",
+										label: "Primary"
+									},
+									{
+										key: "secondary",
+										label: "Secondary"
+									},
+									{
+										key: "metal",
+										label: "Metal"
+									},
+									{
+										key: "glow",
+										label: "Glow"
+									}
+								].map((slot) => {
+									const hasTex = Boolean(modelTextures[slot.key]);
+									const isBusy = uploading === `tex_${slot.key}`;
+									return /* @__PURE__ */ import_jsx_runtime.jsxs("label", {
+										className: `flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-[11px] cursor-pointer transition-colors ${hasTex ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200" : "border-white/10 bg-[#111119] text-slate-300 hover:border-purple-500/40"}`,
+										children: [
+											/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "truncate font-mono",
+												children: slot.label
+											}),
+											isBusy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin shrink-0" }) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+												className: "text-[10px] shrink-0",
+												children: hasTex ? "ثبت شد" : "PNG"
+											}),
+											/* @__PURE__ */ import_jsx_runtime.jsx("input", {
+												type: "file",
+												accept: "image/png",
+												className: "hidden",
+												onChange: (e) => {
+													handleAssetUpload(e.target.files?.[0], `tex_${slot.key}`);
+													e.target.value = "";
+												}
+											})
+										]
+									}, slot.key);
+								})
 							})]
 						}),
 						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -4844,6 +5092,19 @@ function AdminStoreTab({ currentUser, apiToken }) {
 					}), loading ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "p-8 text-center text-xs text-slate-400",
 						children: "در حال بارگذاری..."
+					}) : products.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "p-12 text-center space-y-2",
+						children: [
+							/* @__PURE__ */ import_jsx_runtime.jsx(Box, { className: "w-8 h-8 text-purple-400/60 mx-auto" }),
+							/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-sm font-semibold text-white",
+								children: "هنوز محصولی اضافه نشده است"
+							}),
+							/* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "text-xs text-slate-400",
+								children: "اولین کاسمتیک خود (فایل .json ماینکرفت، GLB/GLTF یا تصویر PNG) را از فرم کنار آپلود کنید."
+							})
+						]
 					}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "divide-y divide-white/[0.07] max-h-[680px] overflow-y-auto",
 						children: products.map((p) => {

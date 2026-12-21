@@ -58,6 +58,7 @@ export function StorePage({
 
   const [activeProduct, setActiveProduct] = useState<StoreProduct | null>(null);
   const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(48);
 
   const loadCategories = useCallback(async () => {
     const res = await storeApi.getCategories();
@@ -92,6 +93,7 @@ export function StorePage({
   }, [loadCategories]);
 
   useEffect(() => {
+    setVisibleCount(48);
     const timer = window.setTimeout(() => {
       void loadProducts();
     }, 150);
@@ -358,23 +360,34 @@ export function StorePage({
               ))}
             </div>
           ) : products.length === 0 ? (
-            <div className="rounded-2xl border border-white/[0.08] bg-[#100E18] py-16 text-center space-y-2">
-              <p className="text-sm font-semibold text-white">آیتمی با این فیلتر پیدا نشد</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCategory('all');
-                  setRarityFilter('');
-                  setSearch('');
-                }}
-                className="text-xs text-purple-400 hover:text-purple-300 cursor-pointer"
-              >
-                پاک کردن فیلترها
-              </button>
-            </div>
+            selectedCategory === 'all' && !rarityFilter && !search.trim() ? (
+              <div className="rounded-2xl border border-purple-500/20 bg-[#100E18] py-16 px-6 text-center space-y-2.5">
+                <Package className="w-10 h-10 text-purple-400/70 mx-auto" />
+                <p className="text-base font-bold text-white">هنوز کاسمتیکی در فروشگاه منتشر نشده است</p>
+                <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+                  همه آیتم‌های پیش‌فرض حذف شده‌اند. مدیر می‌تواند مدل‌های سه‌بعدی (JSON ماینکرفت، GLB/GLTF و تکسچرهای PNG) را از بخش «پنل مدیریت ← فروشگاه» آپلود کند.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#100E18] py-16 text-center space-y-2">
+                <p className="text-sm font-semibold text-white">آیتمی با این فیلتر پیدا نشد</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    setRarityFilter('');
+                    setSearch('');
+                  }}
+                  className="text-xs text-purple-400 hover:text-purple-300 cursor-pointer"
+                >
+                  پاک کردن فیلترها
+                </button>
+              </div>
+            )
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-              {products.map((product) => {
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {products.slice(0, visibleCount).map((product) => {
                 const rarity = RARITY_STYLE[product.rarity] || RARITY_STYLE.RARE;
                 const isOwned = Boolean(product.owned);
                 const isClaiming = claimingId === product.id;
@@ -464,6 +477,18 @@ export function StorePage({
                   </article>
                 );
               })}
+              </div>
+              {products.length > visibleCount && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + 48)}
+                    className="px-6 py-2.5 rounded-xl border border-purple-500/40 bg-purple-600/15 hover:bg-purple-600/25 text-xs font-bold text-purple-200 cursor-pointer transition-colors"
+                  >
+                    نمایش بیشتر ({products.length - visibleCount} آیتم باقی‌مانده)
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>

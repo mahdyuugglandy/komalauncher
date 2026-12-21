@@ -61,8 +61,11 @@ export function getFriendlyAppwriteError(error: unknown, fallback: string): stri
   if (lower.includes('not authorized') || lower.includes('unauthorized') || lower.includes('missing scope')) {
     return 'این حساب دسترسی مدیر ندارد. در Appwrite برچسب (Label) با نام admin یا عضویت تیم admins را برای حساب خود اضافه کن.';
   }
-  if (lower.includes('collection with the requested id could not be found')) {
-    return 'کالکشن مورد نظر در Appwrite هنوز ساخته نشده است. فایل راهنمای appwrite/SETUP-FA.md را دنبال کن.';
+  if (
+    lower.includes('collection with the requested id could not be found') ||
+    lower.includes('table with the requested id could not be found')
+  ) {
+    return 'جدول مورد نظر در Appwrite هنوز ساخته نشده است. فایل راهنمای appwrite/SETUP-FA.md را دنبال کن.';
   }
   if (lower.includes('database with the requested id could not be found')) {
     return `دیتابیس ${APPWRITE_DATABASE_ID} در Appwrite پیدا نشد.`;

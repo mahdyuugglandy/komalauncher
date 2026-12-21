@@ -192,7 +192,7 @@ export function ClothesView() {
   const [showUploadPanel, setShowUploadPanel] = useState(false);
   const [draftModelName, setDraftModelName] = useState('');
   const [draftModelDataUrl, setDraftModelDataUrl] = useState<string | null>(null);
-  const [draftModelFormat, setDraftModelFormat] = useState<'glb' | 'gltf'>('glb');
+  const [draftModelFormat, setDraftModelFormat] = useState<'glb' | 'gltf' | 'mcjson'>('glb');
   const [draftAttachment, setDraftAttachment] = useState<CosmeticAttachment>('head');
   const [draftTransform, setDraftTransform] = useState<CosmeticTransform>({ ...DEFAULT_TRANSFORM });
   const [draftError, setDraftError] = useState<string | null>(null);
@@ -261,7 +261,7 @@ export function ClothesView() {
       name: draftModelName.trim() || 'Draft 3D Model',
       category,
       description: 'Live unsaved preview',
-      geometryKey: 'custom_glb',
+      geometryKey: draftModelFormat === 'mcjson' ? 'custom_mcjson' : 'custom_glb',
       attachment: draftAttachment,
       primaryColor: '#A855F7',
       secondaryColor: '#5B21B6',
@@ -306,19 +306,25 @@ export function ClothesView() {
 
   const handleCapeUpload = (file: File | undefined) => {
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.png') && file.type !== 'image/png') {
-      notify('Invalid Cape File', 'Please upload a PNG cape texture.', 'error');
+    const lower = file.name.toLowerCase();
+    const isValidCape =
+      lower.endsWith('.png') ||
+      lower.endsWith('.webp') ||
+      file.type === 'image/png' ||
+      file.type === 'image/webp';
+    if (!isValidCape) {
+      notify('Invalid Cape File', 'Please upload a PNG or WEBP cape texture.', 'error');
       return;
     }
     if (file.size > MAX_TEXTURE_BYTES) {
-      notify('File Too Large', 'Cape PNG must be under 2 MB.', 'error');
+      notify('File Too Large', 'Cape image must be under 2 MB.', 'error');
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result || '');
       setCustomCapeTexture(dataUrl);
-      notify('Custom Cape Applied', 'Loaded private PNG cape onto your 3D character.', 'success');
+      notify('Custom Cape Applied', 'Loaded private cape texture onto your 3D character.', 'success');
     };
     reader.readAsDataURL(file);
   };
@@ -327,20 +333,24 @@ export function ClothesView() {
     setDraftError(null);
     if (!file) return;
     const lower = file.name.toLowerCase();
-    if (!lower.endsWith('.glb') && !lower.endsWith('.gltf')) {
-      setDraftError('Only .glb and self-contained .gltf 3D models are supported.');
+    if (!lower.endsWith('.glb') && !lower.endsWith('.gltf') && !lower.endsWith('.json')) {
+      setDraftError('Only .glb, self-contained .gltf, and Minecraft .json 3D models are supported.');
       return;
     }
     if (file.size > MAX_MODEL_BYTES) {
       setDraftError(`File size ${(file.size / 1024 / 1024).toFixed(1)} MB exceeds the 4.0 MB limit.`);
       return;
     }
-    const fmt: 'glb' | 'gltf' = lower.endsWith('.glb') ? 'glb' : 'gltf';
+    const fmt: 'glb' | 'gltf' | 'mcjson' = lower.endsWith('.json')
+      ? 'mcjson'
+      : lower.endsWith('.glb')
+        ? 'glb'
+        : 'gltf';
     const reader = new FileReader();
     reader.onload = () => {
       setDraftModelDataUrl(String(reader.result || ''));
       setDraftModelFormat(fmt);
-      setDraftModelName((prev) => prev || file.name.replace(/\.(glb|gltf)$/i, ''));
+      setDraftModelName((prev) => prev || file.name.replace(/\.(glb|gltf|json)$/i, ''));
       setShowUploadPanel(true);
     };
     reader.readAsDataURL(file);
@@ -352,7 +362,7 @@ export function ClothesView() {
       name: draftModelName.trim() || 'Private 3D Cosmetic',
       category,
       description: `Private uploaded ${draftModelFormat.toUpperCase()} model (not shared publicly).`,
-      geometryKey: 'custom_glb',
+      geometryKey: draftModelFormat === 'mcjson' ? 'custom_mcjson' : 'custom_glb',
       attachment: draftAttachment,
       primaryColor: '#A855F7',
       secondaryColor: '#5B21B6',
@@ -426,7 +436,7 @@ export function ClothesView() {
       <input
         ref={capeInputRef}
         type="file"
-        accept=".png,image/png"
+        accept=".png,.webp,image/png,image/webp"
         className="hidden"
         onChange={(e) => {
           handleCapeUpload(e.target.files?.[0]);
@@ -436,7 +446,7 @@ export function ClothesView() {
       <input
         ref={modelInputRef}
         type="file"
-        accept=".glb,.gltf"
+        accept=".glb,.gltf,.json"
         className="hidden"
         onChange={(e) => {
           handleModelFileSelect(e.target.files?.[0]);
@@ -688,45 +698,27 @@ export function ClothesView() {
             </>
           ) : (
             <>
-              {/* Category Upload Action */}
-              {category === 'capes' ? (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => capeInputRef.current?.click()}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/[0.05] hover:bg-purple-600/20 border border-dashed border-purple-400/45 text-xs font-semibold text-purple-200 transition-colors cursor-pointer"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    {isFa ? 'آپلود شنل اختصاصی PNG' : 'Upload Custom Cape PNG'}
-                  </button>
-                  {cosmeticProfile.capeTextureDataUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setCustomCapeTexture(null)}
-                      className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-[11px] text-red-300 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                      {isFa ? 'حذف تکسچر شنل سفارشی' : 'Remove Custom Cape PNG'}
-                    </button>
-                  )}
+              {/* Store-Only Ownership Notice (no local bypass or default unlocks) */}
+              <div className="rounded-xl border border-purple-500/30 bg-purple-950/25 p-3.5 space-y-2.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-purple-200">
+                  <Lock className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                  <span>{isFa ? 'فقط از طریق KOMA Store' : 'KOMA Store Only'}</span>
                 </div>
-              ) : (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => modelInputRef.current?.click()}
-                    className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-white/[0.04] hover:bg-purple-600/20 border border-dashed border-purple-400/45 text-xs font-semibold text-purple-200 transition-colors cursor-pointer"
-                  >
-                    <Box className="w-3.5 h-3.5" />
-                    {isFa ? 'وارد کردن مدل سه‌بعدی GLB / glTF' : 'Import 3D Model (.glb / .gltf)'}
-                  </button>
-                  {draftError && (
-                    <div className="px-2.5 py-2 rounded-lg bg-red-950/60 border border-red-500/40 text-[11px] text-red-200">
-                      {draftError}
-                    </div>
-                  )}
-                </div>
-              )}
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  {isFa
+                    ? 'کاسمتیک‌ها به‌صورت پیش‌فرض فعال نیستند. برای افزودن آیتم به حساب خود، ابتدا آن را از KOMA Store در وب‌سایت دریافت کنید و سپس روی دکمه همگام‌سازی Store بزنید.'
+                    : 'Cosmetics are not unlocked by default. Claim or purchase items on KOMA Store on the website, then click Sync Store to equip them here.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={syncingStore}
+                  onClick={() => void handleSyncFromStore()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-purple-600/25 hover:bg-purple-600/40 border border-purple-400/40 text-[11px] font-semibold text-purple-100 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncingStore ? 'animate-spin' : ''}`} />
+                  {isFa ? 'همگام‌سازی آیتم‌های خریداری‌شده' : 'Sync Owned Store Items'}
+                </button>
+              </div>
 
               {/* Staged Custom GLB/glTF Preview & Save Form */}
               {showUploadPanel && draftModelDataUrl && category !== 'capes' && (
@@ -1023,24 +1015,26 @@ export function ClothesView() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-xs font-bold text-white whitespace-nowrap">
-              {isFa ? 'مجموعه آیتم‌ها' : 'Owned Cosmetics'}
+              {isFa ? 'آیتم‌های خریداری‌شده' : 'Owned Cosmetics'}
             </span>
-            <div className="flex items-center gap-1">
-              {(['all', 'builtin', 'custom'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setFilterMode(mode)}
-                  className={`px-2 py-0.5 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer ${
-                    filterMode === mode
-                      ? 'bg-purple-600/35 text-purple-200 border border-purple-400/40'
-                      : 'text-slate-400 hover:text-white border border-transparent hover:bg-white/[0.05]'
-                  }`}
-                >
-                  {mode === 'all' ? (isFa ? 'همه' : 'All') : mode === 'builtin' ? (isFa ? 'آماده' : 'Built-in') : (isFa ? 'شخصی' : 'Private')}
-                </button>
-              ))}
-            </div>
+            {category === 'skin' && (
+              <div className="flex items-center gap-1">
+                {(['all', 'custom'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setFilterMode(mode)}
+                    className={`px-2 py-0.5 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer ${
+                      filterMode === mode
+                        ? 'bg-purple-600/35 text-purple-200 border border-purple-400/40'
+                        : 'text-slate-400 hover:text-white border border-transparent hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    {mode === 'all' ? (isFa ? 'همه' : 'All') : (isFa ? 'آپلودی' : 'Uploaded')}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Recently Used Quick Strip */}
             {recentlyUsedItems.length > 0 && (
@@ -1150,8 +1144,18 @@ export function ClothesView() {
               ))
             )
           ) : categoryItems.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center text-xs text-slate-500">
-              No items found in this category.
+            <div className="flex-1 flex flex-col items-center justify-center gap-1 text-center px-4">
+              <div className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-purple-400" />
+                {isFa
+                  ? 'هنوز آیتمی در این دسته خریداری/دریافت نشده است'
+                  : 'No owned cosmetics in this category yet'}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {isFa
+                  ? 'برای دریافت به KOMA Store در وب‌سایت مراجعه کرده و سپس Sync Store را بزنید.'
+                  : 'Claim or purchase cosmetics from KOMA Store on the website, then click Sync Store.'}
+              </div>
             </div>
           ) : (
             categoryItems.map((item) => {

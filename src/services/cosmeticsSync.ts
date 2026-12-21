@@ -15,9 +15,73 @@ export interface CosmeticSyncResult {
   error?: string;
 }
 
+function getAppwriteErrorInfo(err: unknown): { code: number; message: string; lower: string } {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? Number((err as { code: unknown }).code) || 0
+      : 0;
+  const message =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'object' && err !== null && 'message' in err
+        ? String((err as { message: unknown }).message)
+        : String(err);
+  return { code, message, lower: message.toLowerCase() };
+}
+
+function isNotFoundError(err: unknown): boolean {
+  const { code, lower } = getAppwriteErrorInfo(err);
+  return (
+    code === 404 ||
+    lower.includes('could not be found') ||
+    lower.includes('not found')
+  );
+}
+
+function isMissingTableError(err: unknown): boolean {
+  const { lower } = getAppwriteErrorInfo(err);
+  return (
+    (lower.includes('collection') || lower.includes('table')) &&
+    lower.includes('could not be found')
+  );
+}
+
+function isUnauthorizedError(err: unknown): boolean {
+  const { code, lower } = getAppwriteErrorInfo(err);
+  return (
+    code === 401 ||
+    code === 403 ||
+    lower.includes('not authorized') ||
+    lower.includes('unauthorized') ||
+    lower.includes('missing scope')
+  );
+}
+
+function formatSyncError(err: unknown): { status: 'local' | 'offline'; error: string } {
+  if (isMissingTableError(err)) {
+    return {
+      status: 'local',
+      error: 'جدول cosmetics_profiles در Appwrite ساخته نشده است؛ پروفایل به صورت محلی ذخیره شد.',
+    };
+  }
+  if (isUnauthorizedError(err)) {
+    return {
+      status: 'local',
+      error:
+        'دسترسی نوشتن به جدول cosmetics_profiles در Appwrite بسته است. در کنسول Appwrite ← جدول cosmetics_profiles ← تب Security تیک Create و Update را برای نقش Users (یا Any) بزنید و Update را فشار دهید.',
+    };
+  }
+  const { message } = getAppwriteErrorInfo(err);
+  return {
+    status: 'offline',
+    error: message || 'عدم دسترسی به Appwrite — پروفایل روی سیستم ذخیره شد.',
+  };
+}
+
 /**
- * Strips private local custom asset blobs (GLB/glTF data URLs & private PNG data URLs)
- * before uploading to Appwrite so private user uploads never become public assets.
+ * Strips private local custom asset blobs (GLB/glTF/JSON data URLs & private PNG/WEBP data URLs)
+ * before uploading to Appwrite so private user uploads never become public assets, and guarantees
+ * `equippedJson` fits within the 4096-character column limit.
  */
 function buildCloudSafePayload(profile: CosmeticProfile): Record<string, unknown> {
   const safeEquipped = Object.fromEntries(
@@ -28,15 +92,35 @@ function buildCloudSafePayload(profile: CosmeticProfile): Record<string, unknown
     })
   );
 
+  let equippedJson = JSON.stringify(safeEquipped);
+  if (equippedJson.length > 4096) {
+    // Strip verbose color fields if needed to stay safely inside the 4096-char column
+    const compact = Object.fromEntries(
+      Object.entries(safeEquipped).map(([slot, eq]) => [
+        slot,
+        {
+          itemId: eq?.itemId,
+          category: eq?.category,
+          attachment: eq?.attachment,
+          transform: eq?.transform,
+        },
+      ])
+    );
+    equippedJson = JSON.stringify(compact);
+    if (equippedJson.length > 4096) {
+      equippedJson = '{}';
+    }
+  }
+
   return {
-    playerUuid: profile.playerUuid.toLowerCase(),
-    username: profile.username,
-    selectedSkinId: profile.selectedSkinId,
-    skinModel: profile.skinModel,
-    capeId: profile.capeId || '',
-    capeColor: profile.capeColor || '',
-    equippedJson: JSON.stringify(safeEquipped),
-    updatedAt: profile.updatedAt,
+    playerUuid: profile.playerUuid.toLowerCase().slice(0, 64),
+    username: (profile.username || '').slice(0, 64),
+    selectedSkinId: (profile.selectedSkinId || '').slice(0, 128),
+    skinModel: profile.skinModel === 'Slim' ? 'Slim' : 'Classic',
+    capeId: (profile.capeId || '').slice(0, 128),
+    capeColor: (profile.capeColor || '').slice(0, 16),
+    equippedJson,
+    updatedAt: (profile.updatedAt || new Date().toISOString()).slice(0, 64),
   };
 }
 
@@ -84,14 +168,11 @@ export async function fetchCloudCosmeticProfile(playerUuid: string): Promise<Cos
       },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    const missingCollection = message.toLowerCase().includes('could not be found');
+    const formatted = formatSyncError(err);
     return {
       ok: false,
-      status: missingCollection ? 'local' : 'offline',
-      error: missingCollection
-        ? 'جدول cosmetics_profiles هنوز در Appwrite ساخته نشده (فقط ذخیره محلی فعال است).'
-        : 'عدم دسترسی به Appwrite — پروفایل روی سیستم ذخیره شد.',
+      status: formatted.status,
+      error: formatted.error,
     };
   }
 }
@@ -99,7 +180,7 @@ export async function fetchCloudCosmeticProfile(playerUuid: string): Promise<Cos
 /**
  * Saves the cosmetic profile keyed by deterministic Minecraft player UUID
  * into the existing Appwrite project (no second auth system).
- * Uses sanitized UUID as document ID for instant lookup by the 1.8.9 Forge mod.
+ * Uses sanitized UUID as document/row ID for instant lookup by the 1.8.9 Forge mod.
  */
 export async function syncCosmeticProfileToCloud(profile: CosmeticProfile): Promise<CosmeticSyncResult> {
   if (!isAppwriteConfigured() || !appwriteDatabases || !profile.playerUuid) {
@@ -115,33 +196,26 @@ export async function syncCosmeticProfileToCloud(profile: CosmeticProfile): Prom
     await appwriteDatabases.updateDocument(APPWRITE_DATABASE_ID, COSMETICS_COLLECTION_ID, docId, data);
     return { ok: true, status: 'synced' };
   } catch (updateErr) {
-    const msg = updateErr instanceof Error ? updateErr.message : String(updateErr);
-    if (msg.toLowerCase().includes('document with the requested id could not be found')) {
+    // Handles both legacy Databases ("document with the requested id could not be found")
+    // and newer TablesDB ("row with the requested id could not be found") + HTTP 404.
+    if (isNotFoundError(updateErr) && !isMissingTableError(updateErr)) {
       try {
         await appwriteDatabases.createDocument(APPWRITE_DATABASE_ID, COSMETICS_COLLECTION_ID, docId, data);
         return { ok: true, status: 'synced' };
       } catch (createErr) {
-        const createMsg = createErr instanceof Error ? createErr.message : String(createErr);
-        const missingCol = createMsg.toLowerCase().includes('could not be found');
+        const formatted = formatSyncError(createErr);
         return {
           ok: false,
-          status: missingCol ? 'local' : 'offline',
-          error: missingCol
-            ? 'جدول cosmetics_profiles در Appwrite ساخته نشده است؛ پروفایل به صورت محلی ذخیره شد.'
-            : createMsg,
+          status: formatted.status,
+          error: formatted.error,
         };
       }
     }
-    const missingCol = msg.toLowerCase().includes('could not be found');
-    const unauthorized = msg.toLowerCase().includes('not authorized') || msg.toLowerCase().includes('unauthorized');
+    const formatted = formatSyncError(updateErr);
     return {
       ok: false,
-      status: missingCol || unauthorized ? 'local' : 'offline',
-      error: missingCol
-        ? 'جدول cosmetics_profiles در Appwrite ساخته نشده است؛ پروفایل به صورت محلی ذخیره شد.'
-        : unauthorized
-          ? 'برای همگام‌سازی ابری، سطح دسترسی جدول cosmetics_profiles را طبق راهنمای Appwrite تنظیم کنید.'
-          : msg,
+      status: formatted.status,
+      error: formatted.error,
     };
   }
 }
@@ -165,6 +239,7 @@ export interface ServerCosmeticsSyncResponse {
       geometryKey: string;
       modelUrl?: string;
       modelFormat?: string;
+      modelTextures?: Partial<Record<'primary' | 'secondary' | 'metal' | 'glow' | 'lens', string>>;
       attachment: string;
       primaryColor: string;
       secondaryColor: string;

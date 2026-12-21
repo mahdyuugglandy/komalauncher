@@ -2010,6 +2010,10 @@
     background-color: oklab(14.1628% .00782235 -.0159688 / .85);
   }
 
+  .bg-\[\#0A0912\] {
+    background-color: #0a0912;
+  }
+
   .bg-\[\#0B0A12\] {
     background-color: #0b0a12;
   }
@@ -2519,6 +2523,16 @@
   @supports (color: color-mix(in lab, red, red)) {
     .bg-purple-600\/35 {
       background-color: color-mix(in oklab, var(--color-purple-600) 35%, transparent);
+    }
+  }
+
+  .bg-purple-950\/25 {
+    background-color: #3c036640;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .bg-purple-950\/25 {
+      background-color: color-mix(in oklab, var(--color-purple-950) 25%, transparent);
     }
   }
 
@@ -3409,6 +3423,16 @@
     color: var(--color-purple-400);
   }
 
+  .text-purple-400\/60 {
+    color: #c07eff99;
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .text-purple-400\/60 {
+      color: color-mix(in oklab, var(--color-purple-400) 60%, transparent);
+    }
+  }
+
   .text-purple-400\/70 {
     color: #c07effb3;
   }
@@ -4092,6 +4116,16 @@
     @supports (color: color-mix(in lab, red, red)) {
       .hover\:bg-purple-600\/35:hover {
         background-color: color-mix(in oklab, var(--color-purple-600) 35%, transparent);
+      }
+    }
+
+    .hover\:bg-purple-600\/40:hover {
+      background-color: #9810fa66;
+    }
+
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-purple-600\/40:hover {
+        background-color: color-mix(in oklab, var(--color-purple-600) 40%, transparent);
       }
     }
 

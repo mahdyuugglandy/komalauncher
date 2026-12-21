@@ -84,7 +84,8 @@ export interface StoreProduct {
   imageUrl: string;
   galleryImages: string[];
   modelUrl: string;
-  modelFormat: 'procedural' | 'glb' | 'gltf' | 'texture';
+  modelFormat: 'procedural' | 'glb' | 'gltf' | 'mcjson' | 'texture';
+  modelTextures?: Partial<Record<'primary' | 'secondary' | 'metal' | 'glow' | 'lens', string>>;
   geometryKey: string;
   attachment: 'head' | 'face' | 'body' | 'back' | 'rightShoulder' | 'leftShoulder' | 'world';
   primaryColor: string;
@@ -117,7 +118,8 @@ export interface InventoryItem {
   description: string;
   imageUrl: string;
   modelUrl: string;
-  modelFormat: 'procedural' | 'glb' | 'gltf' | 'texture';
+  modelFormat: 'procedural' | 'glb' | 'gltf' | 'mcjson' | 'texture';
+  modelTextures?: Partial<Record<'primary' | 'secondary' | 'metal' | 'glow' | 'lens', string>>;
   geometryKey: string;
   attachment: 'head' | 'face' | 'body' | 'back' | 'rightShoulder' | 'leftShoulder' | 'world';
   primaryColor: string;

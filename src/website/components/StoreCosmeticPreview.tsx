@@ -8,6 +8,7 @@ import {
   buildThreeCosmeticGroup,
   disposeThreeObject,
 } from '../../components/clothes/proceduralCosmetics';
+import { buildMcJsonModelGroup } from '../../utils/mcJsonModel';
 import type { CosmeticGeometryKey, CosmeticItem } from '../../types/launcher';
 import type { StoreProduct } from '../types';
 
@@ -20,6 +21,7 @@ interface StoreCosmeticPreviewProps {
     | 'geometryKey'
     | 'modelUrl'
     | 'modelFormat'
+    | 'modelTextures'
     | 'imageUrl'
     | 'attachment'
     | 'primaryColor'
@@ -100,7 +102,12 @@ function buildMiniSkinPreview(primary: string, secondary: string, accent: string
   return group;
 }
 
-function buildMiniCapePreview(primary: string, secondary: string, accent: string): THREE.Group {
+function buildMiniCapePreview(
+  primary: string,
+  secondary: string,
+  accent: string,
+  textureUrl?: string
+): THREE.Group {
   const group = new THREE.Group();
   const canvas = document.createElement('canvas');
   canvas.width = 64;
@@ -128,14 +135,39 @@ function buildMiniCapePreview(primary: string, secondary: string, accent: string
     ctx.closePath();
     ctx.fill();
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const fallbackTex = new THREE.CanvasTexture(canvas);
+  fallbackTex.magFilter = THREE.NearestFilter;
+  fallbackTex.minFilter = THREE.NearestFilter;
+  fallbackTex.colorSpace = THREE.SRGBColorSpace;
+
+  const frontMat = new THREE.MeshStandardMaterial({
+    map: fallbackTex,
+    roughness: 0.7,
+    metalness: 0.08,
+  });
+  const sideMat = new THREE.MeshStandardMaterial({
+    color: secondary || primary,
+    roughness: 0.78,
+    metalness: 0.08,
+  });
+
+  if (textureUrl) {
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin('anonymous');
+    loader.load(textureUrl, (loaded) => {
+      loaded.magFilter = THREE.NearestFilter;
+      loaded.minFilter = THREE.LinearFilter;
+      loaded.colorSpace = THREE.SRGBColorSpace;
+      loaded.needsUpdate = true;
+      frontMat.map = loaded;
+      frontMat.needsUpdate = true;
+      fallbackTex.dispose();
+    });
+  }
 
   const cape = new THREE.Mesh(
     new THREE.BoxGeometry(1.0, 1.6, 0.08),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.08 })
+    [sideMat, sideMat, sideMat, sideMat, frontMat, frontMat]
   );
   cape.rotation.x = 0.14;
   group.add(cape);
@@ -242,7 +274,12 @@ export function StoreCosmeticPreview({
       if (product.category === 'skins' || product.geometryKey === 'skin_preset') {
         group = buildMiniSkinPreview(product.primaryColor, product.secondaryColor, product.accentColor);
       } else if (product.category === 'capes') {
-        group = buildMiniCapePreview(product.primaryColor, product.secondaryColor, product.accentColor);
+        group = buildMiniCapePreview(
+          product.primaryColor,
+          product.secondaryColor,
+          product.accentColor,
+          product.imageUrl || undefined
+        );
       } else {
         const fakeItem: CosmeticItem = {
           id: product.id,
@@ -276,7 +313,34 @@ export function StoreCosmeticPreview({
       holder.add(group);
     };
 
-    if (product.modelUrl && (product.modelFormat === 'glb' || product.modelFormat === 'gltf')) {
+    const isMcJson =
+      Boolean(product.modelUrl) &&
+      (product.modelFormat === 'mcjson' || product.modelUrl.toLowerCase().endsWith('.json'));
+
+    if (product.category === 'capes' && product.imageUrl) {
+      // Show the actual .webp/.png cape texture crisply on the 3D cape slab
+      loadProcedural();
+    } else if (isMcJson) {
+      buildMcJsonModelGroup(product.modelUrl, {
+        modelTextures: product.modelTextures,
+        primaryColor: product.primaryColor,
+        secondaryColor: product.secondaryColor,
+        accentColor: product.accentColor,
+      })
+        .then((group) => {
+          if (disposed) {
+            disposeThreeObject(group);
+            return;
+          }
+          activeModel = group;
+          fitAndCenter(activeModel, 2.15);
+          holder.add(activeModel);
+        })
+        .catch(() => {
+          if (disposed) return;
+          loadProcedural();
+        });
+    } else if (product.modelUrl && (product.modelFormat === 'glb' || product.modelFormat === 'gltf')) {
       const loader = new GLTFLoader();
       loader.load(
         product.modelUrl,
@@ -335,12 +399,21 @@ export function StoreCosmeticPreview({
   const Icon = getCategoryIcon(product.category);
 
   if (showStaticImage) {
+    const isCape = product.category === 'capes';
     return (
-      <div className={`relative overflow-hidden bg-[#0D0B14] ${className}`}>
+      <div
+        className={`relative overflow-hidden flex items-center justify-center ${className}`}
+        style={{
+          background: isCape
+            ? `radial-gradient(circle at 50% 45%, ${product.secondaryColor}99 0%, ${product.primaryColor}40 42%, #09090D 85%)`
+            : '#0D0B14',
+        }}
+      >
         <img
           src={product.imageUrl}
           alt={product.name}
-          className="w-full h-full object-cover"
+          loading="lazy"
+          className={isCape ? 'w-full h-full object-contain p-3 [image-rendering:pixelated]' : 'w-full h-full object-cover'}
           referrerPolicy="no-referrer"
         />
       </div>

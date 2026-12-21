@@ -16,6 +16,7 @@ import {
   type StoreRarity,
 } from './server/storeSchema.ts';
 import { verifyAppwriteJwt, type VerifiedActor } from './server/appwriteVerify.ts';
+import { scanCosmeticsPack } from './scripts/scan-cosmetics-pack.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1050,11 +1051,74 @@ const VALID_ATTACHMENTS = new Set<StoreProductRecord['attachment']>([
   'leftShoulder',
   'world',
 ]);
-const VALID_MODEL_FORMATS = new Set<StoreProductRecord['modelFormat']>(['procedural', 'glb', 'gltf', 'texture']);
+const VALID_MODEL_FORMATS = new Set<StoreProductRecord['modelFormat']>(['procedural', 'glb', 'gltf', 'mcjson', 'texture']);
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
-const SAFE_ASSET_NAME_RE = /^[a-z0-9][a-z0-9_-]{4,80}\.(png|jpg|jpeg|webp|glb|gltf)$/i;
+const SAFE_ASSET_NAME_RE = /^[a-z0-9][a-z0-9_-]{4,80}\.(png|jpg|jpeg|webp|glb|gltf|json)$/i;
 const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024;
 const MAX_MODEL_UPLOAD_BYTES = 8 * 1024 * 1024;
+const MAX_MCJSON_UPLOAD_BYTES = 2 * 1024 * 1024;
+const MODEL_TEXTURE_SLOTS = ['primary', 'secondary', 'metal', 'glow', 'lens'] as const;
+
+function sanitizeModelTextures(raw: unknown): StoreProductRecord['modelTextures'] | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const input = raw as Record<string, unknown>;
+  const out: Partial<Record<'primary' | 'secondary' | 'metal' | 'glow' | 'lens', string>> = {};
+  let hasAny = false;
+  for (const key of MODEL_TEXTURE_SLOTS) {
+    const clean = safeUrl(input[key]);
+    if (clean) {
+      out[key] = clean;
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : undefined;
+}
+
+function isFiniteTuple3(val: unknown, min: number, max: number): val is [number, number, number] {
+  return (
+    Array.isArray(val) &&
+    val.length === 3 &&
+    val.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max)
+  );
+}
+
+function validateMinecraftJsonModel(parsed: unknown): string | null {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return 'فایل JSON مدل باید یک آبجکت معتبر باشد.';
+  }
+  const obj = parsed as Record<string, unknown>;
+  if (!Array.isArray(obj.elements) || obj.elements.length === 0) {
+    return 'فایل مدل ماینکرفت باید آرایه غیرخالی elements داشته باشد.';
+  }
+  if (obj.elements.length > 500) {
+    return 'تعداد elements در مدل نباید بیشتر از ۵۰۰ عدد باشد.';
+  }
+  for (let i = 0; i < obj.elements.length; i++) {
+    const el = obj.elements[i] as Record<string, unknown> | null;
+    if (!el || typeof el !== 'object' || Array.isArray(el)) {
+      return `عنصر شماره ${i + 1} در elements نامعتبر است.`;
+    }
+    if (!isFiniteTuple3(el.from, -128, 128) || !isFiniteTuple3(el.to, -128, 128)) {
+      return `مختصات from/to عنصر شماره ${i + 1} باید آرایه عددی سه‌تایی در بازه [-128, 128] باشد.`;
+    }
+    if (el.rotation !== undefined && el.rotation !== null) {
+      const rot = el.rotation as Record<string, unknown>;
+      if (typeof rot !== 'object' || Array.isArray(rot)) {
+        return `rotation در عنصر شماره ${i + 1} نامعتبر است.`;
+      }
+      if (rot.axis !== 'x' && rot.axis !== 'y' && rot.axis !== 'z') {
+        return `axis در rotation عنصر شماره ${i + 1} باید x، y یا z باشد.`;
+      }
+      if (typeof rot.angle !== 'number' || !Number.isFinite(rot.angle) || rot.angle < -360 || rot.angle > 360) {
+        return `angle در rotation عنصر شماره ${i + 1} نامعتبر است.`;
+      }
+      if (!isFiniteTuple3(rot.origin, -128, 128)) {
+        return `origin در rotation عنصر شماره ${i + 1} نامعتبر است.`;
+      }
+    }
+  }
+  return null;
+}
 
 // --- Short-Lived Single-Use Game Session Tickets & Active Sessions ---
 const GAME_TICKET_TTL_MS = 2 * 60 * 1000; // 120 seconds single-use
@@ -1176,6 +1240,7 @@ function buildEquippedMapForUser(userId: string): {
       geometryKey: p.geometryKey,
       modelUrl: p.modelUrl,
       modelFormat: p.modelFormat,
+      ...(p.modelTextures ? { modelTextures: p.modelTextures } : {}),
       attachment: p.attachment,
       primaryColor: p.primaryColor,
       secondaryColor: p.secondaryColor,
@@ -1379,6 +1444,7 @@ function buildInventoryPayload(actor: VerifiedActor) {
         imageUrl: product.imageUrl,
         modelUrl: product.modelUrl,
         modelFormat: product.modelFormat,
+        ...(product.modelTextures ? { modelTextures: product.modelTextures } : {}),
         geometryKey: product.geometryKey,
         attachment: product.attachment,
         primaryColor: product.primaryColor,
@@ -1477,6 +1543,7 @@ app.get('/api/store/assets/:filename', (req, res) => {
     '.webp': 'image/webp',
     '.glb': 'model/gltf-binary',
     '.gltf': 'model/gltf+json',
+    '.json': 'application/json; charset=utf-8',
   };
   res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -1815,6 +1882,65 @@ app.get('/api/admin/store/products', requireStoreAdmin, (_req, res) => {
   res.json(sorted);
 });
 
+app.post('/api/admin/store/sync-pack', requireStoreAdmin, (_req: AuthedRequest, res) => {
+  try {
+    const scan = scanCosmeticsPack({ writeFiles: true });
+    if (!scan.packFound) {
+      res.status(404).json({
+        ok: false,
+        packFound: false,
+        error: 'پوشه public/cosmetics-pack/assets/minecraft پیدا نشد. محتوای پک minecraft-700-cosmetics-and-capes-pack را داخل public/cosmetics-pack کپی کنید.',
+      });
+      return;
+    }
+
+    const existingById = new Map(store.storeProducts.map((p) => [p.id, p]));
+    const packIds = new Set(scan.products.map((p) => String(p.id)));
+    const nextPackProducts: StoreProductRecord[] = [];
+    let added = 0;
+    let updated = 0;
+
+    for (const raw of scan.products) {
+      const id = String(raw.id);
+      const existing = existingById.get(id);
+      if (existing) {
+        updated++;
+        nextPackProducts.push({
+          ...(raw as unknown as StoreProductRecord),
+          claimCount: existing.claimCount || 0,
+          createdAt: existing.createdAt || String(raw.createdAt),
+        });
+      } else {
+        added++;
+        nextPackProducts.push(raw as unknown as StoreProductRecord);
+      }
+    }
+
+    // Preserve admin manually uploaded products (prd-*) while refreshing pack products cleanly
+    const manualProducts = store.storeProducts.filter(
+      (p) => !packIds.has(p.id) && p.id.startsWith('prd-')
+    );
+    const removed = store.storeProducts.filter(
+      (p) => !packIds.has(p.id) && !p.id.startsWith('prd-')
+    ).length;
+
+    store.storeProducts = [...manualProducts, ...nextPackProducts];
+    saveStore();
+
+    res.json({
+      ok: true,
+      packFound: true,
+      summary: { ...scan.summary, added, updated, removed, manualKept: manualProducts.length },
+      message: `همگام‌سازی کامل شد: ${scan.summary.total} آیتم از پک (${added} جدید، ${updated} به‌روز، ${removed} حذف‌شده).`,
+    });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'خطا در اسکن پک کازمتیک.',
+    });
+  }
+});
+
 app.post('/api/admin/store/upload', rateLimit(30, 5 * 60 * 1000), express.json({ limit: '14mb' }), requireStoreAdmin, (req: AuthedRequest, res) => {
   const fileName = sanitizeText(req.body?.fileName, 120);
   const contentType = sanitizeText(req.body?.contentType, 80).toLowerCase();
@@ -1826,26 +1952,28 @@ app.post('/api/admin/store/upload', rateLimit(30, 5 * 60 * 1000), express.json({
   }
 
   const ext = path.extname(fileName).toLowerCase();
-  const allowedExts = new Set(['.png', '.jpg', '.jpeg', '.webp', '.glb', '.gltf']);
+  const allowedExts = new Set(['.png', '.jpg', '.jpeg', '.webp', '.glb', '.gltf', '.json']);
   if (!allowedExts.has(ext)) {
-    res.status(400).json({ error: 'فرمت مجاز نیست. فقط PNG, JPG, WEBP, GLB و GLTF پشتیبانی می‌شوند.' });
+    res.status(400).json({ error: 'فرمت مجاز نیست. فقط PNG, JPG, WEBP, GLB, GLTF و JSON پشتیبانی می‌شوند.' });
     return;
   }
 
   const cleanedBase64 = dataBase64.replace(/^data:[^;]+;base64,/, '');
   const buffer = Buffer.from(cleanedBase64, 'base64');
-  const isModel = ext === '.glb' || ext === '.gltf';
-  const maxBytes = isModel ? MAX_MODEL_UPLOAD_BYTES : MAX_IMAGE_UPLOAD_BYTES;
+  const isModel = ext === '.glb' || ext === '.gltf' || ext === '.json';
+  const maxBytes = ext === '.json' ? MAX_MCJSON_UPLOAD_BYTES : isModel ? MAX_MODEL_UPLOAD_BYTES : MAX_IMAGE_UPLOAD_BYTES;
   if (buffer.length === 0 || buffer.length > maxBytes) {
     res.status(400).json({
-      error: isModel
-        ? 'حجم فایل سه‌بعدی نباید بیشتر از ۸ مگابایت باشد.'
-        : 'حجم تصویر نباید بیشتر از ۵ مگابایت باشد.',
+      error: ext === '.json'
+        ? 'حجم فایل مدل JSON نباید بیشتر از ۲ مگابایت باشد.'
+        : isModel
+          ? 'حجم فایل سه‌بعدی نباید بیشتر از ۸ مگابایت باشد.'
+          : 'حجم تصویر نباید بیشتر از ۵ مگابایت باشد.',
     });
     return;
   }
 
-  // Magic-byte validation to reject spoofed file extensions
+  // Magic-byte & structural validation to reject spoofed or malformed files
   if (ext === '.png') {
     const isPng =
       buffer.length >= 8 &&
@@ -1889,6 +2017,18 @@ app.post('/api/admin/store/upload', rateLimit(30, 5 * 60 * 1000), express.json({
       res.status(400).json({ error: 'فایل GLTF ساختار JSON معتبر ندارد.' });
       return;
     }
+  } else if (ext === '.json') {
+    try {
+      const parsed = JSON.parse(buffer.toString('utf8')) as unknown;
+      const errMsg = validateMinecraftJsonModel(parsed);
+      if (errMsg) {
+        res.status(400).json({ error: errMsg });
+        return;
+      }
+    } catch {
+      res.status(400).json({ error: 'فایل JSON مدل ساختار معتبری ندارد.' });
+      return;
+    }
   }
 
   // Validate content type if provided
@@ -1912,7 +2052,7 @@ app.post('/api/admin/store/upload', rateLimit(30, 5 * 60 * 1000), express.json({
     fileName: storedName,
     url: `/api/store/assets/${storedName}`,
     kind: isModel ? 'model' : 'image',
-    format: ext.slice(1),
+    format: ext === '.json' ? 'mcjson' : ext.slice(1),
     sizeBytes: buffer.length,
   });
 });
@@ -1931,9 +2071,11 @@ app.post('/api/admin/store/products', requireStoreAdmin, (req: AuthedRequest, re
       ? 'glb'
       : modelUrl.toLowerCase().endsWith('.gltf')
         ? 'gltf'
-        : category === 'skins'
-          ? 'texture'
-          : 'procedural';
+        : modelUrl.toLowerCase().endsWith('.json')
+          ? 'mcjson'
+          : category === 'skins'
+            ? 'texture'
+            : 'procedural';
   const rawAttachment = sanitizeText(req.body?.attachment, 24) as StoreProductRecord['attachment'];
   const attachment = VALID_ATTACHMENTS.has(rawAttachment)
     ? rawAttachment
@@ -1983,7 +2125,8 @@ app.post('/api/admin/store/products', requireStoreAdmin, (req: AuthedRequest, re
         : [],
     modelUrl,
     modelFormat,
-    geometryKey: sanitizeText(req.body?.geometryKey, 48) || (modelUrl ? 'custom_glb' : category === 'skins' ? 'skin_preset' : 'other_crystal'),
+    ...(sanitizeModelTextures(req.body?.modelTextures) ? { modelTextures: sanitizeModelTextures(req.body?.modelTextures) } : {}),
+    geometryKey: sanitizeText(req.body?.geometryKey, 48) || (modelUrl ? (modelFormat === 'mcjson' ? 'custom_mcjson' : 'custom_glb') : category === 'skins' ? 'skin_preset' : 'other_crystal'),
     attachment,
     primaryColor: normalizeHex(req.body?.primaryColor, '#7C3AED'),
     secondaryColor: normalizeHex(req.body?.secondaryColor, '#1E1B2E'),
@@ -2037,6 +2180,9 @@ app.put('/api/admin/store/products/:id', requireStoreAdmin, (req: AuthedRequest,
   }
   if (typeof req.body?.modelFormat === 'string' && VALID_MODEL_FORMATS.has(req.body.modelFormat as StoreProductRecord['modelFormat'])) {
     target.modelFormat = req.body.modelFormat as StoreProductRecord['modelFormat'];
+  }
+  if (req.body?.modelTextures !== undefined) {
+    target.modelTextures = sanitizeModelTextures(req.body.modelTextures);
   }
   if (typeof req.body?.geometryKey === 'string' && req.body.geometryKey.trim()) {
     target.geometryKey = sanitizeText(req.body.geometryKey, 48);

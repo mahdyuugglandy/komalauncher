@@ -35,6 +35,7 @@ import {
   renderSoftwareZBufferFrame,
   SoftwareZBuffer,
 } from './softwareRenderer3D';
+import { buildMcJsonModelGroup } from '../../utils/mcJsonModel';
 
 export type CameraPreset = 'front' | 'back' | 'left' | 'right' | 'reset';
 
@@ -745,9 +746,50 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
       parent.add(mount);
       rig.cosmeticGroups.set(item.id, mount);
 
-      if (item.geometryKey === 'custom_glb' && item.modelDataUrl) {
+      const isMcJson =
+        (item.geometryKey === 'custom_mcjson' ||
+          item.modelFormat === 'mcjson' ||
+          (item.modelUrl || '').toLowerCase().endsWith('.json')) &&
+        Boolean(item.modelUrl || item.modelDataUrl);
+
+      if (isMcJson) {
+        const sourceUrl = item.modelDataUrl || item.modelUrl || '';
+        buildMcJsonModelGroup(sourceUrl, {
+          modelTextures: item.modelTextures,
+          primaryColor: eq.primaryColor || item.primaryColor,
+          secondaryColor: eq.secondaryColor || item.secondaryColor,
+          accentColor: eq.accentColor || item.accentColor,
+        })
+          .then((modelRoot) => {
+            if (cancelled || !rig.cosmeticGroups.has(item.id)) {
+              disposeThreeObject(modelRoot);
+              return;
+            }
+            const box = new THREE.Box3().setFromObject(modelRoot);
+            const size = new THREE.Vector3();
+            box.getSize(size);
+            const center = new THREE.Vector3();
+            box.getCenter(center);
+            const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+            const normScale = (item.attachment === 'back' ? 1.85 : 0.95) / maxDim;
+            modelRoot.scale.setScalar(normScale);
+            modelRoot.position.sub(center.multiplyScalar(normScale));
+            modelRoot.traverse((obj) => {
+              if ((obj as THREE.Mesh).isMesh) {
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            });
+            inner.add(modelRoot);
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setModelWarning(`Could not load Minecraft JSON model "${item.name}".`);
+            }
+          });
+      } else if (item.geometryKey === 'custom_glb' && (item.modelDataUrl || item.modelUrl)) {
         gltfLoader.load(
-          item.modelDataUrl,
+          item.modelDataUrl || item.modelUrl || '',
           (gltf) => {
             if (cancelled || !rig.cosmeticGroups.has(item.id)) {
               disposeThreeObject(gltf.scene);
@@ -939,7 +981,9 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
     zoomActionRef.current?.(e.deltaY > 0 ? 0.5 : -0.5);
   };
 
-  const hasCustomGlbEquipped = equippedList.some(({ item }) => item.geometryKey === 'custom_glb');
+  const hasCustomGlbEquipped = equippedList.some(
+    ({ item }) => item.geometryKey === 'custom_glb' || item.geometryKey === 'custom_mcjson'
+  );
 
   return (
     <div
