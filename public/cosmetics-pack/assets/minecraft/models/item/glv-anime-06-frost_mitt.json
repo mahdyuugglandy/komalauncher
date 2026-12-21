@@ -1,0 +1,328 @@
+{
+  "credit": "Minecraft 3D JSON Studio - Anime Girl Gloves #6",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/glv-anime-06-frost_mitt/primary",
+    "secondary": "item/glv-anime-06-frost_mitt/secondary",
+    "metal": "item/glv-anime-06-frost_mitt/metal",
+    "glow": "item/glv-anime-06-frost_mitt/glow"
+  },
+  "elements": [
+    {
+      "name": "r_fur_cuff",
+      "from": [11.54, 5.8, 5.3],
+      "to": [16.94, 8.6, 10.7],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_arm_body",
+      "from": [12.04, 3.6, 5.8],
+      "to": [16.44, 6, 10.2],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_mitt_body",
+      "from": [11.84, -0.2, 5.6],
+      "to": [16.740000000000002, 3.8, 10.4],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_mitt_thumb",
+      "from": [11.34, 0.8, 9.6],
+      "to": [13.040000000000001, 3.2, 11.4],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_ice_badge",
+      "from": [16.34, 1.2, 7],
+      "to": [17.09, 3, 9],
+      "rotation": {
+        "origin": [16.64, 2.1, 8],
+        "axis": "x",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_strap",
+      "from": [11.84, 4.1, 5.6],
+      "to": [16.64, 4.8, 10.4],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_fur_cuff",
+      "from": [-0.94, 5.8, 5.3],
+      "to": [4.46, 8.6, 10.7],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_arm_body",
+      "from": [-0.44, 3.6, 5.8],
+      "to": [3.96, 6, 10.2],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_mitt_body",
+      "from": [-0.74, -0.2, 5.6],
+      "to": [4.16, 3.8, 10.4],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_mitt_thumb",
+      "from": [2.96, 0.8, 9.6],
+      "to": [4.66, 3.2, 11.4],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_ice_badge",
+      "from": [-1.09, 1.2, 7],
+      "to": [-0.34, 3, 9],
+      "rotation": {
+        "origin": [-0.64, 2.1, 8],
+        "axis": "x",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_strap",
+      "from": [-0.64, 4.1, 5.6],
+      "to": [4.16, 4.8, 10.4],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [20, -35, 0],
+      "scale": [0.72, 0.72, 0.72]
+    }
+  }
+}

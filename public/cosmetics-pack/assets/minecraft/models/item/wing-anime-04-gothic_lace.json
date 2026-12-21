@@ -1,0 +1,461 @@
+{
+  "credit": "Minecraft 3D JSON Studio - Anime Girl Wings #4",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/wing-anime-04-gothic_lace/primary",
+    "secondary": "item/wing-anime-04-gothic_lace/secondary",
+    "metal": "item/wing-anime-04-gothic_lace/metal",
+    "glow": "item/wing-anime-04-gothic_lace/glow"
+  },
+  "elements": [
+    {
+      "name": "gothic_corset",
+      "from": [6.8, 8.2, 6.6],
+      "to": [9.2, 11.4, 7.8],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "gothic_rose",
+      "from": [7.2, 9, 6.3],
+      "to": [8.8, 10.6, 8.1],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_lace_spar",
+      "from": [9, 10.2, 6.8],
+      "to": [22.58, 11.6, 7.6],
+      "rotation": {
+        "origin": [9, 10, 7.2],
+        "axis": "z",
+        "angle": 28
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_lace_arch",
+      "from": [19.85, 10.8, 6.85],
+      "to": [26.5, 14.8, 7.55],
+      "rotation": {
+        "origin": [9, 10, 7.2],
+        "axis": "z",
+        "angle": 34
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_lace_web_1",
+      "from": [10, 6, 7],
+      "to": [15.4, 10.8, 7.4],
+      "rotation": {
+        "origin": [9, 10, 7.2],
+        "axis": "z",
+        "angle": 8
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_lace_web_2",
+      "from": [13.8, 4.8, 7],
+      "to": [23.98, 10.2, 7.4],
+      "rotation": {
+        "origin": [9, 10, 7.2],
+        "axis": "z",
+        "angle": 12
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_lace_frill_1",
+      "from": [10.4, 4, 6.95],
+      "to": [12.4, 6.2, 7.45],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_lace_frill_2",
+      "from": [13.2, 3, 6.95],
+      "to": [15.2, 5.4, 7.45],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_lace_chain",
+      "from": [21.28, 1.8, 7.05],
+      "to": [22.08, 6.2, 7.35],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_lace_spar",
+      "from": [-6.58, 10.2, 6.8],
+      "to": [7, 11.6, 7.6],
+      "rotation": {
+        "origin": [7, 10, 7.2],
+        "axis": "z",
+        "angle": -28
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_lace_arch",
+      "from": [-10.5, 10.8, 6.85],
+      "to": [-3.85, 14.8, 7.55],
+      "rotation": {
+        "origin": [7, 10, 7.2],
+        "axis": "z",
+        "angle": -34
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_lace_web_1",
+      "from": [0.6, 6, 7],
+      "to": [6, 10.8, 7.4],
+      "rotation": {
+        "origin": [7, 10, 7.2],
+        "axis": "z",
+        "angle": -8
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_lace_web_2",
+      "from": [-7.98, 4.8, 7],
+      "to": [2.2, 10.2, 7.4],
+      "rotation": {
+        "origin": [7, 10, 7.2],
+        "axis": "z",
+        "angle": -12
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_lace_frill_1",
+      "from": [3.6, 4, 6.95],
+      "to": [5.6, 6.2, 7.45],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_lace_frill_2",
+      "from": [0.8, 3, 6.95],
+      "to": [2.8, 5.4, 7.45],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_lace_chain",
+      "from": [-6.08, 1.8, 7.05],
+      "to": [-5.28, 6.2, 7.35],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "scale": [0.45, 0.45, 0.45]
+    },
+    "gui": {
+      "rotation": [15, 160, 0],
+      "scale": [0.48, 0.48, 0.48]
+    }
+  }
+}

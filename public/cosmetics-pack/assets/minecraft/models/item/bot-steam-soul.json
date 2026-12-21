@@ -1,0 +1,419 @@
+{
+  "credit": "Minecraft 3D JSON Studio - bot-steam-soul",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/boots/bot-steam-soul_primary",
+    "secondary": "item/boots/bot-steam-soul_secondary",
+    "metal": "item/boots/bot-steam-soul_metal",
+    "glow": "item/boots/bot-steam-soul_glow"
+  },
+  "elements": [
+    {
+      "name": "r_sole",
+      "from": [8.3, 0, 5.2],
+      "to": [12.899999999999999, 1, 11.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_foot",
+      "from": [8.399999999999999, 0.9, 5.5],
+      "to": [12.8, 3, 11.3],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_toe_brass",
+      "from": [8.55, 0.9, 10.1],
+      "to": [12.649999999999999, 2.7, 11.8],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_shin",
+      "from": [8.45, 2.8, 5.65],
+      "to": [12.75, 7.6, 10.35],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_belt_1",
+      "from": [8.25, 6.2, 5.45],
+      "to": [12.95, 7.1, 10.55],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_belt_2",
+      "from": [8.25, 3.8, 5.45],
+      "to": [12.95, 4.7, 10.55],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_side_pipe",
+      "from": [12.6, 1.6, 6.3],
+      "to": [13.5, 7.4, 7.7],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_gauge",
+      "from": [12.6, 3.6, 8.2],
+      "to": [13.55, 5.4, 9.9],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_sole",
+      "from": [3.1, 0, 5.2],
+      "to": [7.7, 1, 11.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_foot",
+      "from": [3.2, 0.9, 5.5],
+      "to": [7.6, 3, 11.3],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_toe_brass",
+      "from": [3.35, 0.9, 10.1],
+      "to": [7.45, 2.7, 11.8],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_shin",
+      "from": [3.25, 2.8, 5.65],
+      "to": [7.55, 7.6, 10.35],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_belt_1",
+      "from": [3.05, 6.2, 5.45],
+      "to": [7.75, 7.1, 10.55],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_belt_2",
+      "from": [3.05, 3.8, 5.45],
+      "to": [7.75, 4.7, 10.55],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_side_pipe",
+      "from": [2.5, 1.6, 6.3],
+      "to": [3.4, 7.4, 7.7],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_gauge",
+      "from": [2.45, 3.6, 8.2],
+      "to": [3.4, 5.4, 9.9],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [20, 145, 0],
+      "translation": [0, -1, 0],
+      "scale": [0.9, 0.9, 0.9]
+    }
+  }
+}

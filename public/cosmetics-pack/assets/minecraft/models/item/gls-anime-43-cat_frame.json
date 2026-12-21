@@ -1,0 +1,318 @@
+{
+  "credit": "Minecraft 3D JSON Studio - Anime Girl Glasses #43",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/gls-anime-43-cat_frame/primary",
+    "secondary": "item/gls-anime-43-cat_frame/secondary",
+    "metal": "item/gls-anime-43-cat_frame/metal",
+    "glow": "item/gls-anime-43-cat_frame/glow",
+    "lens": "item/gls-anime-43-cat_frame/lens"
+  },
+  "elements": [
+    {
+      "name": "bridge",
+      "from": [7.1, 1.9, 12.15],
+      "to": [8.9, 2.6, 12.95],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_lens",
+      "from": [8.7, 1.1, 12.15],
+      "to": [12.5, 3.4, 12.85],
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "r_top_wing",
+      "from": [8.6, 3.1, 12.15],
+      "to": [13.2, 3.83, 13.05],
+      "rotation": {
+        "origin": [9, 3.2, 12.6],
+        "axis": "z",
+        "angle": 10
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_cat_ear",
+      "from": [11.8, 3.5, 12.2],
+      "to": [13.2, 4.9, 13],
+      "rotation": {
+        "origin": [12.5, 3.6, 12.6],
+        "axis": "z",
+        "angle": -18
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_bot_rim",
+      "from": [8.6, 0.85, 12.15],
+      "to": [12.6, 1.26, 12.95],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_temple",
+      "from": [12.2, 2.1, 5.2],
+      "to": [12.9, 2.8, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_lens",
+      "from": [3.5, 1.1, 12.15],
+      "to": [7.3, 3.4, 12.85],
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "l_top_wing",
+      "from": [2.8, 3.1, 12.15],
+      "to": [7.4, 3.83, 13.05],
+      "rotation": {
+        "origin": [7, 3.2, 12.6],
+        "axis": "z",
+        "angle": -10
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_cat_ear",
+      "from": [2.8, 3.5, 12.2],
+      "to": [4.2, 4.9, 13],
+      "rotation": {
+        "origin": [3.5, 3.6, 12.6],
+        "axis": "z",
+        "angle": 18
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_bot_rim",
+      "from": [3.4, 0.85, 12.15],
+      "to": [7.4, 1.26, 12.95],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_temple",
+      "from": [3.1, 2.1, 5.2],
+      "to": [3.8, 2.8, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    }
+  ],
+  "display": {
+    "head": {
+      "translation": [0, 2, 1.5],
+      "scale": [1, 1, 1]
+    },
+    "gui": {
+      "rotation": [18, -30, 0],
+      "scale": [0.78, 0.78, 0.78]
+    }
+  }
+}

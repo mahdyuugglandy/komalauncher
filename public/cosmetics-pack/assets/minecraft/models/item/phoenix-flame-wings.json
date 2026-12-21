@@ -1,0 +1,763 @@
+{
+  "credit": "Minecraft 3D JSON Studio - phoenix-flame-wings",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/wings/phoenix-flame-wings_primary",
+    "secondary": "item/wings/phoenix-flame-wings_secondary",
+    "metal": "item/wings/phoenix-flame-wings_metal",
+    "glow": "item/wings/phoenix-flame-wings_glow"
+  },
+  "elements": [
+    {
+      "name": "phoenix_crest",
+      "from": [6.4, 6.2, 6.8],
+      "to": [9.6, 11.8, 9.1],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "phoenix_gem",
+      "from": [7.1, 7.9, 8.8],
+      "to": [8.9, 10.1, 9.7],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "phoenix_spike",
+      "from": [7.3, 11.4, 7.1],
+      "to": [8.7, 14.4, 8.7],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_bone_base",
+      "from": [8.83, 8.4, 6.85],
+      "to": [17.15, 11, 8.9],
+      "rotation": {
+        "origin": [9.25, 9.6, 7.85],
+        "axis": "z",
+        "angle": 26
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_bone_upper",
+      "from": [15.28, 11.6, 6.95],
+      "to": [24.85, 14, 8.7],
+      "rotation": {
+        "origin": [15.49, 12.8, 7.8],
+        "axis": "z",
+        "angle": 16
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_ember_body_inner",
+      "from": [8.83, 5.2, 7.25],
+      "to": [18.82, 11.2, 8.45],
+      "rotation": {
+        "origin": [9.25, 9.6, 7.85],
+        "axis": "z",
+        "angle": 20
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_ember_body_outer",
+      "from": [15.49, 7.6, 7.2],
+      "to": [24.85, 13.6, 8.4],
+      "rotation": {
+        "origin": [15.7, 11.8, 7.8],
+        "axis": "z",
+        "angle": 10
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_plume_1",
+      "from": [21.52, 13, 7.15],
+      "to": [33.58, 15.8, 8.25],
+      "rotation": {
+        "origin": [21.73, 14.4, 7.7],
+        "axis": "z",
+        "angle": 18
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_plume_2",
+      "from": [19.86, 10.6, 7.25],
+      "to": [32.13, 13.5, 8.3],
+      "rotation": {
+        "origin": [20.06, 12, 7.75],
+        "axis": "z",
+        "angle": 6
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_plume_3",
+      "from": [17.57, 8.4, 7.3],
+      "to": [29.63, 11.3, 8.35],
+      "rotation": {
+        "origin": [17.78, 9.8, 7.8],
+        "axis": "z",
+        "angle": -7
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_plume_4",
+      "from": [15.07, 6.4, 7.35],
+      "to": [26.72, 9.3, 8.4],
+      "rotation": {
+        "origin": [15.28, 7.8, 7.85],
+        "axis": "z",
+        "angle": -20
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_plume_5",
+      "from": [12.37, 4.4, 7.35],
+      "to": [22.56, 7.6, 8.45],
+      "rotation": {
+        "origin": [12.58, 6.4, 7.85],
+        "axis": "z",
+        "angle": -34
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_plume_6",
+      "from": [9.46, 2.8, 7.3],
+      "to": [17.15, 7.2, 8.35],
+      "rotation": {
+        "origin": [10.5, 6.8, 7.8],
+        "axis": "z",
+        "angle": -44
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_flame_crest",
+      "from": [22.56, 14.4, 7.3],
+      "to": [28.18, 17.6, 8.1],
+      "rotation": {
+        "origin": [22.98, 14.8, 7.7],
+        "axis": "z",
+        "angle": 28
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_bone_base",
+      "from": [-1.15, 8.4, 6.85],
+      "to": [7.17, 11, 8.9],
+      "rotation": {
+        "origin": [6.75, 9.6, 7.85],
+        "axis": "z",
+        "angle": -26
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_bone_upper",
+      "from": [-8.85, 11.6, 6.95],
+      "to": [0.72, 14, 8.7],
+      "rotation": {
+        "origin": [0.51, 12.8, 7.8],
+        "axis": "z",
+        "angle": -16
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_ember_body_inner",
+      "from": [-2.82, 5.2, 7.25],
+      "to": [7.17, 11.2, 8.45],
+      "rotation": {
+        "origin": [6.75, 9.6, 7.85],
+        "axis": "z",
+        "angle": -20
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_ember_body_outer",
+      "from": [-8.85, 7.6, 7.2],
+      "to": [0.51, 13.6, 8.4],
+      "rotation": {
+        "origin": [0.3, 11.8, 7.8],
+        "axis": "z",
+        "angle": -10
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_plume_1",
+      "from": [-17.58, 13, 7.15],
+      "to": [-5.52, 15.8, 8.25],
+      "rotation": {
+        "origin": [-5.73, 14.4, 7.7],
+        "axis": "z",
+        "angle": -18
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_plume_2",
+      "from": [-16.13, 10.6, 7.25],
+      "to": [-3.86, 13.5, 8.3],
+      "rotation": {
+        "origin": [-4.06, 12, 7.75],
+        "axis": "z",
+        "angle": -6
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_plume_3",
+      "from": [-13.63, 8.4, 7.3],
+      "to": [-1.57, 11.3, 8.35],
+      "rotation": {
+        "origin": [-1.78, 9.8, 7.8],
+        "axis": "z",
+        "angle": 7
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_plume_4",
+      "from": [-10.72, 6.4, 7.35],
+      "to": [0.93, 9.3, 8.4],
+      "rotation": {
+        "origin": [0.72, 7.8, 7.85],
+        "axis": "z",
+        "angle": 20
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_plume_5",
+      "from": [-6.56, 4.4, 7.35],
+      "to": [3.63, 7.6, 8.45],
+      "rotation": {
+        "origin": [3.42, 6.4, 7.85],
+        "axis": "z",
+        "angle": 34
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_plume_6",
+      "from": [-1.15, 2.8, 7.3],
+      "to": [6.54, 7.2, 8.35],
+      "rotation": {
+        "origin": [5.5, 6.8, 7.8],
+        "axis": "z",
+        "angle": 44
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_flame_crest",
+      "from": [-12.18, 14.4, 7.3],
+      "to": [-6.56, 17.6, 8.1],
+      "rotation": {
+        "origin": [-6.98, 14.8, 7.7],
+        "axis": "z",
+        "angle": -28
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [0, 90, 0],
+      "translation": [0, 2, -3],
+      "scale": [0.58, 0.58, 0.58]
+    },
+    "gui": {
+      "rotation": [12, 160, 0],
+      "translation": [0, -1, 0],
+      "scale": [0.42, 0.42, 0.42]
+    },
+    "head": {
+      "translation": [0, -16, -6],
+      "scale": [1.35, 1.35, 1.35]
+    }
+  }
+}

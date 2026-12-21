@@ -1,0 +1,347 @@
+{
+  "credit": "Minecraft 3D JSON Studio - Anime Girl Hats #11",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/hat-anime-11-maid_headband/primary",
+    "secondary": "item/hat-anime-11-maid_headband/secondary",
+    "metal": "item/hat-anime-11-maid_headband/metal",
+    "glow": "item/hat-anime-11-maid_headband/glow"
+  },
+  "elements": [
+    {
+      "name": "band_base",
+      "from": [3.2, 0.2, 6.4],
+      "to": [12.8, 1.4, 9.6],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "frill_top",
+      "from": [3.4, 1.4, 6.6],
+      "to": [12.6, 4.3, 8.2],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "frill_lace_1",
+      "from": [4.2, 3.73, 6.4],
+      "to": [6.4, 5.39, 8.4],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "frill_lace_m",
+      "from": [6.8, 4.02, 6.4],
+      "to": [9.2, 5.97, 8.4],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "frill_lace_2",
+      "from": [9.6, 3.73, 6.4],
+      "to": [11.8, 5.39, 8.4],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "center_heart",
+      "from": [7.2, 0.9, 8.8],
+      "to": [8.8, 2.5, 9.9],
+      "rotation": {
+        "origin": [8, 1.7, 9.3],
+        "axis": "z",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_bow_loop",
+      "from": [12.4, 0, 5.6],
+      "to": [14.8, 2.4, 9.8],
+      "rotation": {
+        "origin": [12.8, 1, 7.6],
+        "axis": "z",
+        "angle": -18
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_bow_knot",
+      "from": [12.2, 0.5, 7],
+      "to": [13.6, 1.9, 8.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_ribbon_tail",
+      "from": [12.6, -3.2, 6.6],
+      "to": [13.9, 0.4, 8.6],
+      "rotation": {
+        "origin": [13, 0.2, 7.6],
+        "axis": "z",
+        "angle": -10
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_bow_loop",
+      "from": [1.2, 0, 5.6],
+      "to": [3.6, 2.4, 9.8],
+      "rotation": {
+        "origin": [3.2, 1, 7.6],
+        "axis": "z",
+        "angle": 18
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_bow_knot",
+      "from": [2.4, 0.5, 7],
+      "to": [3.8, 1.9, 8.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_ribbon_tail",
+      "from": [2.1, -3.2, 6.6],
+      "to": [3.4, 0.4, 8.6],
+      "rotation": {
+        "origin": [3, 0.2, 7.6],
+        "axis": "z",
+        "angle": 10
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    }
+  ],
+  "display": {
+    "head": {
+      "translation": [0, 6, 0],
+      "scale": [1.05, 1.05, 1.05]
+    },
+    "gui": {
+      "rotation": [22, -35, 0],
+      "scale": [0.68, 0.68, 0.68]
+    }
+  }
+}

@@ -1,0 +1,432 @@
+{
+  "credit": "Minecraft 3D JSON Studio - Anime Girl Hats #2",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/hat-anime-02-kitsune_ears/primary",
+    "secondary": "item/hat-anime-02-kitsune_ears/secondary",
+    "metal": "item/hat-anime-02-kitsune_ears/metal",
+    "glow": "item/hat-anime-02-kitsune_ears/glow"
+  },
+  "elements": [
+    {
+      "name": "circlet_f",
+      "from": [3.2, 0.2, 11.4],
+      "to": [12.8, 1.2, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "circlet_b",
+      "from": [3.2, 0.2, 3.4],
+      "to": [12.8, 1.2, 4.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "shrine_gem",
+      "from": [7.2, 0, 12.2],
+      "to": [8.8, 1.6, 13],
+      "rotation": {
+        "origin": [8, 0.8, 12.6],
+        "axis": "z",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_band_s",
+      "from": [11.6, 0.2, 4.4],
+      "to": [12.8, 1.2, 11.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_fox_ear_o",
+      "from": [9, 1, 6.2],
+      "to": [12.6, 9.36, 9.4],
+      "rotation": {
+        "origin": [10.8, 1.2, 8],
+        "axis": "z",
+        "angle": -16
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_fox_ear_i",
+      "from": [9.7, 1.8, 8.4],
+      "to": [11.9, 7.97, 9.7],
+      "rotation": {
+        "origin": [10.8, 1.2, 8],
+        "axis": "z",
+        "angle": -16
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_fox_tip",
+      "from": [9.9, 8.57, 6.6],
+      "to": [11.7, 11.36, 8.8],
+      "rotation": {
+        "origin": [10.8, 1.2, 8],
+        "axis": "z",
+        "angle": -16
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_kanzashi_pin",
+      "from": [12.2, 0.4, 8.8],
+      "to": [14.6, 1.6, 10.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_bell_drop",
+      "from": [12.8, -1.6, 8.4],
+      "to": [14.2, 0, 9.8],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_band_s",
+      "from": [3.2, 0.2, 4.4],
+      "to": [4.4, 1.2, 11.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_fox_ear_o",
+      "from": [3.4, 1, 6.2],
+      "to": [7, 9.36, 9.4],
+      "rotation": {
+        "origin": [5.2, 1.2, 8],
+        "axis": "z",
+        "angle": 16
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_fox_ear_i",
+      "from": [4.1, 1.8, 8.4],
+      "to": [6.3, 7.97, 9.7],
+      "rotation": {
+        "origin": [5.2, 1.2, 8],
+        "axis": "z",
+        "angle": 16
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_fox_tip",
+      "from": [4.3, 8.57, 6.6],
+      "to": [6.1, 11.36, 8.8],
+      "rotation": {
+        "origin": [5.2, 1.2, 8],
+        "axis": "z",
+        "angle": 16
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_kanzashi_pin",
+      "from": [1.4, 0.4, 8.8],
+      "to": [3.8, 1.6, 10.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_bell_drop",
+      "from": [1.8, -1.6, 8.4],
+      "to": [3.2, 0, 9.8],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    }
+  ],
+  "display": {
+    "head": {
+      "translation": [0, 6, 0],
+      "scale": [1.05, 1.05, 1.05]
+    },
+    "gui": {
+      "rotation": [22, -35, 0],
+      "scale": [0.68, 0.68, 0.68]
+    }
+  }
+}

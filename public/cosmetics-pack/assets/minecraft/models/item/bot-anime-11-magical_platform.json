@@ -1,0 +1,328 @@
+{
+  "credit": "Minecraft 3D JSON Studio - Anime Girl Boots #11",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/bot-anime-11-magical_platform/primary",
+    "secondary": "item/bot-anime-11-magical_platform/secondary",
+    "metal": "item/bot-anime-11-magical_platform/metal",
+    "glow": "item/bot-anime-11-magical_platform/glow"
+  },
+  "elements": [
+    {
+      "name": "r_plat_sole",
+      "from": [8.3, 0, 5.2],
+      "to": [12.899999999999999, 1.57, 11.7],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_boot_foot",
+      "from": [8.45, 1.34, 5.5],
+      "to": [12.75, 3.1, 11.4],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_boot_shaft",
+      "from": [8.5, 2.9, 5.65],
+      "to": [12.7, 7.8, 10.35],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_cuff_fold",
+      "from": [8.149999999999999, 6.4, 5.3],
+      "to": [13.05, 8.2, 10.7],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_bow_front",
+      "from": [9.1, 6.6, 10.2],
+      "to": [12.1, 8, 11.3],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_wing_charm",
+      "from": [12.45, 3.8, 5.2],
+      "to": [13.649999999999999, 6.4, 8.2],
+      "rotation": {
+        "origin": [12.7, 4.4, 7.4],
+        "axis": "x",
+        "angle": -20
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_plat_sole",
+      "from": [3.1, 0, 5.2],
+      "to": [7.7, 1.57, 11.7],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_boot_foot",
+      "from": [3.25, 1.34, 5.5],
+      "to": [7.55, 3.1, 11.4],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_boot_shaft",
+      "from": [3.3, 2.9, 5.65],
+      "to": [7.5, 7.8, 10.35],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_cuff_fold",
+      "from": [2.95, 6.4, 5.3],
+      "to": [7.85, 8.2, 10.7],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_bow_front",
+      "from": [3.9, 6.6, 10.2],
+      "to": [6.9, 8, 11.3],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_wing_charm",
+      "from": [2.35, 3.8, 5.2],
+      "to": [3.55, 6.4, 8.2],
+      "rotation": {
+        "origin": [3.3, 4.4, 7.4],
+        "axis": "x",
+        "angle": -20
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [22, -35, 0],
+      "scale": [0.72, 0.72, 0.72]
+    }
+  }
+}

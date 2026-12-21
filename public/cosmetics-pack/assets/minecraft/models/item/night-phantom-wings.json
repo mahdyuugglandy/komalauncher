@@ -1,0 +1,583 @@
+{
+  "credit": "Minecraft 3D JSON Studio - night-phantom-wings",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/wings/night-phantom-wings_primary",
+    "secondary": "item/wings/night-phantom-wings_secondary",
+    "metal": "item/wings/night-phantom-wings_metal",
+    "glow": "item/wings/night-phantom-wings_glow"
+  },
+  "elements": [
+    {
+      "name": "moth_fur_collar",
+      "from": [5.6, 8.6, 6.4],
+      "to": [10.4, 11.8, 9.6],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "moth_body",
+      "from": [6.8, 4.4, 7],
+      "to": [9.2, 9, 9],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "moth_core_orb",
+      "from": [7.3, 6.2, 8.8],
+      "to": [8.7, 8, 9.6],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_moth_lead",
+      "from": [9.34, 11.4, 6.95],
+      "to": [31.07, 13.4, 8.65],
+      "rotation": {
+        "origin": [9.57, 10.6, 7.8],
+        "axis": "z",
+        "angle": 12
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_moth_upper",
+      "from": [9.57, 7.2, 7.4],
+      "to": [29.95, 12.6, 8.15],
+      "rotation": {
+        "origin": [9.57, 10.6, 7.8],
+        "axis": "z",
+        "angle": 12
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_moth_crescent",
+      "from": [16.29, 8.6, 7.2],
+      "to": [24.13, 11.2, 8.4],
+      "rotation": {
+        "origin": [9.57, 10.6, 7.8],
+        "axis": "z",
+        "angle": 12
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_moth_outer_flare",
+      "from": [27.04, 9, 7.25],
+      "to": [33.76, 13.4, 8.1],
+      "rotation": {
+        "origin": [9.57, 10.6, 7.8],
+        "axis": "z",
+        "angle": 12
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_moth_lower",
+      "from": [9.34, 2.8, 7.5],
+      "to": [22.11, 8.4, 8.15],
+      "rotation": {
+        "origin": [9.57, 6.8, 7.8],
+        "axis": "z",
+        "angle": -10
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_moth_eye_low",
+      "from": [13.82, 4, 7.3],
+      "to": [17.41, 6.2, 8.35],
+      "rotation": {
+        "origin": [9.57, 6.8, 7.8],
+        "axis": "z",
+        "angle": -10
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_moth_tail_base",
+      "from": [14.72, -2.24, 7.35],
+      "to": [17.86, 3.6, 8.15],
+      "rotation": {
+        "origin": [9.57, 6.8, 7.8],
+        "axis": "z",
+        "angle": -10
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_moth_tail_tip",
+      "from": [15.17, -5.62, 7.4],
+      "to": [17.41, -1.58, 8.05],
+      "rotation": {
+        "origin": [9.57, 6.8, 7.8],
+        "axis": "z",
+        "angle": -10
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_moth_lead",
+      "from": [-15.07, 11.4, 6.95],
+      "to": [6.66, 13.4, 8.65],
+      "rotation": {
+        "origin": [6.43, 10.6, 7.8],
+        "axis": "z",
+        "angle": -12
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_moth_upper",
+      "from": [-13.95, 7.2, 7.4],
+      "to": [6.43, 12.6, 8.15],
+      "rotation": {
+        "origin": [6.43, 10.6, 7.8],
+        "axis": "z",
+        "angle": -12
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_moth_crescent",
+      "from": [-8.13, 8.6, 7.2],
+      "to": [-0.29, 11.2, 8.4],
+      "rotation": {
+        "origin": [6.43, 10.6, 7.8],
+        "axis": "z",
+        "angle": -12
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_moth_outer_flare",
+      "from": [-17.76, 9, 7.25],
+      "to": [-11.04, 13.4, 8.1],
+      "rotation": {
+        "origin": [6.43, 10.6, 7.8],
+        "axis": "z",
+        "angle": -12
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_moth_lower",
+      "from": [-6.11, 2.8, 7.5],
+      "to": [6.66, 8.4, 8.15],
+      "rotation": {
+        "origin": [6.43, 6.8, 7.8],
+        "axis": "z",
+        "angle": 10
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_moth_eye_low",
+      "from": [-1.41, 4, 7.3],
+      "to": [2.18, 6.2, 8.35],
+      "rotation": {
+        "origin": [6.43, 6.8, 7.8],
+        "axis": "z",
+        "angle": 10
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_moth_tail_base",
+      "from": [-1.86, -2.24, 7.35],
+      "to": [1.28, 3.6, 8.15],
+      "rotation": {
+        "origin": [6.43, 6.8, 7.8],
+        "axis": "z",
+        "angle": 10
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_moth_tail_tip",
+      "from": [-1.41, -5.62, 7.4],
+      "to": [0.83, -1.58, 8.05],
+      "rotation": {
+        "origin": [6.43, 6.8, 7.8],
+        "axis": "z",
+        "angle": 10
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [0, 90, 0],
+      "translation": [0, 2, -3],
+      "scale": [0.58, 0.58, 0.58]
+    },
+    "gui": {
+      "rotation": [12, 160, 0],
+      "translation": [0, -1, 0],
+      "scale": [0.42, 0.42, 0.42]
+    },
+    "head": {
+      "translation": [0, -16, -6],
+      "scale": [1.35, 1.35, 1.35]
+    }
+  }
+}

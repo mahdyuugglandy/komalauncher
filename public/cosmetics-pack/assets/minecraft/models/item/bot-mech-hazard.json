@@ -1,0 +1,319 @@
+{
+  "credit": "Minecraft 3D JSON Studio - bot-mech-hazard",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/boots/bot-mech-hazard_primary",
+    "secondary": "item/boots/bot-mech-hazard_secondary",
+    "metal": "item/boots/bot-mech-hazard_metal",
+    "glow": "item/boots/bot-mech-hazard_glow"
+  },
+  "elements": [
+    {
+      "name": "r_tread_sole",
+      "from": [8.05, 0, 4.8],
+      "to": [13.149999999999999, 1.56, 12.2],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_bumper_foot",
+      "from": [8.149999999999999, 1.32, 5.2],
+      "to": [13.05, 3.6, 11.9],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_toe_hazard",
+      "from": [8.3, 1.38, 10.6],
+      "to": [12.899999999999999, 2.8, 12.4],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_armor_shin",
+      "from": [8.25, 3.2, 5.4],
+      "to": [12.95, 7.8, 10.6],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_piston_rear",
+      "from": [9.299999999999999, 1.4, 4],
+      "to": [11.9, 7.2, 5.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_knee_bumper",
+      "from": [8.05, 6.4, 9.6],
+      "to": [13.149999999999999, 8.6, 11.4],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_tread_sole",
+      "from": [2.85, 0, 4.8],
+      "to": [7.95, 1.56, 12.2],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_bumper_foot",
+      "from": [2.95, 1.32, 5.2],
+      "to": [7.85, 3.6, 11.9],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_toe_hazard",
+      "from": [3.1, 1.38, 10.6],
+      "to": [7.7, 2.8, 12.4],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_armor_shin",
+      "from": [3.05, 3.2, 5.4],
+      "to": [7.75, 7.8, 10.6],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_piston_rear",
+      "from": [4.1, 1.4, 4],
+      "to": [6.7, 7.2, 5.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_knee_bumper",
+      "from": [2.85, 6.4, 9.6],
+      "to": [7.95, 8.6, 11.4],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [20, 145, 0],
+      "translation": [0, -1, 0],
+      "scale": [0.9, 0.9, 0.9]
+    }
+  }
+}

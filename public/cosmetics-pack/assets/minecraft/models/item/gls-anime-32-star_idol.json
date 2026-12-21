@@ -1,0 +1,308 @@
+{
+  "credit": "Minecraft 3D JSON Studio - Anime Girl Glasses #32",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/gls-anime-32-star_idol/primary",
+    "secondary": "item/gls-anime-32-star_idol/secondary",
+    "metal": "item/gls-anime-32-star_idol/metal",
+    "glow": "item/gls-anime-32-star_idol/glow",
+    "lens": "item/gls-anime-32-star_idol/lens"
+  },
+  "elements": [
+    {
+      "name": "bridge",
+      "from": [7.1, 1.9, 12.15],
+      "to": [8.9, 2.6, 12.95],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_star_sq",
+      "from": [8.7, 1, 12.15],
+      "to": [12.3, 3.5, 12.85],
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "r_star_di",
+      "from": [9, 1.1, 12.2],
+      "to": [12, 3.4, 12.95],
+      "rotation": {
+        "origin": [10.5, 2.25, 12.55],
+        "axis": "z",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_star_gl",
+      "from": [8.5, 2.9, 12.25],
+      "to": [12.5, 3.56, 13.1],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_temple",
+      "from": [12.2, 2, 5.2],
+      "to": [12.9, 2.7, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_tip",
+      "from": [12.1, 1.8, 4.8],
+      "to": [13, 2.9, 5.8],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_star_sq",
+      "from": [3.7, 1, 12.15],
+      "to": [7.3, 3.5, 12.85],
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "l_star_di",
+      "from": [4, 1.1, 12.2],
+      "to": [7, 3.4, 12.95],
+      "rotation": {
+        "origin": [5.5, 2.25, 12.55],
+        "axis": "z",
+        "angle": -45
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_star_gl",
+      "from": [3.5, 2.9, 12.25],
+      "to": [7.5, 3.56, 13.1],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_temple",
+      "from": [3.1, 2, 5.2],
+      "to": [3.8, 2.7, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_tip",
+      "from": [3, 1.8, 4.8],
+      "to": [3.9, 2.9, 5.8],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    }
+  ],
+  "display": {
+    "head": {
+      "translation": [0, 2, 1.5],
+      "scale": [1, 1, 1]
+    },
+    "gui": {
+      "rotation": [18, -30, 0],
+      "scale": [0.78, 0.78, 0.78]
+    }
+  }
+}

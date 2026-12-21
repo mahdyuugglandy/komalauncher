@@ -1,0 +1,358 @@
+{
+  "credit": "Minecraft 3D JSON Studio - Anime Girl Glasses #34",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/gls-anime-34-ribbon_half/primary",
+    "secondary": "item/gls-anime-34-ribbon_half/secondary",
+    "metal": "item/gls-anime-34-ribbon_half/metal",
+    "glow": "item/gls-anime-34-ribbon_half/glow",
+    "lens": "item/gls-anime-34-ribbon_half/lens"
+  },
+  "elements": [
+    {
+      "name": "bridge",
+      "from": [7.1, 1.9, 12.15],
+      "to": [8.9, 2.6, 12.95],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_lens",
+      "from": [8.8, 1, 12.2],
+      "to": [12.4, 3.2, 12.8],
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "r_top_bar",
+      "from": [8.6, 3, 12.15],
+      "to": [12.6, 3.45, 13],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_outer_rim",
+      "from": [12.1, 1, 12.15],
+      "to": [12.65, 3.4, 13],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_bow_mini",
+      "from": [12.4, 2.4, 10.2],
+      "to": [13.4, 3.6, 12],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_ribbon",
+      "from": [12.5, 0.4, 9.8],
+      "to": [13.1, 2.5, 11.2],
+      "rotation": {
+        "origin": [12.8, 2.4, 10.5],
+        "axis": "x",
+        "angle": -14
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_temple",
+      "from": [12.2, 2.1, 5.2],
+      "to": [12.8, 2.65, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_lens",
+      "from": [3.6, 1, 12.2],
+      "to": [7.2, 3.2, 12.8],
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "l_top_bar",
+      "from": [3.4, 3, 12.15],
+      "to": [7.4, 3.45, 13],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_outer_rim",
+      "from": [3.35, 1, 12.15],
+      "to": [3.9, 3.4, 13],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_bow_mini",
+      "from": [2.6, 2.4, 10.2],
+      "to": [3.6, 3.6, 12],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_ribbon",
+      "from": [2.9, 0.4, 9.8],
+      "to": [3.5, 2.5, 11.2],
+      "rotation": {
+        "origin": [3.2, 2.4, 10.5],
+        "axis": "x",
+        "angle": -14
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_temple",
+      "from": [3.2, 2.1, 5.2],
+      "to": [3.8, 2.65, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    }
+  ],
+  "display": {
+    "head": {
+      "translation": [0, 2, 1.5],
+      "scale": [1, 1, 1]
+    },
+    "gui": {
+      "rotation": [18, -30, 0],
+      "scale": [0.78, 0.78, 0.78]
+    }
+  }
+}

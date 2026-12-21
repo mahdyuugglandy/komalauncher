@@ -1,0 +1,394 @@
+{
+  "credit": "Minecraft 3D JSON Studio - gls-nvg-amber",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/glasses/gls-nvg-amber_primary",
+    "secondary": "item/glasses/gls-nvg-amber_secondary",
+    "metal": "item/glasses/gls-nvg-amber_metal",
+    "lens": "item/glasses/gls-nvg-amber_lens",
+    "glow": "item/glasses/gls-nvg-amber_glow"
+  },
+  "elements": [
+    {
+      "name": "nvg_mount",
+      "from": [6.4, 3, 12.1],
+      "to": [9.6, 4.8, 13.6],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "nvg_arm",
+      "from": [7.2, 2.6, 12.9],
+      "to": [8.8, 3.6, 14.3],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "nvg_bar",
+      "from": [3.2, 2, 12.6],
+      "to": [12.8, 3, 13.8],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "nvg_strap_back",
+      "from": [3.2, 2.1, 3.4],
+      "to": [12.8, 3.1, 4],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_tube_1",
+      "from": [8.8, 1.3, 13.2],
+      "to": [10.7, 3.1, 15.6],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_optic_1",
+      "from": [9.1, 1.6, 15.4],
+      "to": [10.4, 2.8, 15.9],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_tube_2",
+      "from": [10.9, 1.4, 12.8],
+      "to": [12.8, 3, 15],
+      "rotation": {
+        "origin": [11.2, 2.2, 13.6],
+        "axis": "y",
+        "angle": -18
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_optic_2",
+      "from": [11.2, 1.7, 14.8],
+      "to": [12.5, 2.7, 15.3],
+      "rotation": {
+        "origin": [11.2, 2.2, 13.6],
+        "axis": "y",
+        "angle": -18
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_strap_side",
+      "from": [12.2, 2.1, 3.5],
+      "to": [12.9, 3.1, 12.8],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_tube_1",
+      "from": [5.3, 1.3, 13.2],
+      "to": [7.2, 3.1, 15.6],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_optic_1",
+      "from": [5.6, 1.6, 15.4],
+      "to": [6.9, 2.8, 15.9],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_tube_2",
+      "from": [3.2, 1.4, 12.8],
+      "to": [5.1, 3, 15],
+      "rotation": {
+        "origin": [4.8, 2.2, 13.6],
+        "axis": "y",
+        "angle": 18
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_optic_2",
+      "from": [3.5, 1.7, 14.8],
+      "to": [4.8, 2.7, 15.3],
+      "rotation": {
+        "origin": [4.8, 2.2, 13.6],
+        "axis": "y",
+        "angle": 18
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_strap_side",
+      "from": [3.1, 2.1, 3.5],
+      "to": [3.8, 3.1, 12.8],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    }
+  ],
+  "display": {
+    "head": {
+      "translation": [0, 2, 0],
+      "scale": [1.05, 1.05, 1.05]
+    },
+    "gui": {
+      "rotation": [18, 155, 0],
+      "translation": [0, 2, 0],
+      "scale": [1.1, 1.1, 1.1]
+    }
+  }
+}

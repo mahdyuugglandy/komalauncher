@@ -1,0 +1,378 @@
+{
+  "credit": "Minecraft 3D JSON Studio - Anime Girl Glasses #1",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/gls-anime-01-heart_kawaii/primary",
+    "secondary": "item/gls-anime-01-heart_kawaii/secondary",
+    "metal": "item/gls-anime-01-heart_kawaii/metal",
+    "glow": "item/gls-anime-01-heart_kawaii/glow",
+    "lens": "item/gls-anime-01-heart_kawaii/lens"
+  },
+  "elements": [
+    {
+      "name": "bridge",
+      "from": [7.1, 1.9, 12.15],
+      "to": [8.9, 2.6, 12.95],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_heart_l",
+      "from": [8.8, 1.1, 12.1],
+      "to": [11.6, 3.6, 12.9],
+      "rotation": {
+        "origin": [10.4, 2.2, 12.5],
+        "axis": "z",
+        "angle": 28
+      },
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "r_heart_r",
+      "from": [9.6, 1.1, 12.1],
+      "to": [12.4, 3.6, 12.9],
+      "rotation": {
+        "origin": [10.8, 2.2, 12.5],
+        "axis": "z",
+        "angle": -28
+      },
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "r_rim_top",
+      "from": [8.6, 3.2, 12.15],
+      "to": [12.6, 3.62, 13.05],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_rim_bot",
+      "from": [9.6, 0.7, 12.15],
+      "to": [11.6, 1.12, 13.05],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_charm",
+      "from": [12.4, 1.6, 12.3],
+      "to": [13.5, 2.8, 13.2],
+      "rotation": {
+        "origin": [12.9, 2.2, 12.7],
+        "axis": "z",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_temple",
+      "from": [12.2, 2, 5.2],
+      "to": [12.9, 2.7, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_heart_l",
+      "from": [4.4, 1.1, 12.1],
+      "to": [7.2, 3.6, 12.9],
+      "rotation": {
+        "origin": [5.6, 2.2, 12.5],
+        "axis": "z",
+        "angle": -28
+      },
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "l_heart_r",
+      "from": [3.6, 1.1, 12.1],
+      "to": [6.4, 3.6, 12.9],
+      "rotation": {
+        "origin": [5.2, 2.2, 12.5],
+        "axis": "z",
+        "angle": 28
+      },
+      "faces": {
+        "north": {
+          "texture": "#lens"
+        },
+        "south": {
+          "texture": "#lens"
+        },
+        "west": {
+          "texture": "#lens"
+        },
+        "east": {
+          "texture": "#lens"
+        },
+        "up": {
+          "texture": "#lens"
+        },
+        "down": {
+          "texture": "#lens"
+        }
+      }
+    },
+    {
+      "name": "l_rim_top",
+      "from": [3.4, 3.2, 12.15],
+      "to": [7.4, 3.62, 13.05],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_rim_bot",
+      "from": [4.4, 0.7, 12.15],
+      "to": [6.4, 1.12, 13.05],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_charm",
+      "from": [2.5, 1.6, 12.3],
+      "to": [3.6, 2.8, 13.2],
+      "rotation": {
+        "origin": [3.1, 2.2, 12.7],
+        "axis": "z",
+        "angle": -45
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_temple",
+      "from": [3.1, 2, 5.2],
+      "to": [3.8, 2.7, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    }
+  ],
+  "display": {
+    "head": {
+      "translation": [0, 2, 1.5],
+      "scale": [1, 1, 1]
+    },
+    "gui": {
+      "rotation": [18, -30, 0],
+      "scale": [0.78, 0.78, 0.78]
+    }
+  }
+}

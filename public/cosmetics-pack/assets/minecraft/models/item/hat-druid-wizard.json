@@ -1,0 +1,463 @@
+{
+  "credit": "Minecraft 3D JSON Studio - hat-druid-wizard",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/hats/hat-druid-wizard_primary",
+    "secondary": "item/hats/hat-druid-wizard_secondary",
+    "metal": "item/hats/hat-druid-wizard_metal",
+    "glow": "item/hats/hat-druid-wizard_glow"
+  },
+  "elements": [
+    {
+      "name": "brim_core",
+      "from": [-0.97, 0.2, -0.97],
+      "to": [16.97, 1, 16.97],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "brim_edge_f",
+      "from": [-0.37, 0, 16.37],
+      "to": [16.37, 0.8, 17.77],
+      "rotation": {
+        "origin": [8, 0.4, 16.37],
+        "axis": "x",
+        "angle": 10
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "brim_edge_b",
+      "from": [-0.37, 0, -1.77],
+      "to": [16.37, 0.8, -0.37],
+      "rotation": {
+        "origin": [8, 0.4, -0.37],
+        "axis": "x",
+        "angle": -10
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "hat_band",
+      "from": [3.4, 0.9, 3.4],
+      "to": [12.6, 2.5, 12.6],
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "buckle_frame",
+      "from": [6.4, 0.9, 12.3],
+      "to": [9.6, 2.9, 13],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "buckle_gem",
+      "from": [7.1, 1.3, 12.75],
+      "to": [8.9, 2.5, 13.25],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "cone_1",
+      "from": [3.9, 2.3, 3.9],
+      "to": [12.1, 5.2, 12.1],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "cone_2",
+      "from": [4.6, 4.9, 4.1],
+      "to": [11.4, 8.56, 10.9],
+      "rotation": {
+        "origin": [8, 5, 7.5],
+        "axis": "x",
+        "angle": -8
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "cone_3",
+      "from": [5.4, 7.97, 3.6],
+      "to": [10.6, 11.73, 9],
+      "rotation": {
+        "origin": [8, 8.16, 6.4],
+        "axis": "x",
+        "angle": -18
+      },
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "cone_tip",
+      "from": [6.3, 10.74, 2.1],
+      "to": [9.7, 14.7, 6],
+      "rotation": {
+        "origin": [8, 11.14, 4.8],
+        "axis": "x",
+        "angle": -30
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "tip_ring",
+      "from": [7.2, 13.12, 1.4],
+      "to": [8.8, 14.91, 2.8],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "tip_star",
+      "from": [7.4, 11.12, 0.9],
+      "to": [8.6, 13.12, 2.1],
+      "rotation": {
+        "origin": [8, 12.12, 1.5],
+        "axis": "z",
+        "angle": 45
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_rune_stripe",
+      "from": [11.2, 2.8, 7.2],
+      "to": [12.3, 4.6, 8.8],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_brim_wing",
+      "from": [16.47, 0.1, 4.2],
+      "to": [17.87, 0.9, 11.8],
+      "rotation": {
+        "origin": [16.47, 0.5, 8],
+        "axis": "z",
+        "angle": 12
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_rune_stripe",
+      "from": [3.7, 2.8, 7.2],
+      "to": [4.8, 4.6, 8.8],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_brim_wing",
+      "from": [-1.87, 0.1, 4.2],
+      "to": [-0.47, 0.9, 11.8],
+      "rotation": {
+        "origin": [-0.47, 0.5, 8],
+        "axis": "z",
+        "angle": -12
+      },
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    }
+  ],
+  "display": {
+    "head": {
+      "translation": [0, 14, 0],
+      "scale": [1.1, 1.1, 1.1]
+    },
+    "gui": {
+      "rotation": [22, 145, 0],
+      "translation": [0, -1, 0],
+      "scale": [0.85, 0.85, 0.85]
+    }
+  }
+}

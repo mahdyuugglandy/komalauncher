@@ -1,0 +1,449 @@
+{
+  "credit": "Minecraft 3D JSON Studio - bot-hermes-emerald",
+  "texture_size": [16, 16],
+  "textures": {
+    "primary": "item/boots/bot-hermes-emerald_primary",
+    "secondary": "item/boots/bot-hermes-emerald_secondary",
+    "metal": "item/boots/bot-hermes-emerald_metal",
+    "glow": "item/boots/bot-hermes-emerald_glow"
+  },
+  "elements": [
+    {
+      "name": "r_sole",
+      "from": [8.5, 0, 5.6],
+      "to": [12.7, 0.8, 11.2],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_foot",
+      "from": [8.55, 0.7, 5.8],
+      "to": [12.649999999999999, 2.6, 10.9],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_shin",
+      "from": [8.6, 2.4, 5.9],
+      "to": [12.6, 7.2, 10.1],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "r_cuff_gold",
+      "from": [8.3, 6.2, 5.6],
+      "to": [12.899999999999999, 7.5, 10.4],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "r_strap_glow",
+      "from": [8.45, 2.6, 5.75],
+      "to": [12.75, 3.4, 10.25],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_ankle_w1",
+      "from": [12.4, 3.8, 5.2],
+      "to": [13.6, 6.2, 7.77],
+      "rotation": {
+        "origin": [12.6, 4.4, 7.4],
+        "axis": "x",
+        "angle": -24
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "r_ankle_w2",
+      "from": [12.5, 4.6, 1.99],
+      "to": [13.399999999999999, 6.8, 6.8],
+      "rotation": {
+        "origin": [12.6, 4.4, 7.4],
+        "axis": "x",
+        "angle": -24
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "r_ankle_w3",
+      "from": [12.549999999999999, 2.8, 2.65],
+      "to": [13.3, 4.6, 6.8],
+      "rotation": {
+        "origin": [12.6, 3.8, 7],
+        "axis": "x",
+        "angle": -12
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_sole",
+      "from": [3.3, 0, 5.6],
+      "to": [7.5, 0.8, 11.2],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_foot",
+      "from": [3.35, 0.7, 5.8],
+      "to": [7.45, 2.6, 10.9],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_shin",
+      "from": [3.4, 2.4, 5.9],
+      "to": [7.4, 7.2, 10.1],
+      "faces": {
+        "north": {
+          "texture": "#primary"
+        },
+        "south": {
+          "texture": "#primary"
+        },
+        "west": {
+          "texture": "#primary"
+        },
+        "east": {
+          "texture": "#primary"
+        },
+        "up": {
+          "texture": "#primary"
+        },
+        "down": {
+          "texture": "#primary"
+        }
+      }
+    },
+    {
+      "name": "l_cuff_gold",
+      "from": [3.1, 6.2, 5.6],
+      "to": [7.7, 7.5, 10.4],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "name": "l_strap_glow",
+      "from": [3.25, 2.6, 5.75],
+      "to": [7.55, 3.4, 10.25],
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_ankle_w1",
+      "from": [2.4, 3.8, 5.2],
+      "to": [3.6, 6.2, 7.77],
+      "rotation": {
+        "origin": [3.4, 4.4, 7.4],
+        "axis": "x",
+        "angle": -24
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    },
+    {
+      "name": "l_ankle_w2",
+      "from": [2.6, 4.6, 1.99],
+      "to": [3.5, 6.8, 6.8],
+      "rotation": {
+        "origin": [3.4, 4.4, 7.4],
+        "axis": "x",
+        "angle": -24
+      },
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "south": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "up": {
+          "texture": "#glow"
+        },
+        "down": {
+          "texture": "#glow"
+        }
+      }
+    },
+    {
+      "name": "l_ankle_w3",
+      "from": [2.7, 2.8, 2.65],
+      "to": [3.45, 4.6, 6.8],
+      "rotation": {
+        "origin": [3.4, 3.8, 7],
+        "axis": "x",
+        "angle": -12
+      },
+      "faces": {
+        "north": {
+          "texture": "#secondary"
+        },
+        "south": {
+          "texture": "#secondary"
+        },
+        "west": {
+          "texture": "#secondary"
+        },
+        "east": {
+          "texture": "#secondary"
+        },
+        "up": {
+          "texture": "#secondary"
+        },
+        "down": {
+          "texture": "#secondary"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [20, 145, 0],
+      "translation": [0, -1, 0],
+      "scale": [0.9, 0.9, 0.9]
+    }
+  }
+}
