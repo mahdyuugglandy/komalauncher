@@ -3,6 +3,7 @@ import { appwriteAccount, isAppwriteConfigured } from './appwrite';
 import type {
   AdminStoreStats,
   GameSessionTicketResponse,
+  InventoryItem,
   InventoryResponse,
   StoreCategory,
   StoreProduct,
@@ -13,6 +14,146 @@ let cachedAppwriteJwt: { token: string; expiresAt: number } | null = null;
 
 export function clearStoreAuthCache(): void {
   cachedAppwriteJwt = null;
+}
+
+interface CloudStoreInventoryState {
+  ownedIds: string[];
+  claimedAt: Record<string, string>;
+  equipped: Record<string, string>; // clothesSlot -> productId
+  v: number;
+}
+
+function mapCategoryToClothesSlot(
+  category: StoreProduct['category']
+): InventoryItem['clothesSlot'] {
+  switch (category) {
+    case 'skins':
+      return 'skin';
+    case 'capes':
+      return 'capes';
+    case 'glasses':
+      return 'glasses';
+    case 'hats':
+      return 'hats';
+    case 'back':
+    case 'wings':
+      return 'back';
+    case 'accessories':
+    case 'other':
+    default:
+      return 'other';
+  }
+}
+
+function getLocalInvKey(userId: string): string {
+  return `koma_store_inv_v1:${userId}`;
+}
+
+function normalizeCloudState(raw: unknown): CloudStoreInventoryState {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ownedIds: [], claimedAt: {}, equipped: {}, v: 1 };
+  }
+  const obj = raw as Record<string, unknown>;
+  const ownedIds = Array.isArray(obj.ownedIds)
+    ? Array.from(new Set(obj.ownedIds.filter((x): x is string => typeof x === 'string' && x.length > 0)))
+    : [];
+  const claimedAt: Record<string, string> = {};
+  if (obj.claimedAt && typeof obj.claimedAt === 'object' && !Array.isArray(obj.claimedAt)) {
+    for (const [k, v] of Object.entries(obj.claimedAt as Record<string, unknown>)) {
+      if (typeof v === 'string') claimedAt[k] = v;
+    }
+  }
+  const equipped: Record<string, string> = {};
+  if (obj.equipped && typeof obj.equipped === 'object' && !Array.isArray(obj.equipped)) {
+    for (const [slot, pid] of Object.entries(obj.equipped as Record<string, unknown>)) {
+      if (typeof pid === 'string' && pid.length > 0) equipped[slot] = pid;
+    }
+  }
+  const v = typeof obj.v === 'number' && Number.isFinite(obj.v) ? obj.v : 1;
+  return { ownedIds, claimedAt, equipped, v };
+}
+
+function readLocalInventoryState(userId: string): CloudStoreInventoryState {
+  try {
+    const raw = window.localStorage.getItem(getLocalInvKey(userId));
+    if (!raw) return { ownedIds: [], claimedAt: {}, equipped: {}, v: 1 };
+    return normalizeCloudState(JSON.parse(raw));
+  } catch {
+    return { ownedIds: [], claimedAt: {}, equipped: {}, v: 1 };
+  }
+}
+
+function writeLocalInventoryState(userId: string, state: CloudStoreInventoryState): void {
+  try {
+    window.localStorage.setItem(getLocalInvKey(userId), JSON.stringify(state));
+  } catch {
+    // ignore quota/storage errors
+  }
+}
+
+async function loadCloudInventoryState(user: WebUser | null): Promise<CloudStoreInventoryState> {
+  if (!user) return { ownedIds: [], claimedAt: {}, equipped: {}, v: 1 };
+  const local = readLocalInventoryState(user.id);
+  if (user.provider !== 'appwrite' || !isAppwriteConfigured() || !appwriteAccount) {
+    return local;
+  }
+  try {
+    const prefs = (await appwriteAccount.getPrefs()) as Record<string, unknown>;
+    const cloud = normalizeCloudState(prefs?.komaStore);
+    const mergedOwned = Array.from(new Set([...cloud.ownedIds, ...local.ownedIds]));
+    const mergedClaimedAt = { ...local.claimedAt, ...cloud.claimedAt };
+    const merged: CloudStoreInventoryState = {
+      ownedIds: mergedOwned,
+      claimedAt: mergedClaimedAt,
+      equipped: cloud.v >= local.v ? cloud.equipped : local.equipped,
+      v: Math.max(cloud.v, local.v),
+    };
+    writeLocalInventoryState(user.id, merged);
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
+async function saveCloudInventoryState(user: WebUser, state: CloudStoreInventoryState): Promise<void> {
+  writeLocalInventoryState(user.id, state);
+  if (user.provider !== 'appwrite' || !isAppwriteConfigured() || !appwriteAccount) {
+    return;
+  }
+  try {
+    const existing = (await appwriteAccount.getPrefs()) as Record<string, unknown>;
+    // Keep payload comfortably inside Appwrite's 65 KB user-prefs limit
+    let compactState: CloudStoreInventoryState = state;
+    if (JSON.stringify(compactState).length > 48000) {
+      compactState = {
+        ownedIds: state.ownedIds,
+        claimedAt: {},
+        equipped: state.equipped,
+        v: state.v,
+      };
+    }
+    await appwriteAccount.updatePrefs({ ...existing, komaStore: compactState });
+  } catch {
+    // Local storage copy already saved so user action still succeeds gracefully
+  }
+}
+
+function annotateProductsWithInventory(
+  products: StoreProduct[],
+  state: CloudStoreInventoryState
+): StoreProduct[] {
+  const ownedSet = new Set(state.ownedIds);
+  const equippedSet = new Set(Object.values(state.equipped));
+  return products.map((p) => {
+    const owned = ownedSet.has(p.id);
+    const equipped = owned && equippedSet.has(p.id);
+    return {
+      ...p,
+      owned,
+      equipped,
+      claimedAt: owned ? state.claimedAt[p.id] || null : null,
+    };
+  });
 }
 
 async function resolveAuthHeaders(user: WebUser | null, apiToken: string | null): Promise<Record<string, string>> {
@@ -221,10 +362,12 @@ export const storeApi = {
     if (res.code === 'BACKEND_UNAVAILABLE') {
       const fallback = await loadStaticProducts();
       if (fallback) {
+        const invState = await loadCloudInventoryState(user);
+        const annotated = annotateProductsWithInventory(fallback, invState);
         return {
           ok: true,
           status: 200,
-          data: filterAndSortProducts(fallback, params),
+          data: filterAndSortProducts(annotated, params),
           source: 'static',
         };
       }
@@ -243,38 +386,206 @@ export const storeApi = {
       const fallback = await loadStaticProducts();
       const match = fallback?.find((p) => p.id === id || p.slug === id);
       if (match) {
-        return { ok: true, status: 200, data: match, source: 'static' };
+        const invState = await loadCloudInventoryState(user);
+        const [annotated] = annotateProductsWithInventory([match], invState);
+        return { ok: true, status: 200, data: annotated, source: 'static' };
       }
     }
     return res;
   },
 
-  claimProduct: (id: string, user: WebUser | null, apiToken: string | null) =>
-    storeRequest<{ ok: boolean; message: string; product: StoreProduct }>(
+  claimProduct: async (
+    id: string,
+    user: WebUser | null,
+    apiToken: string | null
+  ): Promise<StoreApiResult<{ ok: boolean; message: string; product: StoreProduct }>> => {
+    const res = await storeRequest<{ ok: boolean; message: string; product: StoreProduct }>(
       `/api/store/products/${encodeURIComponent(id)}/claim`,
       { method: 'POST' },
       user,
       apiToken
-    ),
+    );
+    if (res.ok || res.code !== 'BACKEND_UNAVAILABLE') return res;
 
-  getInventory: (user: WebUser | null, apiToken: string | null) =>
-    storeRequest<InventoryResponse>('/api/store/inventory', {}, user, apiToken),
+    // Static / GitHub Pages fallback: save ownership in Appwrite Account Prefs + localStorage
+    if (!user) {
+      return {
+        ok: false,
+        status: 401,
+        code: 'UNAUTHORIZED',
+        error: 'برای دریافت آیتم ابتدا وارد حساب KOMA شوید.',
+      };
+    }
+    const products = await loadStaticProducts();
+    const product = products?.find((p) => p.id === id || p.slug === id);
+    if (!product) {
+      return { ok: false, status: 404, error: 'آیتم موردنظر یافت نشد.' };
+    }
+    const state = await loadCloudInventoryState(user);
+    if (state.ownedIds.includes(product.id)) {
+      return {
+        ok: false,
+        status: 409,
+        code: 'ALREADY_OWNED',
+        error: 'این آیتم قبلاً در انبار شما ثبت شده است.',
+      };
+    }
+    const now = new Date().toISOString();
+    const nextState: CloudStoreInventoryState = {
+      ownedIds: [product.id, ...state.ownedIds],
+      claimedAt: { ...state.claimedAt, [product.id]: now },
+      equipped: state.equipped,
+      v: state.v + 1,
+    };
+    await saveCloudInventoryState(user, nextState);
+    const updatedProduct: StoreProduct = {
+      ...product,
+      owned: true,
+      equipped: false,
+      claimedAt: now,
+      claimCount: (product.claimCount || 0) + 1,
+    };
+    return {
+      ok: true,
+      status: 201,
+      source: 'static',
+      data: {
+        ok: true,
+        message: `${product.name} با موفقیت در حساب KOMA شما ثبت و به انبار اضافه شد!`,
+        product: updatedProduct,
+      },
+    };
+  },
 
-  equipItem: (productId: string, user: WebUser | null, apiToken: string | null) =>
-    storeRequest<{ ok: boolean; productId: string; equipped: boolean }>(
+  getInventory: async (
+    user: WebUser | null,
+    apiToken: string | null
+  ): Promise<StoreApiResult<InventoryResponse>> => {
+    const res = await storeRequest<InventoryResponse>('/api/store/inventory', {}, user, apiToken);
+    if (res.ok || res.code !== 'BACKEND_UNAVAILABLE') return res;
+
+    if (!user) {
+      return { ok: false, status: 401, error: 'ابتدا وارد حساب KOMA شوید.' };
+    }
+    const [products, state] = await Promise.all([
+      loadStaticProducts(),
+      loadCloudInventoryState(user),
+    ]);
+    const productMap = new Map((products || []).map((p) => [p.id, p]));
+    const equippedIds = new Set(Object.values(state.equipped));
+
+    const items: InventoryItem[] = [];
+    for (const pid of state.ownedIds) {
+      const product = productMap.get(pid);
+      if (!product) continue;
+      const clothesSlot = mapCategoryToClothesSlot(product.category);
+      items.push({
+        ownershipId: `cloud-${user.id}-${pid}`,
+        productId: product.id,
+        name: product.name,
+        category: product.category,
+        clothesSlot,
+        rarity: product.rarity,
+        description: product.description,
+        imageUrl: product.imageUrl,
+        modelUrl: product.modelUrl,
+        modelFormat: product.modelFormat,
+        ...(product.modelTextures ? { modelTextures: product.modelTextures } : {}),
+        geometryKey: product.geometryKey,
+        attachment: product.attachment,
+        primaryColor: product.primaryColor,
+        secondaryColor: product.secondaryColor,
+        accentColor: product.accentColor,
+        animated: product.animated,
+        claimedAt: state.claimedAt[pid] || new Date().toISOString(),
+        ownershipStatus: 'OWNED',
+        equipped: equippedIds.has(pid),
+        equippedAt: null,
+      });
+    }
+    return {
+      ok: true,
+      status: 200,
+      source: 'static',
+      data: {
+        userId: user.id,
+        username: user.username,
+        profileVersion: state.v,
+        totalOwned: items.length,
+        items,
+      },
+    };
+  },
+
+  equipItem: async (
+    productId: string,
+    user: WebUser | null,
+    apiToken: string | null
+  ): Promise<StoreApiResult<{ ok: boolean; productId: string; equipped: boolean }>> => {
+    const res = await storeRequest<{ ok: boolean; productId: string; equipped: boolean }>(
       `/api/store/inventory/${encodeURIComponent(productId)}/equip`,
       { method: 'POST' },
       user,
       apiToken
-    ),
+    );
+    if (res.ok || res.code !== 'BACKEND_UNAVAILABLE') return res;
 
-  unequipItem: (productId: string, user: WebUser | null, apiToken: string | null) =>
-    storeRequest<{ ok: boolean; productId: string; equipped: boolean }>(
+    if (!user) return { ok: false, status: 401, error: 'ابتدا وارد حساب KOMA شوید.' };
+    const [products, state] = await Promise.all([
+      loadStaticProducts(),
+      loadCloudInventoryState(user),
+    ]);
+    if (!state.ownedIds.includes(productId)) {
+      return { ok: false, status: 403, error: 'این آیتم هنوز در انبار شما نیست.' };
+    }
+    const product = products?.find((p) => p.id === productId);
+    const slot = product ? mapCategoryToClothesSlot(product.category) : 'other';
+    const nextState: CloudStoreInventoryState = {
+      ...state,
+      equipped: { ...state.equipped, [slot]: productId },
+      v: state.v + 1,
+    };
+    await saveCloudInventoryState(user, nextState);
+    return {
+      ok: true,
+      status: 200,
+      source: 'static',
+      data: { ok: true, productId, equipped: true },
+    };
+  },
+
+  unequipItem: async (
+    productId: string,
+    user: WebUser | null,
+    apiToken: string | null
+  ): Promise<StoreApiResult<{ ok: boolean; productId: string; equipped: boolean }>> => {
+    const res = await storeRequest<{ ok: boolean; productId: string; equipped: boolean }>(
       `/api/store/inventory/${encodeURIComponent(productId)}/unequip`,
       { method: 'POST' },
       user,
       apiToken
-    ),
+    );
+    if (res.ok || res.code !== 'BACKEND_UNAVAILABLE') return res;
+
+    if (!user) return { ok: false, status: 401, error: 'ابتدا وارد حساب KOMA شوید.' };
+    const state = await loadCloudInventoryState(user);
+    const nextEquipped = { ...state.equipped };
+    for (const [slot, pid] of Object.entries(nextEquipped)) {
+      if (pid === productId) delete nextEquipped[slot];
+    }
+    const nextState: CloudStoreInventoryState = {
+      ...state,
+      equipped: nextEquipped,
+      v: state.v + 1,
+    };
+    await saveCloudInventoryState(user, nextState);
+    return {
+      ok: true,
+      status: 200,
+      source: 'static',
+      data: { ok: true, productId, equipped: false },
+    };
+  },
 
   createGameTicket: (
     payload: { playerUuid?: string; playerName?: string; serverKey?: string },
