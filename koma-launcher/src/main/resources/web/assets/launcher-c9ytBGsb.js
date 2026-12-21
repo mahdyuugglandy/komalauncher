@@ -1,4 +1,4 @@
-import { $ as LoaderCircle, A as MeshBasicMaterial, B as TorusGeometry, C as DirectionalLight, Ct as require_react, D as LinearFilter, E as InstancedMesh, F as PerspectiveCamera, G as Upload, H as require_jsx_runtime, I as PointLight, J as Shield, K as Trash2, L as RingGeometry, M as MeshStandardMaterial, N as NearestFilter, O as MathUtils, P as Object3D, Q as Package, R as SRGBColorSpace, S as CylinderGeometry, St as require_client, T as HemisphereLight, U as X, V as Vector3, W as User, X as Search, Y as ShieldCheck, Z as Plus, _ as Box3, a as getSoftwareCosmeticBoxes, at as Cpu, b as Clock$1, c as extractPixelBuffer, ct as Box, d as GLTFLoader, et as Layers, f as OrbitControls, g as AnimationMixer, gt as appwriteDatabases, i as disposeThreeObject, it as Crown, j as MeshLambertMaterial, k as Mesh, l as loadImageAsync, lt as ArrowRight, m as WebGLRenderer, n as animateCosmeticGroup, nt as Glasses, o as resolveSoftwareColor, ot as Copy, p as PMREMGenerator, pt as APPWRITE_DATABASE_ID, q as Sparkles, r as buildThreeCosmeticGroup, rt as Download, s as buildProceduralCapeCanvas, st as Check, t as ATTACHMENT_ANCHORS, tt as Image$1, u as resolveSkinAtlas, ut as createLucideIcon, v as BoxGeometry, w as Group, wt as __toESM, x as Color, xt as Query, y as CanvasTexture, yt as isAppwriteConfigured, z as Scene } from "./src-CfbPQB_D.js";
+import { $ as LoaderCircle, A as MeshBasicMaterial, B as TorusGeometry, C as DirectionalLight, Ct as require_react, D as LinearFilter, E as InstancedMesh, F as PerspectiveCamera, G as Upload, H as require_jsx_runtime, I as PointLight, J as Shield, K as Trash2, L as RingGeometry, M as MeshStandardMaterial, N as NearestFilter, O as MathUtils, P as Object3D, Q as Package, R as SRGBColorSpace, S as CylinderGeometry, St as require_client, T as HemisphereLight, U as X, V as Vector3, W as User, X as Search, Y as ShieldCheck, Z as Plus, _ as Box3, a as getSoftwareCosmeticBoxes, at as Cpu, b as Clock$1, c as extractPixelBuffer, ct as Box, d as GLTFLoader, et as Layers, f as OrbitControls, g as AnimationMixer, gt as appwriteDatabases, i as disposeThreeObject, it as Crown, j as MeshLambertMaterial, k as Mesh, l as loadImageAsync, lt as ArrowRight, m as WebGLRenderer, n as animateCosmeticGroup, nt as Glasses, o as resolveSoftwareColor, ot as Copy, p as PMREMGenerator, pt as APPWRITE_DATABASE_ID, q as Sparkles, r as buildThreeCosmeticGroup, rt as Download, s as buildProceduralCapeCanvas, st as Check, t as ATTACHMENT_ANCHORS, tt as Image$1, u as resolveSkinAtlas, ut as createLucideIcon, v as BoxGeometry, w as Group, wt as __toESM, x as Color, xt as Query, y as CanvasTexture, yt as isAppwriteConfigured, z as Scene } from "./src-DxRdoHHh.js";
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -2035,9 +2035,9 @@ async function syncCosmeticProfileToCloud(profile) {
 	}
 }
 /**
-* Retrieves server-authoritative verified ownership and equipped cosmetics
-* for a Minecraft UUID from the KOMA backend (/api/launcher/cosmetics/:uuid).
-* Never trusts local client data as proof of Store ownership.
+* Retrieves authoritative equipped cosmetics for an active KOMA game session UUID
+* from the KOMA backend (/api/launcher/cosmetics/:uuid).
+* Does not require Microsoft OAuth — identity is anchored to the KOMA account.
 */
 async function fetchServerCosmeticsByUuid(playerUuid) {
 	if (!playerUuid) return {
@@ -9438,7 +9438,7 @@ function ClothesView() {
 				return;
 			}
 			if (!res.data.verified) {
-				notify("Account Not Verified on Store", isFa ? "این UUID هنوز در وب‌سایت KOMA Store متصل و تأیید نشده است." : "Link and verify this Minecraft UUID on the KOMA website first.", "warning");
+				notify("No Active KOMA Session", isFa ? "نشست فعالی برای این UUID روی حساب KOMA ثبت نشده است. با حساب KOMA وارد شوید یا از Store همگام‌سازی کنید." : "No active KOMA game session found for this UUID. Sign in with your KOMA account to sync Store items.", "warning");
 				return;
 			}
 			let applied = 0;

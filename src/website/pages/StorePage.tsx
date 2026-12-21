@@ -4,7 +4,6 @@ import {
   Sparkles,
   Check,
   ShieldCheck,
-  Link2,
   Box,
   ArrowLeft,
   SlidersHorizontal,
@@ -12,7 +11,6 @@ import {
   Package,
 } from 'lucide-react';
 import type {
-  MinecraftAccountInfo,
   StoreCategory,
   StoreCategoryId,
   StoreProduct,
@@ -20,7 +18,7 @@ import type {
   WebUser,
   WebsiteRoute,
 } from '../types';
-import { launchMicrosoftLinkPopup, RARITY_STYLE, storeApi } from '../storeApi';
+import { RARITY_STYLE, storeApi } from '../storeApi';
 import { StoreCosmeticPreview } from '../components/StoreCosmeticPreview';
 import { ProductDetailModal } from '../components/ProductDetailModal';
 
@@ -49,7 +47,6 @@ export function StorePage({
 }: StorePageProps) {
   const [categories, setCategories] = useState<StoreCategory[]>([]);
   const [products, setProducts] = useState<StoreProduct[]>([]);
-  const [mcAccount, setMcAccount] = useState<MinecraftAccountInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -61,7 +58,6 @@ export function StorePage({
 
   const [activeProduct, setActiveProduct] = useState<StoreProduct | null>(null);
   const [claimingId, setClaimingId] = useState<string | null>(null);
-  const [linkingMc, setLinkingMc] = useState(false);
 
   const loadCategories = useCallback(async () => {
     const res = await storeApi.getCategories();
@@ -91,17 +87,6 @@ export function StorePage({
     setLoading(false);
   }, [selectedCategory, rarityFilter, search, sortBy, user, apiToken]);
 
-  const loadMcAccount = useCallback(async () => {
-    if (!user) {
-      setMcAccount(null);
-      return;
-    }
-    const res = await storeApi.getMinecraftAccount(user, apiToken);
-    if (res.ok && res.data) {
-      setMcAccount(res.data);
-    }
-  }, [user, apiToken]);
-
   useEffect(() => {
     void loadCategories();
   }, [loadCategories]);
@@ -113,11 +98,7 @@ export function StorePage({
     return () => window.clearTimeout(timer);
   }, [loadProducts]);
 
-  useEffect(() => {
-    void loadMcAccount();
-  }, [loadMcAccount]);
-
-  // Open pending product after login / OAuth return
+  // Open pending product after login return
   useEffect(() => {
     if (!initialProductId) return;
     const match = products.find((p) => p.id === initialProductId || p.slug === initialProductId);
@@ -161,19 +142,12 @@ export function StorePage({
       onRequireLogin(product.id);
       return;
     }
-    if (!mcAccount?.connected) {
-      setActiveProduct(product);
-      return;
-    }
     setClaimingId(product.id);
     try {
       const res = await storeApi.claimProduct(product.id, user, apiToken);
       if (res.ok && res.data?.product) {
         handleProductUpdated(res.data.product);
-        showToast('ok', `${product.name} با موفقیت به انبار شما اضافه شد!`);
-      } else if (res.code === 'MINECRAFT_NOT_CONNECTED') {
-        await loadMcAccount();
-        setActiveProduct(product);
+        showToast('ok', `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`);
       } else if (res.code === 'ALREADY_OWNED') {
         handleProductUpdated({ ...product, owned: true });
       } else {
@@ -181,25 +155,6 @@ export function StorePage({
       }
     } finally {
       setClaimingId(null);
-    }
-  };
-
-  const handleHeaderConnectMc = async () => {
-    if (!user) {
-      onNavigate({ page: 'auth', mode: 'login' });
-      return;
-    }
-    setLinkingMc(true);
-    try {
-      const outcome = await launchMicrosoftLinkPopup(user, apiToken);
-      if (outcome.ok) {
-        await loadMcAccount();
-        showToast('ok', `حساب Minecraft (${outcome.minecraftUsername || ''}) با موفقیت متصل شد!`);
-      } else {
-        showToast('err', outcome.error || 'اتصال حساب مایکروسافت ناموفق بود.');
-      }
-    } finally {
-      setLinkingMc(false);
     }
   };
 
@@ -279,24 +234,14 @@ export function StorePage({
                     onClick={() => onNavigate({ page: 'auth', mode: 'login' })}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs sm:text-sm font-bold text-white cursor-pointer transition-colors"
                   >
-                    ورود و اتصال حساب ماینکرفت
+                    ورود به حساب KOMA
                     <ArrowLeft className="w-4 h-4" />
                   </button>
-                ) : mcAccount?.connected && mcAccount.account ? (
+                ) : (
                   <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs font-semibold text-emerald-200">
                     <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                    <span>ماینکرفت متصل: {mcAccount.account.minecraftUsername}</span>
+                    <span>حساب KOMA فعال: {user.username}</span>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={linkingMc}
-                    onClick={handleHeaderConnectMc}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-xs sm:text-sm font-bold text-white cursor-pointer transition-colors"
-                  >
-                    {linkingMc ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-                    Connect Minecraft Account
-                  </button>
                 )}
 
                 {user && (
@@ -531,10 +476,8 @@ export function StorePage({
           categoryLabel={categoryMap[activeProduct.category]?.faName || activeProduct.category}
           user={user}
           apiToken={apiToken}
-          mcAccount={mcAccount}
           onClose={() => setActiveProduct(null)}
           onClaimed={handleProductUpdated}
-          onMcAccountChanged={loadMcAccount}
           onNavigate={onNavigate}
           onRequireLogin={(id) => {
             setActiveProduct(null);

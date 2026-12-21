@@ -144,10 +144,10 @@ export function ClothesView() {
       }
       if (!res.data.verified) {
         notify(
-          'Account Not Verified on Store',
+          'No Active KOMA Session',
           isFa
-            ? 'این UUID هنوز در وب‌سایت KOMA Store متصل و تأیید نشده است.'
-            : 'Link and verify this Minecraft UUID on the KOMA website first.',
+            ? 'نشست فعالی برای این UUID روی حساب KOMA ثبت نشده است. با حساب KOMA وارد شوید یا از Store همگام‌سازی کنید.'
+            : 'No active KOMA game session found for this UUID. Sign in with your KOMA account to sync Store items.',
           'warning'
         );
         return;

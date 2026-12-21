@@ -7,25 +7,14 @@ import { fileURLToPath } from 'node:url';
 import {
   buildSeedStoreProducts,
   formatMinecraftUuidDashed,
-  isValidMinecraftUuid,
   mapStoreCategoryToClothesSlot,
   STORE_CATEGORIES,
   type ClaimHistoryRecord,
   type CosmeticOwnershipRecord,
-  type MinecraftAccountRecord,
   type StoreCategoryId,
   type StoreProductRecord,
   type StoreRarity,
 } from './server/storeSchema.ts';
-import {
-  consumeOAuthState,
-  exchangeMicrosoftCodeForMinecraftProfile,
-  getAppBaseUrl,
-  getMicrosoftRedirectUri,
-  isMicrosoftOAuthConfigured,
-  renderOAuthCallbackHtml,
-  startMicrosoftOAuth,
-} from './server/minecraftAuth.ts';
 import { verifyAppwriteJwt, type VerifiedActor } from './server/appwriteVerify.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -106,9 +95,9 @@ interface ServerStore {
   adminClaimed: boolean;
   maintenanceState?: MaintenanceState;
   storeProducts: StoreProductRecord[];
-  minecraftAccounts: MinecraftAccountRecord[];
   cosmeticOwnership: CosmeticOwnershipRecord[];
   claimHistory: ClaimHistoryRecord[];
+  profileVersions: Record<string, number>;
 }
 
 interface AuthedRequest extends Request {
@@ -236,9 +225,10 @@ function loadStore(): ServerStore {
       Array.isArray(loaded.storeProducts) && loaded.storeProducts.length > 0
         ? loaded.storeProducts
         : buildSeedStoreProducts(),
-    minecraftAccounts: Array.isArray(loaded.minecraftAccounts) ? loaded.minecraftAccounts : [],
     cosmeticOwnership: Array.isArray(loaded.cosmeticOwnership) ? loaded.cosmeticOwnership : [],
     claimHistory: Array.isArray(loaded.claimHistory) ? loaded.claimHistory : [],
+    profileVersions:
+      loaded.profileVersions && typeof loaded.profileVersions === 'object' ? loaded.profileVersions : {},
   };
   fs.mkdirSync(STORE_ASSETS_DIR, { recursive: true });
 
@@ -463,7 +453,10 @@ app.use((req, res, next) => {
       res.setHeader('Access-Control-Allow-Origin', clean);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Appwrite-JWT');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type,Authorization,X-Appwrite-JWT,X-Koma-Game-Session'
+      );
       res.setHeader('Access-Control-Allow-Credentials', 'true');
     }
   }
@@ -1033,7 +1026,8 @@ app.patch('/api/admin/users/:id/role', requireAdmin, (req: AuthedRequest, res) =
 });
 
 // =====================================================================
-// KOMA STORE, INVENTORY, MINECRAFT OAUTH & LAUNCHER SYNC
+// KOMA STORE, INVENTORY, GAME SESSION TICKETS & MULTIPLAYER SYNC
+// KOMA Account is the SOLE central identity (no Microsoft/Xbox OAuth).
 // =====================================================================
 
 const VALID_STORE_CATEGORIES = new Set<Exclude<StoreCategoryId, 'all'>>([
@@ -1062,6 +1056,140 @@ const SAFE_ASSET_NAME_RE = /^[a-z0-9][a-z0-9_-]{4,80}\.(png|jpg|jpeg|webp|glb|gl
 const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024;
 const MAX_MODEL_UPLOAD_BYTES = 8 * 1024 * 1024;
 
+// --- Short-Lived Single-Use Game Session Tickets & Active Sessions ---
+const GAME_TICKET_TTL_MS = 2 * 60 * 1000; // 120 seconds single-use
+const GAME_SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours sliding
+const MAX_ACTIVE_GAME_SESSIONS = 2000;
+
+interface GameTicketRecord {
+  ticketHash: string;
+  userId: string;
+  username: string;
+  playerUuid?: string;
+  playerName?: string;
+  serverKey?: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+interface ActiveGameSession {
+  sessionId: string;
+  tokenHash: string;
+  userId: string;
+  username: string;
+  playerUuid: string;
+  playerName: string;
+  serverKey: string;
+  createdAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+}
+
+const gameTickets = new Map<string, GameTicketRecord>();
+const gameSessions = new Map<string, ActiveGameSession>();
+
+function normalizeServerKey(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().toLowerCase().replace(/[^a-z0-9.:/_-]/g, '').slice(0, 120);
+}
+
+function getProfileVersion(userId: string): number {
+  if (!store.profileVersions) store.profileVersions = {};
+  return store.profileVersions[userId] || 1;
+}
+
+function bumpProfileVersion(userId: string): number {
+  if (!store.profileVersions) store.profileVersions = {};
+  const next = (store.profileVersions[userId] || 1) + 1;
+  store.profileVersions[userId] = next;
+  return next;
+}
+
+function cleanupExpiredGameState(): void {
+  const now = Date.now();
+  for (const [hash, t] of gameTickets.entries()) {
+    if (t.expiresAt <= now) gameTickets.delete(hash);
+  }
+  for (const [hash, s] of gameSessions.entries()) {
+    if (s.expiresAt <= now) gameSessions.delete(hash);
+  }
+}
+
+setInterval(cleanupExpiredGameState, 60_000).unref();
+
+function extractGameSessionToken(req: Request): string | null {
+  const header = req.headers['x-koma-game-session'];
+  if (typeof header === 'string' && header.trim()) {
+    return header.trim();
+  }
+  const bearer = extractBearer(req);
+  if (bearer && bearer.startsWith('koma_gs_')) {
+    return bearer;
+  }
+  return null;
+}
+
+function resolveActiveGameSession(req: Request): ActiveGameSession | null {
+  cleanupExpiredGameState();
+  const token = extractGameSessionToken(req);
+  if (!token) return null;
+  const hash = hashToken(token);
+  const session = gameSessions.get(hash);
+  if (!session || session.expiresAt <= Date.now()) {
+    gameSessions.delete(hash);
+    return null;
+  }
+  return session;
+}
+
+function requireGameSession(req: Request & { gameSession?: ActiveGameSession }, res: Response, next: NextFunction): void {
+  const session = resolveActiveGameSession(req);
+  if (!session) {
+    res.status(401).json({
+      code: 'INVALID_GAME_SESSION',
+      error: 'نشست بازی نامعتبر یا منقضی شده است. لطفاً بازی را مجدداً از KOMA Launcher اجرا کنید.',
+    });
+    return;
+  }
+  req.gameSession = session;
+  next();
+}
+
+function buildEquippedMapForUser(userId: string): {
+  ownedProductIds: string[];
+  equipped: Record<string, Record<string, unknown>>;
+  profileVersion: number;
+} {
+  const ownerships = store.cosmeticOwnership.filter((o) => o.userId === userId);
+  const ownedProductIds = ownerships.map((o) => o.productId);
+  const equipped: Record<string, Record<string, unknown>> = {};
+  for (const o of ownerships) {
+    if (!o.equipped) continue;
+    const p = store.storeProducts.find((item) => item.id === o.productId && item.enabled);
+    if (!p) continue;
+    const slot = mapStoreCategoryToClothesSlot(p.category);
+    equipped[slot] = {
+      itemId: p.id,
+      productId: p.id,
+      name: p.name,
+      category: p.category,
+      geometryKey: p.geometryKey,
+      modelUrl: p.modelUrl,
+      modelFormat: p.modelFormat,
+      attachment: p.attachment,
+      primaryColor: p.primaryColor,
+      secondaryColor: p.secondaryColor,
+      accentColor: p.accentColor,
+      animated: p.animated,
+    };
+  }
+  return {
+    ownedProductIds,
+    equipped,
+    profileVersion: getProfileVersion(userId),
+  };
+}
+
 function normalizeHex(value: unknown, fallback: string): string {
   if (typeof value === 'string' && HEX_COLOR_RE.test(value.trim())) {
     return value.trim().toUpperCase();
@@ -1069,61 +1197,8 @@ function normalizeHex(value: unknown, fallback: string): string {
   return fallback;
 }
 
-function getMinecraftAccountForUser(userId: string): MinecraftAccountRecord | null {
-  return store.minecraftAccounts.find((a) => a.userId === userId) || null;
-}
-
 function isProductOwnedByUser(userId: string, productId: string): boolean {
   return store.cosmeticOwnership.some((o) => o.userId === userId && o.productId === productId);
-}
-
-function linkVerifiedMinecraftAccount(
-  userId: string,
-  identity: {
-    minecraftUuid: string;
-    minecraftUuidNoDash: string;
-    minecraftUsername: string;
-    avatarUrl: string;
-    xboxGamertag?: string;
-    verifiedAt: string;
-  }
-): { ok: true; account: MinecraftAccountRecord } | { ok: false; status: number; error: string } {
-  const normalizedUuid = formatMinecraftUuidDashed(identity.minecraftUuid);
-  if (!normalizedUuid || !isValidMinecraftUuid(normalizedUuid)) {
-    return { ok: false, status: 400, error: 'فرمت Minecraft UUID نامعتبر است.' };
-  }
-
-  // Prevent one Minecraft UUID from being linked to multiple KOMA accounts
-  const uuidConflict = store.minecraftAccounts.find(
-    (a) => a.minecraftUuid.toLowerCase() === normalizedUuid.toLowerCase() && a.userId !== userId
-  );
-  if (uuidConflict) {
-    return {
-      ok: false,
-      status: 409,
-      error: 'این حساب Minecraft قبلاً به یک حساب KOMA دیگر متصل شده است.',
-    };
-  }
-
-  const record: MinecraftAccountRecord = {
-    userId,
-    minecraftUuid: normalizedUuid,
-    minecraftUuidNoDash: normalizedUuid.replace(/-/g, ''),
-    minecraftUsername: sanitizeText(identity.minecraftUsername, 32),
-    avatarUrl: safeUrl(identity.avatarUrl),
-    verifiedAt: identity.verifiedAt,
-    verificationSource: 'microsoft_oauth',
-    xboxGamertag: identity.xboxGamertag ? sanitizeText(identity.xboxGamertag, 40) : undefined,
-  };
-
-  const existingIdx = store.minecraftAccounts.findIndex((a) => a.userId === userId);
-  if (existingIdx >= 0) {
-    store.minecraftAccounts[existingIdx] = record;
-  } else {
-    store.minecraftAccounts.push(record);
-  }
-  saveStore();
-  return { ok: true, account: record };
 }
 
 function buildPublicProduct(
@@ -1143,182 +1218,6 @@ function buildPublicProduct(
     claimedAt: ownership?.claimedAt || null,
   };
 }
-
-// --- Microsoft OAuth 2.0 Callback Routes (MUST be registered before Vite/static fallbacks) ---
-const handleMicrosoftOAuthCallback = async (req: Request, res: Response) => {
-  const code = typeof req.query.code === 'string' ? req.query.code : '';
-  const stateParam = typeof req.query.state === 'string' ? req.query.state : '';
-  const oauthError = typeof req.query.error === 'string' ? req.query.error : '';
-  const oauthErrorDesc = typeof req.query.error_description === 'string' ? req.query.error_description : '';
-  const fallbackOrigin = getAppBaseUrl() || '*';
-
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-
-  if (oauthError) {
-    res
-      .status(200)
-      .send(
-        renderOAuthCallbackHtml(
-          { type: 'OAUTH_AUTH_ERROR', error: oauthErrorDesc || 'ورود با مایکروسافت لغو شد.' },
-          fallbackOrigin
-        )
-      );
-    return;
-  }
-
-  const stateResult = consumeOAuthState(req, res, stateParam, true);
-  if (!stateResult.ok) {
-    res.status(200).send(renderOAuthCallbackHtml({ type: 'OAUTH_AUTH_ERROR', error: stateResult.error }, fallbackOrigin));
-    return;
-  }
-
-  const targetOrigin = stateResult.state.targetOrigin || fallbackOrigin;
-  if (!code) {
-    res
-      .status(200)
-      .send(renderOAuthCallbackHtml({ type: 'OAUTH_AUTH_ERROR', error: 'کد تأیید مایکروسافت دریافت نشد.' }, targetOrigin));
-    return;
-  }
-
-  try {
-    const verification = await exchangeMicrosoftCodeForMinecraftProfile(code);
-    if (!verification.ok) {
-      res
-        .status(200)
-        .send(renderOAuthCallbackHtml({ type: 'OAUTH_AUTH_ERROR', error: verification.error }, targetOrigin));
-      return;
-    }
-
-    const linkResult = linkVerifiedMinecraftAccount(stateResult.state.userId, verification.identity);
-    if (!linkResult.ok) {
-      res
-        .status(200)
-        .send(renderOAuthCallbackHtml({ type: 'OAUTH_AUTH_ERROR', error: linkResult.error }, targetOrigin));
-      return;
-    }
-
-    res.status(200).send(
-      renderOAuthCallbackHtml(
-        {
-          type: 'OAUTH_AUTH_SUCCESS',
-          minecraftUsername: linkResult.account.minecraftUsername,
-          minecraftUuid: linkResult.account.minecraftUuid,
-        },
-        targetOrigin
-      )
-    );
-  } catch {
-    res.status(200).send(
-      renderOAuthCallbackHtml(
-        { type: 'OAUTH_AUTH_ERROR', error: 'خطا در برقراری ارتباط با سرویس‌های مایکروسافت/ماینکرفت.' },
-        targetOrigin
-      )
-    );
-  }
-};
-
-app.get('/auth/callback', handleMicrosoftOAuthCallback);
-app.get('/auth/callback/', handleMicrosoftOAuthCallback);
-
-// --- Minecraft Account Connection Endpoints ---
-app.get('/api/minecraft/oauth/url', rateLimit(20, 5 * 60 * 1000), requireStoreAuth, (req: AuthedRequest, res) => {
-  const result = startMicrosoftOAuth(req, res, { id: req.actor!.id, email: req.actor!.email });
-  if (!result.ok || !result.url) {
-    res.status(result.status || 503).json({
-      configured: isMicrosoftOAuthConfigured(),
-      error: result.error || 'امکان شروع اتصال مایکروسافت وجود ندارد.',
-      redirectUri: getMicrosoftRedirectUri() || null,
-    });
-    return;
-  }
-  res.json({
-    configured: true,
-    url: result.url,
-    redirectUri: getMicrosoftRedirectUri(),
-  });
-});
-
-app.post('/api/minecraft/oauth/callback', rateLimit(20, 5 * 60 * 1000), requireStoreAuth, async (req: AuthedRequest, res) => {
-  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
-  const stateParam = typeof req.body?.state === 'string' ? req.body.state.trim() : '';
-  if (!code || !stateParam) {
-    res.status(400).json({ error: 'پارامترهای code و state الزامی هستند.' });
-    return;
-  }
-
-  const stateResult = consumeOAuthState(req, res, stateParam, false);
-  if (!stateResult.ok) {
-    res.status(400).json({ error: stateResult.error });
-    return;
-  }
-  if (stateResult.state.userId !== req.actor!.id) {
-    res.status(403).json({ error: 'این نشست OAuth متعلق به حساب کاربری فعلی نیست.' });
-    return;
-  }
-
-  const verification = await exchangeMicrosoftCodeForMinecraftProfile(code);
-  if (!verification.ok) {
-    res.status(400).json({ error: verification.error });
-    return;
-  }
-  const linkResult = linkVerifiedMinecraftAccount(req.actor!.id, verification.identity);
-  if (!linkResult.ok) {
-    res.status(linkResult.status).json({ error: linkResult.error });
-    return;
-  }
-  res.json({ connected: true, account: linkResult.account });
-});
-
-app.get('/api/minecraft/account', requireStoreAuth, (req: AuthedRequest, res) => {
-  const account = getMinecraftAccountForUser(req.actor!.id);
-  res.json({
-    connected: Boolean(account),
-    verified: Boolean(account),
-    oauthConfigured: isMicrosoftOAuthConfigured(),
-    redirectUri: getMicrosoftRedirectUri() || null,
-    account: account
-      ? {
-          minecraftUsername: account.minecraftUsername,
-          minecraftUuid: account.minecraftUuid,
-          avatarUrl: account.avatarUrl,
-          verifiedAt: account.verifiedAt,
-          verificationSource: account.verificationSource,
-        }
-      : null,
-  });
-});
-
-app.get('/api/minecraft/link/status', requireStoreAuth, (req: AuthedRequest, res) => {
-  const account = getMinecraftAccountForUser(req.actor!.id);
-  res.json({
-    connected: Boolean(account),
-    verified: Boolean(account),
-    oauthConfigured: isMicrosoftOAuthConfigured(),
-    minecraftUsername: account?.minecraftUsername || null,
-    minecraftUuid: account?.minecraftUuid || null,
-    verifiedAt: account?.verifiedAt || null,
-  });
-});
-
-// Explicitly refuse unverified username/UUID linking attempts
-app.post('/api/minecraft/link', rateLimit(15, 5 * 60 * 1000), requireStoreAuth, (_req, res) => {
-  res.status(403).json({
-    error:
-      'اتصال حساب ماینکرفت صرفاً از طریق احراز هویت رسمی Microsoft OAuth انجام می‌شود. نام کاربری یا UUID بدون تأیید پذیرفته نمی‌شود.',
-    useOAuthUrl: '/api/minecraft/oauth/url',
-    oauthConfigured: isMicrosoftOAuthConfigured(),
-  });
-});
-
-app.post('/api/minecraft/unlink', rateLimit(15, 5 * 60 * 1000), requireStoreAuth, (req: AuthedRequest, res) => {
-  const before = store.minecraftAccounts.length;
-  store.minecraftAccounts = store.minecraftAccounts.filter((a) => a.userId !== req.actor!.id);
-  if (store.minecraftAccounts.length !== before) {
-    saveStore();
-  }
-  res.json({ ok: true, connected: false, message: 'اتصال حساب Minecraft با موفقیت قطع شد.' });
-});
 
 // --- Store Public Catalog ---
 app.get('/api/store/categories', (_req, res) => {
@@ -1401,22 +1300,13 @@ app.get('/api/store/products/:id', async (req: AuthedRequest, res) => {
   res.json(buildPublicProduct(product, actor?.id || null));
 });
 
-// --- Store Claiming System (Free $0, Server-Verified, Duplicate-Protected) ---
+// --- Store Claiming System (Free $0, KOMA Account Only, Duplicate-Protected) ---
 app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireStoreAuth, (req: AuthedRequest, res) => {
   const actor = req.actor!;
   const productId = sanitizeText(req.params.id, 120);
   const product = store.storeProducts.find((p) => p.id === productId || p.slug === productId);
   if (!product || !product.enabled) {
     res.status(404).json({ error: 'این محصول در حال حاضر در دسترس نیست.' });
-    return;
-  }
-
-  const mcAccount = getMinecraftAccountForUser(actor.id);
-  if (!mcAccount) {
-    res.status(403).json({
-      code: 'MINECRAFT_NOT_CONNECTED',
-      error: 'برای دریافت آیتم‌های رایگان، ابتدا حساب رسمی Minecraft Java خود را متصل و تأیید کنید.',
-    });
     return;
   }
 
@@ -1436,7 +1326,6 @@ app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireS
   const ownership: CosmeticOwnershipRecord = {
     id: `own-${crypto.randomUUID()}`,
     userId: actor.id,
-    minecraftUuid: mcAccount.minecraftUuid,
     productId: product.id,
     claimedAt: now,
     pricePaid,
@@ -1449,7 +1338,6 @@ app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireS
   store.claimHistory.push({
     id: `clm-${crypto.randomUUID()}`,
     userId: actor.id,
-    minecraftUuid: mcAccount.minecraftUuid,
     productId: product.id,
     productName: product.name,
     pricePaid,
@@ -1458,20 +1346,20 @@ app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireS
   });
   product.claimCount = (product.claimCount || 0) + 1;
   product.updatedAt = now;
+  const profileVersion = bumpProfileVersion(actor.id);
   saveStore();
 
   res.status(201).json({
     ok: true,
-    message: `${product.name} با موفقیت به انبار شما و KOMA Launcher اضافه شد!`,
+    message: `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`,
     ownership,
+    profileVersion,
     product: buildPublicProduct(product, actor.id),
   });
 });
 
-// --- User Inventory & Server-Verified Equipping ---
-app.get('/api/store/inventory', requireStoreAuth, (req: AuthedRequest, res) => {
-  const actor = req.actor!;
-  const mcAccount = getMinecraftAccountForUser(actor.id);
+// --- User Inventory & Server-Verified Equipping (KOMA Account Identity) ---
+function buildInventoryPayload(actor: VerifiedActor) {
   const ownerships = store.cosmeticOwnership
     .filter((o) => o.userId === actor.id)
     .sort((a, b) => b.claimedAt.localeCompare(a.claimedAt));
@@ -1501,18 +1389,25 @@ app.get('/api/store/inventory', requireStoreAuth, (req: AuthedRequest, res) => {
         ownershipStatus: o.status,
         equipped: Boolean(o.equipped),
         equippedAt: o.equippedAt || null,
-        minecraftUuid: o.minecraftUuid,
       };
     })
     .filter(Boolean);
 
-  res.json({
-    minecraftConnected: Boolean(mcAccount),
-    minecraftUuid: mcAccount?.minecraftUuid || null,
-    minecraftUsername: mcAccount?.minecraftUsername || null,
+  return {
+    userId: actor.id,
+    username: actor.username,
+    profileVersion: getProfileVersion(actor.id),
     totalOwned: items.length,
     items,
-  });
+  };
+}
+
+app.get('/api/store/inventory', requireStoreAuth, (req: AuthedRequest, res) => {
+  res.json(buildInventoryPayload(req.actor!));
+});
+
+app.get('/api/store/owned', requireStoreAuth, (req: AuthedRequest, res) => {
+  res.json(buildInventoryPayload(req.actor!));
 });
 
 app.post('/api/store/inventory/:productId/equip', requireStoreAuth, (req: AuthedRequest, res) => {
@@ -1541,8 +1436,9 @@ app.post('/api/store/inventory/:productId/equip', requireStoreAuth, (req: Authed
       if (o.equipped) o.equippedAt = new Date().toISOString();
     }
   }
+  const profileVersion = bumpProfileVersion(actor.id);
   saveStore();
-  res.json({ ok: true, productId, slot, equipped: true });
+  res.json({ ok: true, productId, slot, equipped: true, profileVersion });
 });
 
 app.post('/api/store/inventory/:productId/unequip', requireStoreAuth, (req: AuthedRequest, res) => {
@@ -1554,8 +1450,9 @@ app.post('/api/store/inventory/:productId/unequip', requireStoreAuth, (req: Auth
     return;
   }
   ownership.equipped = false;
+  const profileVersion = bumpProfileVersion(actor.id);
   saveStore();
-  res.json({ ok: true, productId, equipped: false });
+  res.json({ ok: true, productId, equipped: false, profileVersion });
 });
 
 // --- Confined Store Asset Serving (Images & GLB/GLTF models) ---
@@ -1587,55 +1484,292 @@ app.get('/api/store/assets/:filename', (req, res) => {
   res.sendFile(resolved);
 });
 
-// --- KOMA Launcher & Forge 1.8.9 Authoritative Cosmetics Sync ---
+// --- Short-Lived Single-Use Game Session Ticket Auth & Multiplayer Sync ---
+app.post('/api/game/ticket', rateLimit(30, 5 * 60 * 1000), requireStoreAuth, (req: AuthedRequest, res) => {
+  cleanupExpiredGameState();
+  const actor = req.actor!;
+  const rawUuid = typeof req.body?.playerUuid === 'string' ? req.body.playerUuid : '';
+  const playerUuid = rawUuid ? formatMinecraftUuidDashed(rawUuid) || undefined : undefined;
+  const playerName = sanitizeText(req.body?.playerName, 32) || undefined;
+  const serverKey = normalizeServerKey(req.body?.serverKey) || undefined;
+
+  const ticket = `koma_gt_${crypto.randomBytes(24).toString('base64url')}`;
+  const ticketHash = hashToken(ticket);
+  const now = Date.now();
+  const expiresAt = now + GAME_TICKET_TTL_MS;
+
+  gameTickets.set(ticketHash, {
+    ticketHash,
+    userId: actor.id,
+    username: actor.username,
+    playerUuid,
+    playerName,
+    serverKey,
+    createdAt: now,
+    expiresAt,
+  });
+
+  res.status(201).json({
+    ok: true,
+    ticket,
+    userId: actor.id,
+    expiresAt: new Date(expiresAt).toISOString(),
+    expiresInSec: Math.round(GAME_TICKET_TTL_MS / 1000),
+  });
+});
+
+app.post('/api/game/session/exchange', rateLimit(40, 5 * 60 * 1000), (req: Request, res: Response) => {
+  cleanupExpiredGameState();
+  const rawTicket = typeof req.body?.ticket === 'string' ? req.body.ticket.trim() : '';
+  if (!rawTicket || !rawTicket.startsWith('koma_gt_')) {
+    res.status(400).json({ code: 'INVALID_TICKET', error: 'بلیط نشست بازی نامعتبر است.' });
+    return;
+  }
+
+  // Atomic single-use consumption: delete immediately before issuing session token
+  const ticketHash = hashToken(rawTicket);
+  const ticket = gameTickets.get(ticketHash);
+  if (!ticket) {
+    res.status(401).json({
+      code: 'TICKET_USED_OR_INVALID',
+      error: 'این بلیط نشست قبلاً مصرف شده یا نامعتبر است.',
+    });
+    return;
+  }
+  gameTickets.delete(ticketHash);
+
+  const now = Date.now();
+  if (ticket.expiresAt <= now) {
+    res.status(401).json({ code: 'TICKET_EXPIRED', error: 'بلیط نشست بازی منقضی شده است.' });
+    return;
+  }
+
+  const requestedUuid =
+    typeof req.body?.playerUuid === 'string' ? formatMinecraftUuidDashed(req.body.playerUuid) : null;
+  const playerUuid = requestedUuid || ticket.playerUuid || '';
+  if (!playerUuid) {
+    res.status(400).json({ code: 'MISSING_PLAYER_UUID', error: 'شناسه UUID بازیکن الزامی است.' });
+    return;
+  }
+  const playerName = sanitizeText(req.body?.playerName, 32) || ticket.playerName || ticket.username;
+  const serverKey = normalizeServerKey(req.body?.serverKey) || ticket.serverKey || 'lobby';
+
+  if (gameSessions.size >= MAX_ACTIVE_GAME_SESSIONS) {
+    const oldest = Array.from(gameSessions.entries()).sort((a, b) => a[1].lastSeenAt - b[1].lastSeenAt)[0];
+    if (oldest) gameSessions.delete(oldest[0]);
+  }
+
+  // Replace any stale session belonging to the same KOMA userId
+  for (const [h, s] of gameSessions.entries()) {
+    if (s.userId === ticket.userId) gameSessions.delete(h);
+  }
+
+  const sessionToken = `koma_gs_${crypto.randomBytes(32).toString('base64url')}`;
+  const tokenHash = hashToken(sessionToken);
+  const expiresAt = now + GAME_SESSION_TTL_MS;
+  const session: ActiveGameSession = {
+    sessionId: `gs-${crypto.randomUUID()}`,
+    tokenHash,
+    userId: ticket.userId,
+    username: ticket.username,
+    playerUuid,
+    playerName,
+    serverKey,
+    createdAt: now,
+    lastSeenAt: now,
+    expiresAt,
+  };
+  gameSessions.set(tokenHash, session);
+
+  const profile = buildEquippedMapForUser(session.userId);
+  res.status(200).json({
+    ok: true,
+    sessionToken,
+    sessionId: session.sessionId,
+    userId: session.userId,
+    username: session.username,
+    playerUuid: session.playerUuid,
+    playerName: session.playerName,
+    serverKey: session.serverKey,
+    identityMode: 'koma_session_uuid',
+    profileVersion: profile.profileVersion,
+    ownedProductIds: profile.ownedProductIds,
+    equipped: profile.equipped,
+    expiresAt: new Date(expiresAt).toISOString(),
+  });
+});
+
+app.post(
+  '/api/game/session/heartbeat',
+  rateLimit(120, 5 * 60 * 1000),
+  requireGameSession,
+  (req: Request & { gameSession?: ActiveGameSession }, res: Response) => {
+    const session = req.gameSession!;
+    const now = Date.now();
+    if (typeof req.body?.playerUuid === 'string') {
+      const formatted = formatMinecraftUuidDashed(req.body.playerUuid);
+      if (formatted) session.playerUuid = formatted;
+    }
+    if (typeof req.body?.playerName === 'string' && req.body.playerName.trim()) {
+      session.playerName = sanitizeText(req.body.playerName, 32);
+    }
+    if (typeof req.body?.serverKey === 'string') {
+      session.serverKey = normalizeServerKey(req.body.serverKey) || 'lobby';
+    }
+    session.lastSeenAt = now;
+    session.expiresAt = now + GAME_SESSION_TTL_MS;
+
+    res.json({
+      ok: true,
+      sessionId: session.sessionId,
+      serverKey: session.serverKey,
+      profileVersion: getProfileVersion(session.userId),
+      expiresAt: new Date(session.expiresAt).toISOString(),
+    });
+  }
+);
+
+app.post(
+  '/api/game/session/end',
+  requireGameSession,
+  (req: Request & { gameSession?: ActiveGameSession }, res: Response) => {
+    const session = req.gameSession!;
+    gameSessions.delete(session.tokenHash);
+    res.json({ ok: true, ended: true });
+  }
+);
+
+// Multiplayer cosmetic profile sync for active KOMA game sessions on the same server (or requested UUID list)
+app.get(
+  '/api/game/sync',
+  rateLimit(180, 5 * 60 * 1000),
+  requireGameSession,
+  (req: Request & { gameSession?: ActiveGameSession }, res: Response) => {
+    cleanupExpiredGameState();
+    const caller = req.gameSession!;
+    const serverKey = normalizeServerKey(req.query.serverKey) || caller.serverKey || '';
+    const rawUuids = typeof req.query.uuids === 'string' ? req.query.uuids : '';
+    const requestedUuids = new Set(
+      rawUuids
+        .split(',')
+        .map((u) => formatMinecraftUuidDashed(u))
+        .filter((u): u is string => Boolean(u))
+    );
+    const sinceDigest = sanitizeText(req.query.since, 64);
+
+    // Filter active sessions by same serverKey (or explicit requested UUID list)
+    const matchedSessions = Array.from(gameSessions.values()).filter((s) => {
+      if (requestedUuids.size > 0 && requestedUuids.has(s.playerUuid)) return true;
+      if (serverKey && s.serverKey === serverKey) return true;
+      return s.sessionId === caller.sessionId;
+    });
+
+    // Build deterministic digest for lightweight delta caching
+    const digestSource = matchedSessions
+      .map((s) => `${s.playerUuid}:${s.userId}:${getProfileVersion(s.userId)}`)
+      .sort()
+      .join('|');
+    const syncVersion = hashToken(digestSource).slice(0, 16);
+
+    if (sinceDigest && sinceDigest === syncVersion) {
+      res.json({
+        ok: true,
+        unchanged: true,
+        syncVersion,
+        serverKey,
+        playerCount: matchedSessions.length,
+        players: [],
+      });
+      return;
+    }
+
+    const players = matchedSessions.map((s) => {
+      const profile = buildEquippedMapForUser(s.userId);
+      return {
+        playerUuid: s.playerUuid,
+        playerName: s.playerName,
+        userId: s.userId,
+        komaUsername: s.username,
+        identityMode: 'koma_session_uuid',
+        profileVersion: profile.profileVersion,
+        equipped: profile.equipped,
+        updatedAt: new Date(s.lastSeenAt).toISOString(),
+      };
+    });
+
+    res.json({
+      ok: true,
+      unchanged: false,
+      syncVersion,
+      serverKey,
+      playerCount: players.length,
+      players,
+    });
+  }
+);
+
+app.get(
+  '/api/game/players/:uuid/cosmetics',
+  rateLimit(180, 5 * 60 * 1000),
+  requireGameSession,
+  (req: Request, res: Response) => {
+    cleanupExpiredGameState();
+    const formatted = formatMinecraftUuidDashed(String(req.params.uuid || ''));
+    if (!formatted) {
+      res.status(400).json({ error: 'Invalid player UUID.' });
+      return;
+    }
+    const active = Array.from(gameSessions.values()).find((s) => s.playerUuid === formatted);
+    if (!active) {
+      res.json({
+        active: false,
+        playerUuid: formatted,
+        equipped: {},
+      });
+      return;
+    }
+    const profile = buildEquippedMapForUser(active.userId);
+    res.json({
+      active: true,
+      identityMode: 'koma_session_uuid',
+      playerUuid: active.playerUuid,
+      playerName: active.playerName,
+      userId: active.userId,
+      komaUsername: active.username,
+      profileVersion: profile.profileVersion,
+      equipped: profile.equipped,
+      updatedAt: new Date(active.lastSeenAt).toISOString(),
+    });
+  }
+);
+
+// --- KOMA Launcher Authoritative Inventory & UUID Lookup (NO Microsoft OAuth) ---
 app.get('/api/launcher/inventory', requireStoreAuth, (req: AuthedRequest, res) => {
   const actor = req.actor!;
-  const mcAccount = getMinecraftAccountForUser(actor.id);
-  const ownerships = store.cosmeticOwnership.filter((o) => o.userId === actor.id);
-  const ownedIds = ownerships.map((o) => o.productId);
-  const equippedMap: Record<string, unknown> = {};
-  for (const o of ownerships) {
-    if (!o.equipped) continue;
-    const p = store.storeProducts.find((item) => item.id === o.productId);
-    if (!p) continue;
-    const slot = mapStoreCategoryToClothesSlot(p.category);
-    equippedMap[slot] = {
-      productId: p.id,
-      name: p.name,
-      category: p.category,
-      geometryKey: p.geometryKey,
-      modelUrl: p.modelUrl,
-      modelFormat: p.modelFormat,
-      attachment: p.attachment,
-      primaryColor: p.primaryColor,
-      secondaryColor: p.secondaryColor,
-      accentColor: p.accentColor,
-      animated: p.animated,
-    };
-  }
+  const profile = buildEquippedMapForUser(actor.id);
   res.json({
     source: 'koma-server-authoritative',
-    minecraftConnected: Boolean(mcAccount),
-    minecraftUuid: mcAccount?.minecraftUuid || null,
-    minecraftUsername: mcAccount?.minecraftUsername || null,
-    ownedProductIds: ownedIds,
-    equipped: equippedMap,
+    userId: actor.id,
+    username: actor.username,
+    profileVersion: profile.profileVersion,
+    ownedProductIds: profile.ownedProductIds,
+    equipped: profile.equipped,
     updatedAt: new Date().toISOString(),
   });
 });
 
 app.get('/api/launcher/cosmetics/:uuid', (req, res) => {
+  cleanupExpiredGameState();
   const formatted = formatMinecraftUuidDashed(String(req.params.uuid || ''));
   if (!formatted) {
-    res.status(400).json({ error: 'Invalid Minecraft UUID.' });
+    res.status(400).json({ error: 'Invalid player UUID.' });
     return;
   }
-  const mcAccount = store.minecraftAccounts.find(
-    (a) => a.minecraftUuid.toLowerCase() === formatted.toLowerCase()
-  );
-  if (!mcAccount) {
+  const activeSession = Array.from(gameSessions.values()).find((s) => s.playerUuid === formatted);
+  if (!activeSession) {
     res.json({
       verified: false,
+      activeSession: false,
       playerUuid: formatted,
       username: null,
       ownedProductIds: [],
@@ -1643,50 +1777,35 @@ app.get('/api/launcher/cosmetics/:uuid', (req, res) => {
     });
     return;
   }
-  const ownerships = store.cosmeticOwnership.filter((o) => o.userId === mcAccount.userId);
-  const equipped: Record<string, unknown> = {};
-  for (const o of ownerships) {
-    if (!o.equipped) continue;
-    const p = store.storeProducts.find((item) => item.id === o.productId && item.enabled);
-    if (!p) continue;
-    const slot = mapStoreCategoryToClothesSlot(p.category);
-    equipped[slot] = {
-      itemId: p.id,
-      name: p.name,
-      category: p.category,
-      geometryKey: p.geometryKey,
-      modelUrl: p.modelUrl,
-      modelFormat: p.modelFormat,
-      attachment: p.attachment,
-      primaryColor: p.primaryColor,
-      secondaryColor: p.secondaryColor,
-      accentColor: p.accentColor,
-      animated: p.animated,
-    };
-  }
+  const profile = buildEquippedMapForUser(activeSession.userId);
   res.json({
     verified: true,
-    playerUuid: mcAccount.minecraftUuid,
-    username: mcAccount.minecraftUsername,
-    ownedProductIds: ownerships.map((o) => o.productId),
-    equipped,
-    updatedAt: new Date().toISOString(),
+    activeSession: true,
+    identityMode: 'koma_session_uuid',
+    userId: activeSession.userId,
+    playerUuid: activeSession.playerUuid,
+    username: activeSession.playerName,
+    profileVersion: profile.profileVersion,
+    ownedProductIds: profile.ownedProductIds,
+    equipped: profile.equipped,
+    updatedAt: new Date(activeSession.lastSeenAt).toISOString(),
   });
 });
 
 // --- Admin Store Product Management (Server-enforced RBAC) ---
 app.get('/api/admin/store/stats', requireStoreAdmin, (_req, res) => {
+  cleanupExpiredGameState();
   const totalProducts = store.storeProducts.length;
   const enabledProducts = store.storeProducts.filter((p) => p.enabled).length;
   const totalClaims = store.claimHistory.length;
-  const linkedAccounts = store.minecraftAccounts.length;
+  const activeGameSessions = gameSessions.size;
   const uniqueOwners = new Set(store.cosmeticOwnership.map((o) => o.userId)).size;
   res.json({
     totalProducts,
     enabledProducts,
     disabledProducts: totalProducts - enabledProducts,
     totalClaims,
-    linkedAccounts,
+    activeGameSessions,
     uniqueOwners,
   });
 });

@@ -37,7 +37,6 @@ function parseHashRoute(): WebsiteRoute {
   if (raw === 'forgot') return { page: 'auth', mode: 'forgot' };
   if (raw === 'dashboard') return { page: 'dashboard', tab: 'profile' };
   if (raw === 'dashboard/inventory') return { page: 'dashboard', tab: 'inventory' };
-  if (raw === 'dashboard/minecraft') return { page: 'dashboard', tab: 'minecraft' };
   if (raw === 'admin') return { page: 'admin' };
   return { page: 'home' };
 }
@@ -58,7 +57,6 @@ function routeToHash(route: WebsiteRoute): string {
       return `#/${route.mode || 'login'}`;
     case 'dashboard':
       if (route.tab === 'inventory') return '#/dashboard/inventory';
-      if (route.tab === 'minecraft') return '#/dashboard/minecraft';
       return '#/dashboard';
     case 'admin':
       return '#/admin';

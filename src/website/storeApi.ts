@@ -2,8 +2,8 @@ import { buildApiUrl } from './api';
 import { appwriteAccount, isAppwriteConfigured } from './appwrite';
 import type {
   AdminStoreStats,
+  GameSessionTicketResponse,
   InventoryResponse,
-  MinecraftAccountInfo,
   StoreCategory,
   StoreProduct,
   WebUser,
@@ -131,21 +131,14 @@ export const storeApi = {
       apiToken
     ),
 
-  getMinecraftAccount: (user: WebUser | null, apiToken: string | null) =>
-    storeRequest<MinecraftAccountInfo>('/api/minecraft/account', {}, user, apiToken),
-
-  getMinecraftOAuthUrl: (user: WebUser | null, apiToken: string | null) =>
-    storeRequest<{ configured: boolean; url: string; redirectUri: string }>(
-      '/api/minecraft/oauth/url',
-      {},
-      user,
-      apiToken
-    ),
-
-  unlinkMinecraftAccount: (user: WebUser | null, apiToken: string | null) =>
-    storeRequest<{ ok: boolean; message: string }>(
-      '/api/minecraft/unlink',
-      { method: 'POST' },
+  createGameTicket: (
+    payload: { playerUuid?: string; playerName?: string; serverKey?: string },
+    user: WebUser | null,
+    apiToken: string | null
+  ) =>
+    storeRequest<GameSessionTicketResponse>(
+      '/api/game/ticket',
+      { method: 'POST', body: JSON.stringify(payload) },
       user,
       apiToken
     ),
@@ -201,109 +194,6 @@ export const storeApi = {
       apiToken
     ),
 };
-
-export interface OAuthPopupOutcome {
-  ok: boolean;
-  minecraftUsername?: string;
-  minecraftUuid?: string;
-  error?: string;
-}
-
-/**
- * Starts the official Microsoft OAuth popup flow directly against Microsoft's authorization URL.
- * Validates message origin & source window and polls popup closure cleanly.
- */
-export async function launchMicrosoftLinkPopup(
-  user: WebUser | null,
-  apiToken: string | null
-): Promise<OAuthPopupOutcome> {
-  const urlRes = await storeApi.getMinecraftOAuthUrl(user, apiToken);
-  if (!urlRes.ok || !urlRes.data?.url) {
-    return {
-      ok: false,
-      error: urlRes.error || 'امکان شروع احراز هویت رسمی مایکروسافت وجود ندارد.',
-    };
-  }
-
-  const popup = window.open(
-    urlRes.data.url,
-    'koma-microsoft-oauth',
-    'width=520,height=680,menubar=no,toolbar=no,location=yes,status=no'
-  );
-  if (!popup) {
-    return {
-      ok: false,
-      error: 'پنجره پاپ‌آپ توسط مرورگر مسدود شد. لطفاً اجازه باز کردن پاپ‌آپ را بدهید و دوباره تلاش کنید.',
-    };
-  }
-
-  return new Promise<OAuthPopupOutcome>((resolve) => {
-    let settled = false;
-
-    const finish = (outcome: OAuthPopupOutcome) => {
-      if (settled) return;
-      settled = true;
-      window.removeEventListener('message', onMessage);
-      window.clearInterval(pollTimer);
-      window.clearTimeout(timeoutTimer);
-      resolve(outcome);
-    };
-
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      if (event.source && event.source !== popup) return;
-      const data = event.data as {
-        type?: string;
-        minecraftUsername?: string;
-        minecraftUuid?: string;
-        error?: string;
-      } | null;
-      if (!data || typeof data !== 'object') return;
-      if (data.type === 'OAUTH_AUTH_SUCCESS') {
-        finish({
-          ok: true,
-          minecraftUsername: data.minecraftUsername,
-          minecraftUuid: data.minecraftUuid,
-        });
-      } else if (data.type === 'OAUTH_AUTH_ERROR') {
-        finish({
-          ok: false,
-          error: data.error || 'تأیید حساب مایکروسافت ناموفق بود.',
-        });
-      }
-    };
-
-    window.addEventListener('message', onMessage);
-
-    const pollTimer = window.setInterval(() => {
-      if (popup.closed) {
-        // Give postMessage a tiny grace period, then verify status from backend
-        window.setTimeout(async () => {
-          if (settled) return;
-          const statusRes = await storeApi.getMinecraftAccount(user, apiToken);
-          if (statusRes.ok && statusRes.data?.connected && statusRes.data.account) {
-            finish({
-              ok: true,
-              minecraftUsername: statusRes.data.account.minecraftUsername,
-              minecraftUuid: statusRes.data.account.minecraftUuid,
-            });
-          } else {
-            finish({ ok: false, error: 'پنجره احراز هویت بسته شد.' });
-          }
-        }, 350);
-      }
-    }, 500);
-
-    const timeoutTimer = window.setTimeout(() => {
-      try {
-        popup.close();
-      } catch {
-        // ignore
-      }
-      finish({ ok: false, error: 'زمان انتظار برای تأیید حساب مایکروسافت به پایان رسید.' });
-    }, 180_000);
-  });
-}
 
 export const RARITY_STYLE: Record<
   StoreProduct['rarity'],

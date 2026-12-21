@@ -128,29 +128,22 @@ export interface InventoryItem {
   ownershipStatus: 'OWNED';
   equipped: boolean;
   equippedAt: string | null;
-  minecraftUuid: string;
 }
 
 export interface InventoryResponse {
-  minecraftConnected: boolean;
-  minecraftUuid: string | null;
-  minecraftUsername: string | null;
+  userId: string;
+  username: string;
+  profileVersion: number;
   totalOwned: number;
   items: InventoryItem[];
 }
 
-export interface MinecraftAccountInfo {
-  connected: boolean;
-  verified: boolean;
-  oauthConfigured: boolean;
-  redirectUri: string | null;
-  account: {
-    minecraftUsername: string;
-    minecraftUuid: string;
-    avatarUrl: string;
-    verifiedAt: string;
-    verificationSource: 'microsoft_oauth';
-  } | null;
+export interface GameSessionTicketResponse {
+  ok: boolean;
+  ticket: string;
+  userId: string;
+  expiresAt: string;
+  expiresInSec: number;
 }
 
 export interface AdminStoreStats {
@@ -158,7 +151,7 @@ export interface AdminStoreStats {
   enabledProducts: number;
   disabledProducts: number;
   totalClaims: number;
-  linkedAccounts: number;
+  activeGameSessions: number;
   uniqueOwners: number;
 }
 
@@ -169,5 +162,5 @@ export type WebsiteRoute =
   | { page: 'news' }
   | { page: 'news-detail'; id: string }
   | { page: 'auth'; mode?: 'login' | 'register' | 'forgot' }
-  | { page: 'dashboard'; tab?: 'profile' | 'inventory' | 'minecraft' }
+  | { page: 'dashboard'; tab?: 'profile' | 'inventory' }
   | { page: 'admin' };

@@ -1,4 +1,4 @@
-import { $ as LoaderCircle, A as MeshBasicMaterial, C as DirectionalLight, Ct as require_react, F as PerspectiveCamera, G as Upload, H as require_jsx_runtime, I as PointLight, J as Shield, K as Trash2, L as RingGeometry, M as MeshStandardMaterial, N as NearestFilter, Q as Package, R as SRGBColorSpace, St as require_client, U as X, V as Vector3, W as User, X as Search, Y as ShieldCheck, Z as Plus, _ as Box3, _t as appwriteTeams, at as Cpu, b as Clock, bt as ID, ct as Box, d as GLTFLoader, et as Layers, f as OrbitControls, ft as APPWRITE_COLLECTIONS, gt as appwriteDatabases, h as AmbientLight, ht as appwriteAccount, i as disposeThreeObject, it as Crown, k as Mesh, lt as ArrowRight, m as WebGLRenderer, mt as APPWRITE_STATUS_DOC_ID, n as animateCosmeticGroup, nt as Glasses, ot as Copy, pt as APPWRITE_DATABASE_ID, q as Sparkles, r as buildThreeCosmeticGroup, rt as Download, st as Check, tt as Image, ut as createLucideIcon, v as BoxGeometry, vt as getFriendlyAppwriteError, w as Group, wt as __toESM, xt as Query, y as CanvasTexture, yt as isAppwriteConfigured, z as Scene } from "./src-CfbPQB_D.js";
+import { $ as LoaderCircle, A as MeshBasicMaterial, C as DirectionalLight, Ct as require_react, F as PerspectiveCamera, G as Upload, H as require_jsx_runtime, I as PointLight, J as Shield, K as Trash2, L as RingGeometry, M as MeshStandardMaterial, N as NearestFilter, Q as Package, R as SRGBColorSpace, St as require_client, U as X, V as Vector3, W as User, X as Search, Y as ShieldCheck, Z as Plus, _ as Box3, _t as appwriteTeams, at as Cpu, b as Clock, bt as ID, ct as Box, d as GLTFLoader, et as Layers, f as OrbitControls, ft as APPWRITE_COLLECTIONS, gt as appwriteDatabases, h as AmbientLight, ht as appwriteAccount, i as disposeThreeObject, it as Crown, k as Mesh, lt as ArrowRight, m as WebGLRenderer, mt as APPWRITE_STATUS_DOC_ID, n as animateCosmeticGroup, nt as Glasses, ot as Copy, pt as APPWRITE_DATABASE_ID, q as Sparkles, r as buildThreeCosmeticGroup, rt as Download, st as Check, tt as Image, ut as createLucideIcon, v as BoxGeometry, vt as getFriendlyAppwriteError, w as Group, wt as __toESM, xt as Query, y as CanvasTexture, yt as isAppwriteConfigured, z as Scene } from "./src-DxRdoHHh.js";
 // src/website/appwriteService.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_client = require_client();
@@ -863,9 +863,10 @@ var storeApi = {
 	getInventory: (user, apiToken) => storeRequest("/api/store/inventory", {}, user, apiToken),
 	equipItem: (productId, user, apiToken) => storeRequest(`/api/store/inventory/${encodeURIComponent(productId)}/equip`, { method: "POST" }, user, apiToken),
 	unequipItem: (productId, user, apiToken) => storeRequest(`/api/store/inventory/${encodeURIComponent(productId)}/unequip`, { method: "POST" }, user, apiToken),
-	getMinecraftAccount: (user, apiToken) => storeRequest("/api/minecraft/account", {}, user, apiToken),
-	getMinecraftOAuthUrl: (user, apiToken) => storeRequest("/api/minecraft/oauth/url", {}, user, apiToken),
-	unlinkMinecraftAccount: (user, apiToken) => storeRequest("/api/minecraft/unlink", { method: "POST" }, user, apiToken),
+	createGameTicket: (payload, user, apiToken) => storeRequest("/api/game/ticket", {
+		method: "POST",
+		body: JSON.stringify(payload)
+	}, user, apiToken),
 	adminGetStats: (user, apiToken) => storeRequest("/api/admin/store/stats", {}, user, apiToken),
 	adminGetProducts: (user, apiToken) => storeRequest("/api/admin/store/products", {}, user, apiToken),
 	adminCreateProduct: (payload, user, apiToken) => storeRequest("/api/admin/store/products", {
@@ -886,73 +887,6 @@ var storeApi = {
 		body: JSON.stringify(payload)
 	}, user, apiToken)
 };
-/**
-* Starts the official Microsoft OAuth popup flow directly against Microsoft's authorization URL.
-* Validates message origin & source window and polls popup closure cleanly.
-*/
-async function launchMicrosoftLinkPopup(user, apiToken) {
-	const urlRes = await storeApi.getMinecraftOAuthUrl(user, apiToken);
-	if (!urlRes.ok || !urlRes.data?.url) return {
-		ok: false,
-		error: urlRes.error || "امکان شروع احراز هویت رسمی مایکروسافت وجود ندارد."
-	};
-	const popup = window.open(urlRes.data.url, "koma-microsoft-oauth", "width=520,height=680,menubar=no,toolbar=no,location=yes,status=no");
-	if (!popup) return {
-		ok: false,
-		error: "پنجره پاپ‌آپ توسط مرورگر مسدود شد. لطفاً اجازه باز کردن پاپ‌آپ را بدهید و دوباره تلاش کنید."
-	};
-	return new Promise((resolve) => {
-		let settled = false;
-		const finish = (outcome) => {
-			if (settled) return;
-			settled = true;
-			window.removeEventListener("message", onMessage);
-			window.clearInterval(pollTimer);
-			window.clearTimeout(timeoutTimer);
-			resolve(outcome);
-		};
-		const onMessage = (event) => {
-			if (event.origin !== window.location.origin) return;
-			if (event.source && event.source !== popup) return;
-			const data = event.data;
-			if (!data || typeof data !== "object") return;
-			if (data.type === "OAUTH_AUTH_SUCCESS") finish({
-				ok: true,
-				minecraftUsername: data.minecraftUsername,
-				minecraftUuid: data.minecraftUuid
-			});
-			else if (data.type === "OAUTH_AUTH_ERROR") finish({
-				ok: false,
-				error: data.error || "تأیید حساب مایکروسافت ناموفق بود."
-			});
-		};
-		window.addEventListener("message", onMessage);
-		const pollTimer = window.setInterval(() => {
-			if (popup.closed) window.setTimeout(async () => {
-				if (settled) return;
-				const statusRes = await storeApi.getMinecraftAccount(user, apiToken);
-				if (statusRes.ok && statusRes.data?.connected && statusRes.data.account) finish({
-					ok: true,
-					minecraftUsername: statusRes.data.account.minecraftUsername,
-					minecraftUuid: statusRes.data.account.minecraftUuid
-				});
-				else finish({
-					ok: false,
-					error: "پنجره احراز هویت بسته شد."
-				});
-			}, 350);
-		}, 500);
-		const timeoutTimer = window.setTimeout(() => {
-			try {
-				popup.close();
-			} catch {}
-			finish({
-				ok: false,
-				error: "زمان انتظار برای تأیید حساب مایکروسافت به پایان رسید."
-			});
-		}, 18e4);
-	});
-}
 var RARITY_STYLE = {
 	COMMON: {
 		label: "COMMON",
@@ -1160,29 +1094,6 @@ var KeyRound = createLucideIcon("key-round", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var Link2 = createLucideIcon("link-2", [
-	["path", {
-		d: "M9 17H7A5 5 0 0 1 7 7h2",
-		key: "8i5ue5"
-	}],
-	["path", {
-		d: "M15 7h2a5 5 0 1 1 0 10h-2",
-		key: "1b9ql8"
-	}],
-	["line", {
-		x1: "8",
-		x2: "16",
-		y1: "12",
-		y2: "12",
-		key: "1jonct"
-	}]
-]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
 var LogIn = createLucideIcon("log-in", [
 	["path", {
 		d: "m10 17 5-5-5-5",
@@ -1354,50 +1265,6 @@ var Star = createLucideIcon("star", [["path", {
 	d: "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z",
 	key: "r04s7s"
 }]]);
-/**
-* @license lucide-react v0.546.0 - ISC
-*
-* This source code is licensed under the ISC license.
-* See the LICENSE file in the root directory of this source tree.
-*/
-var Unlink = createLucideIcon("unlink", [
-	["path", {
-		d: "m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71",
-		key: "yqzxt4"
-	}],
-	["path", {
-		d: "m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71",
-		key: "4qinb0"
-	}],
-	["line", {
-		x1: "8",
-		x2: "8",
-		y1: "2",
-		y2: "5",
-		key: "1041cp"
-	}],
-	["line", {
-		x1: "2",
-		x2: "5",
-		y1: "8",
-		y2: "8",
-		key: "14m1p5"
-	}],
-	["line", {
-		x1: "16",
-		x2: "16",
-		y1: "19",
-		y2: "22",
-		key: "rzdirn"
-	}],
-	["line", {
-		x1: "19",
-		x2: "22",
-		y1: "16",
-		y2: "16",
-		key: "ox905f"
-	}]
-]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -2332,44 +2199,16 @@ function StoreCosmeticPreview({ product, interactive = false, className = "" }) 
 	});
 }
 // src/website/components/ProductDetailModal.tsx
-function ProductDetailModal({ product, categoryLabel, user, apiToken, mcAccount, onClose, onClaimed, onMcAccountChanged, onNavigate, onRequireLogin }) {
+function ProductDetailModal({ product, categoryLabel, user, apiToken, onClose, onClaimed, onNavigate, onRequireLogin }) {
 	const [activeImage, setActiveImage] = import_react.useState("3d");
 	const [claiming, setClaiming] = import_react.useState(false);
-	const [linking, setLinking] = import_react.useState(false);
 	const [feedback, setFeedback] = import_react.useState(null);
 	const rarity = RARITY_STYLE[product.rarity] || RARITY_STYLE.RARE;
 	const isOwned = Boolean(product.owned);
-	const isConnected = Boolean(mcAccount?.connected && mcAccount.verified);
-	const handleConnectMinecraft = async () => {
-		setFeedback(null);
-		setLinking(true);
-		try {
-			const outcome = await launchMicrosoftLinkPopup(user, apiToken);
-			if (outcome.ok) {
-				await onMcAccountChanged();
-				setFeedback({
-					type: "ok",
-					text: `حساب Minecraft (${outcome.minecraftUsername || "تأیید‌شده"}) متصل شد! اکنون می‌توانید این آیتم رایگان را دریافت کنید.`
-				});
-			} else setFeedback({
-				type: "err",
-				text: outcome.error || "اتصال حساب مایکروسافت انجام نشد."
-			});
-		} finally {
-			setLinking(false);
-		}
-	};
 	const handleClaim = async () => {
 		setFeedback(null);
 		if (!user) {
 			onRequireLogin(product.id);
-			return;
-		}
-		if (!isConnected) {
-			setFeedback({
-				type: "warn",
-				text: "برای دریافت این آیتم رایگان، ابتدا حساب رسمی Minecraft Java خود را از طریق Microsoft OAuth متصل و تأیید کنید."
-			});
 			return;
 		}
 		if (isOwned) return;
@@ -2380,13 +2219,7 @@ function ProductDetailModal({ product, categoryLabel, user, apiToken, mcAccount,
 				onClaimed(res.data.product);
 				setFeedback({
 					type: "ok",
-					text: res.data.message || `${product.name} با موفقیت به انبار شما اضافه شد!`
-				});
-			} else if (res.code === "MINECRAFT_NOT_CONNECTED") {
-				await onMcAccountChanged();
-				setFeedback({
-					type: "warn",
-					text: res.error || "ابتدا حساب Minecraft خود را متصل کنید."
+					text: res.data.message || `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`
 				});
 			} else if (res.code === "ALREADY_OWNED") {
 				onClaimed({
@@ -2543,31 +2376,26 @@ function ProductDetailModal({ product, categoryLabel, user, apiToken, mcAccount,
 								})]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "rounded-2xl border border-white/[0.08] bg-[#12101A] p-3.5 space-y-2",
+								className: "rounded-2xl border border-white/[0.08] bg-[#12101A] p-3.5 space-y-1.5",
 								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "flex items-center justify-between gap-2 text-xs",
 									children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 										className: "text-slate-400",
-										children: "وضعیت اتصال ماینکرفت"
+										children: "حساب متصل"
 									}), !user ? /* @__PURE__ */ import_jsx_runtime.jsx("span", {
 										className: "text-amber-300 font-medium",
 										children: "نیاز به ورود به حساب KOMA"
-									}) : isConnected ? /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
+									}) : /* @__PURE__ */ import_jsx_runtime.jsxs("span", {
 										className: "inline-flex items-center gap-1 text-emerald-300 font-semibold",
 										children: [
 											/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-3.5 h-3.5" }),
-											"تأیید شده (",
-											mcAccount?.account?.minecraftUsername,
-											")"
+											user.username,
+											" (KOMA Account)"
 										]
-									}) : /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: "text-amber-300 font-semibold",
-										children: "متصل نیست"
 									})]
-								}), isConnected && mcAccount?.account?.minecraftUuid && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "text-[10px] font-mono text-slate-500 truncate",
-									dir: "ltr",
-									children: ["UUID: ", mcAccount.account.minecraftUuid]
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+									className: "text-[11px] text-slate-500",
+									children: "پس از دریافت، به‌صورت خودکار در KOMA Launcher و KOMA Clothes همگام می‌شود."
 								})]
 							}),
 							feedback && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -2598,18 +2426,6 @@ function ProductDetailModal({ product, categoryLabel, user, apiToken, mcAccount,
 							onClick: () => onRequireLogin(product.id),
 							className: "w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors",
 							children: [/* @__PURE__ */ import_jsx_runtime.jsx(LogIn, { className: "w-4 h-4" }), "ورود به حساب KOMA برای دریافت"]
-						}) : !isConnected ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "space-y-2",
-							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								disabled: linking,
-								onClick: handleConnectMinecraft,
-								className: "w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors",
-								children: [linking ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Link2, { className: "w-4 h-4" }), linking ? "در حال اتصال به مایکروسافت..." : "Connect Minecraft Account"]
-							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-								className: "text-[11px] text-center text-slate-400",
-								children: "پس از تأیید رسمی مایکروسافت، بلافاصله می‌توانید این آیتم را رایگان دریافت کنید."
-							})]
 						}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 							type: "button",
 							disabled: claiming,
@@ -2649,7 +2465,6 @@ var SORT_OPTIONS = [
 function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogin }) {
 	const [categories, setCategories] = import_react.useState([]);
 	const [products, setProducts] = import_react.useState([]);
-	const [mcAccount, setMcAccount] = import_react.useState(null);
 	const [loading, setLoading] = import_react.useState(true);
 	const [error, setError] = import_react.useState("");
 	const [toast, setToast] = import_react.useState(null);
@@ -2659,7 +2474,6 @@ function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogi
 	const [search, setSearch] = import_react.useState("");
 	const [activeProduct, setActiveProduct] = import_react.useState(null);
 	const [claimingId, setClaimingId] = import_react.useState(null);
-	const [linkingMc, setLinkingMc] = import_react.useState(false);
 	const loadCategories = import_react.useCallback(async () => {
 		const res = await storeApi.getCategories();
 		if (res.ok && Array.isArray(res.data)) setCategories(res.data);
@@ -2684,14 +2498,6 @@ function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogi
 		user,
 		apiToken
 	]);
-	const loadMcAccount = import_react.useCallback(async () => {
-		if (!user) {
-			setMcAccount(null);
-			return;
-		}
-		const res = await storeApi.getMinecraftAccount(user, apiToken);
-		if (res.ok && res.data) setMcAccount(res.data);
-	}, [user, apiToken]);
 	import_react.useEffect(() => {
 		loadCategories();
 	}, [loadCategories]);
@@ -2701,9 +2507,6 @@ function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogi
 		}, 150);
 		return () => window.clearTimeout(timer);
 	}, [loadProducts]);
-	import_react.useEffect(() => {
-		loadMcAccount();
-	}, [loadMcAccount]);
 	import_react.useEffect(() => {
 		if (!initialProductId) return;
 		const match = products.find((p) => p.id === initialProductId || p.slug === initialProductId);
@@ -2750,19 +2553,12 @@ function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogi
 			onRequireLogin(product.id);
 			return;
 		}
-		if (!mcAccount?.connected) {
-			setActiveProduct(product);
-			return;
-		}
 		setClaimingId(product.id);
 		try {
 			const res = await storeApi.claimProduct(product.id, user, apiToken);
 			if (res.ok && res.data?.product) {
 				handleProductUpdated(res.data.product);
-				showToast("ok", `${product.name} با موفقیت به انبار شما اضافه شد!`);
-			} else if (res.code === "MINECRAFT_NOT_CONNECTED") {
-				await loadMcAccount();
-				setActiveProduct(product);
+				showToast("ok", `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`);
 			} else if (res.code === "ALREADY_OWNED") handleProductUpdated({
 				...product,
 				owned: true
@@ -2770,25 +2566,6 @@ function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogi
 			else showToast("err", res.error || "خطا در دریافت آیتم.");
 		} finally {
 			setClaimingId(null);
-		}
-	};
-	const handleHeaderConnectMc = async () => {
-		if (!user) {
-			onNavigate({
-				page: "auth",
-				mode: "login"
-			});
-			return;
-		}
-		setLinkingMc(true);
-		try {
-			const outcome = await launchMicrosoftLinkPopup(user, apiToken);
-			if (outcome.ok) {
-				await loadMcAccount();
-				showToast("ok", `حساب Minecraft (${outcome.minecraftUsername || ""}) با موفقیت متصل شد!`);
-			} else showToast("err", outcome.error || "اتصال حساب مایکروسافت ناموفق بود.");
-		} finally {
-			setLinkingMc(false);
 		}
 	};
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -2857,16 +2634,10 @@ function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogi
 													mode: "login"
 												}),
 												className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs sm:text-sm font-bold text-white cursor-pointer transition-colors",
-												children: ["ورود و اتصال حساب ماینکرفت", /* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeft, { className: "w-4 h-4" })]
-											}) : mcAccount?.connected && mcAccount.account ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+												children: ["ورود به حساب KOMA", /* @__PURE__ */ import_jsx_runtime.jsx(ArrowLeft, { className: "w-4 h-4" })]
+											}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 												className: "inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs font-semibold text-emerald-200",
-												children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4 text-emerald-400" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["ماینکرفت متصل: ", mcAccount.account.minecraftUsername] })]
-											}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-												type: "button",
-												disabled: linkingMc,
-												onClick: handleHeaderConnectMc,
-												className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-xs sm:text-sm font-bold text-white cursor-pointer transition-colors",
-												children: [linkingMc ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Link2, { className: "w-4 h-4" }), "Connect Minecraft Account"]
+												children: [/* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4 text-emerald-400" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: ["حساب KOMA فعال: ", user.username] })]
 											}), user && /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 												type: "button",
 												onClick: () => onNavigate({
@@ -3098,10 +2869,8 @@ function StorePage({ user, apiToken, initialProductId, onNavigate, onRequireLogi
 				categoryLabel: categoryMap[activeProduct.category]?.faName || activeProduct.category,
 				user,
 				apiToken,
-				mcAccount,
 				onClose: () => setActiveProduct(null),
 				onClaimed: handleProductUpdated,
-				onMcAccountChanged: loadMcAccount,
 				onNavigate,
 				onRequireLogin: (id) => {
 					setActiveProduct(null);
@@ -3985,67 +3754,25 @@ function DashboardPage({ user, apiToken, initialTab = "profile", repo, news, onU
 	const [confirmPassword, setConfirmPassword] = import_react.useState("");
 	const [pwdMsg, setPwdMsg] = import_react.useState(null);
 	const [savingPwd, setSavingPwd] = import_react.useState(false);
-	const [mcInfo, setMcInfo] = import_react.useState(null);
-	const [mcBusy, setMcBusy] = import_react.useState(false);
-	const [mcMsg, setMcMsg] = import_react.useState(null);
 	const [inventory, setInventory] = import_react.useState([]);
 	const [invLoading, setInvLoading] = import_react.useState(false);
 	const [equipBusyId, setEquipBusyId] = import_react.useState(null);
+	const [profileVersion, setProfileVersion] = import_react.useState(1);
 	import_react.useEffect(() => {
 		setSection(initialTab);
 	}, [initialTab]);
-	const loadMcInfo = import_react.useCallback(async () => {
-		const res = await storeApi.getMinecraftAccount(user, apiToken);
-		if (res.ok && res.data) setMcInfo(res.data);
-	}, [user, apiToken]);
 	const loadInventory = import_react.useCallback(async () => {
 		setInvLoading(true);
 		const res = await storeApi.getInventory(user, apiToken);
-		if (res.ok && res.data) setInventory(res.data.items);
+		if (res.ok && res.data) {
+			setInventory(res.data.items);
+			setProfileVersion(res.data.profileVersion || 1);
+		}
 		setInvLoading(false);
 	}, [user, apiToken]);
 	import_react.useEffect(() => {
-		loadMcInfo();
 		loadInventory();
-	}, [loadMcInfo, loadInventory]);
-	const handleConnectMinecraft = async () => {
-		setMcMsg(null);
-		setMcBusy(true);
-		try {
-			const outcome = await launchMicrosoftLinkPopup(user, apiToken);
-			if (outcome.ok) {
-				await loadMcInfo();
-				setMcMsg({
-					type: "ok",
-					text: `حساب رسمی Minecraft (${outcome.minecraftUsername || ""}) با موفقیت متصل و تأیید شد!`
-				});
-			} else setMcMsg({
-				type: "err",
-				text: outcome.error || "اتصال حساب مایکروسافت ناموفق بود."
-			});
-		} finally {
-			setMcBusy(false);
-		}
-	};
-	const handleUnlinkMinecraft = async () => {
-		setMcMsg(null);
-		setMcBusy(true);
-		try {
-			const res = await storeApi.unlinkMinecraftAccount(user, apiToken);
-			if (res.ok) {
-				await loadMcInfo();
-				setMcMsg({
-					type: "ok",
-					text: res.data?.message || "اتصال حساب Minecraft قطع شد."
-				});
-			} else setMcMsg({
-				type: "err",
-				text: res.error || "خطا در قطع اتصال حساب."
-			});
-		} finally {
-			setMcBusy(false);
-		}
-	};
+	}, [loadInventory]);
 	const handleToggleEquip = async (item) => {
 		setEquipBusyId(item.productId);
 		try {
@@ -4174,23 +3901,15 @@ function DashboardPage({ user, apiToken, initialTab = "profile", repo, news, onU
 			}),
 			/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 				className: "flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#111119] border border-white/[0.08] w-fit",
-				children: [
-					{
-						id: "profile",
-						label: "حساب کاربری",
-						icon: Shield
-					},
-					{
-						id: "minecraft",
-						label: "اتصال ماینکرفت",
-						icon: Link2
-					},
-					{
-						id: "inventory",
-						label: `انبار من (${inventory.length})`,
-						icon: Package
-					}
-				].map((t) => {
+				children: [{
+					id: "profile",
+					label: "حساب KOMA",
+					icon: Shield
+				}, {
+					id: "inventory",
+					label: `انبار من (${inventory.length})`,
+					icon: Package
+				}].map((t) => {
 					const Icon = t.icon;
 					return /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
@@ -4200,115 +3919,80 @@ function DashboardPage({ user, apiToken, initialTab = "profile", repo, news, onU
 					}, t.id);
 				})
 			}),
-			(section === "minecraft" || section === "profile") && /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+			section === "profile" && /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 				className: "rounded-2xl border border-purple-500/25 bg-[linear-gradient(125deg,#130F20_0%,#0E0D15_60%,#160D24_100%)] p-6 space-y-5",
-				children: [
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "flex flex-col sm:flex-row sm:items-center justify-between gap-4",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-							className: "flex items-center gap-4",
-							children: [mcInfo?.connected && mcInfo.account?.avatarUrl ? /* @__PURE__ */ import_jsx_runtime.jsx("img", {
-								src: mcInfo.account.avatarUrl,
-								alt: mcInfo.account.minecraftUsername,
-								className: "w-14 h-14 rounded-xl border border-emerald-500/40 bg-[#09090D]",
-								referrerPolicy: "no-referrer"
-							}) : /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-								className: "w-14 h-14 rounded-xl border border-purple-500/30 bg-purple-500/10 flex items-center justify-center",
-								children: /* @__PURE__ */ import_jsx_runtime.jsx(Link2, { className: "w-6 h-6 text-purple-300" })
-							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "space-y-1",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-									className: "flex items-center gap-2",
-									children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
-										className: "text-lg font-bold text-white",
-										children: "Minecraft Account"
-									}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
-										className: `px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${mcInfo?.connected ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300" : "bg-amber-500/15 border-amber-500/35 text-amber-300"}`,
-										children: mcInfo?.connected ? "Connected" : "Not Connected"
-									})]
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
-									className: "text-xs text-slate-400",
-									children: "احراز هویت رسمی از طریق Microsoft OAuth (هرگز رمز عبور مایکروسافت از شما پرسیده نمی‌شود)."
+				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "flex flex-col sm:flex-row sm:items-center justify-between gap-4",
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "flex items-center gap-4",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "w-14 h-14 rounded-xl border border-emerald-500/35 bg-emerald-500/10 flex items-center justify-center",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-7 h-7 text-emerald-300" })
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "space-y-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ import_jsx_runtime.jsx("h2", {
+									className: "text-lg font-bold text-white",
+									children: "KOMA Unified Account"
+								}), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+									className: "px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-500/15 border-emerald-500/35 text-emerald-300",
+									children: "Active"
 								})]
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("p", {
+								className: "text-xs text-slate-400",
+								children: "این تنها حساب مورد نیاز برای KOMA Store، KOMA Launcher، بخش Clothes و ماد Forge 1.8.9 است (بدون نیاز به اتصال مایکروسافت)."
 							})]
-						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-							className: "flex flex-wrap items-center gap-2",
-							children: mcInfo?.connected ? /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								disabled: mcBusy,
-								onClick: handleUnlinkMinecraft,
-								className: "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 disabled:opacity-50 text-xs font-semibold text-red-200 cursor-pointer",
-								children: [mcBusy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-3.5 h-3.5 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(Unlink, { className: "w-3.5 h-3.5" }), "قطع اتصال (Unlink)"]
-							}) : /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
-								type: "button",
-								disabled: mcBusy,
-								onClick: handleConnectMinecraft,
-								className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-bold text-white cursor-pointer",
-								children: [mcBusy ? /* @__PURE__ */ import_jsx_runtime.jsx(LoaderCircle, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ import_jsx_runtime.jsx(ShieldCheck, { className: "w-4 h-4" }), "Connect Minecraft Account"]
-							})
 						})]
-					}),
-					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/[0.07]",
+					}), /* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+						type: "button",
+						onClick: () => setSection("inventory"),
+						className: "inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer",
 						children: [
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "text-[11px] text-slate-500",
-									children: "Minecraft Account"
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: `text-sm font-bold ${mcInfo?.connected ? "text-emerald-300" : "text-amber-300"}`,
-									children: mcInfo?.connected ? "Connected" : "Not Connected"
-								})]
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "text-[11px] text-slate-500",
-									children: "Minecraft Username"
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "text-sm font-bold text-white font-mono",
-									dir: "ltr",
-									children: mcInfo?.account?.minecraftUsername || "—"
-								})]
-							}),
-							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1",
-								children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "text-[11px] text-slate-500",
-									children: "Minecraft UUID"
-								}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-									className: "text-xs font-mono text-purple-200 truncate",
-									dir: "ltr",
-									title: mcInfo?.account?.minecraftUuid || "",
-									children: mcInfo?.account?.minecraftUuid || "—"
-								})]
-							})
+							/* @__PURE__ */ import_jsx_runtime.jsx(Package, { className: "w-4 h-4" }),
+							"مشاهده انبار (",
+							inventory.length,
+							")"
 						]
-					}),
-					mcInfo && !mcInfo.oauthConfigured && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-						className: "rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-start gap-2",
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx(CircleAlert, { className: "w-4 h-4 shrink-0 mt-0.5" }), /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [
-							"اتصال رسمی Microsoft OAuth روی سرور هنوز پیکربندی نشده است (متغیرهای ",
-							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+					})]
+				}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+					className: "grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/[0.07]",
+					children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-[11px] text-slate-500",
+								children: "KOMA User ID"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-xs font-mono text-purple-200 truncate",
 								dir: "ltr",
-								className: "font-mono",
-								children: "MICROSOFT_CLIENT_ID"
-							}),
-							" و ",
-							/* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								title: user.id,
+								children: user.id
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-[11px] text-slate-500",
+								children: "آیتم‌های دریافت‌شده"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-sm font-bold text-white font-mono tabular-nums",
+								children: inventory.length
+							})]
+						}),
+						/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "text-[11px] text-slate-500",
+								children: "نسخه همگام‌سازی (Sync Version)"
+							}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								className: "text-sm font-bold text-emerald-300 font-mono tabular-nums",
 								dir: "ltr",
-								className: "font-mono",
-								children: "MICROSOFT_CLIENT_SECRET"
-							}),
-							" باید در تنظیمات سرور ثبت شوند)."
-						] })]
-					}),
-					mcMsg && /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-						className: `rounded-xl px-4 py-2.5 text-xs ${mcMsg.type === "ok" ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-200" : "bg-red-500/10 border border-red-500/30 text-red-200"}`,
-						children: mcMsg.text
-					})
-				]
+								children: ["v", profileVersion]
+							})]
+						})
+					]
+				})]
 			}),
 			section === "inventory" && /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 				className: "space-y-4",
@@ -4816,8 +4500,8 @@ function AdminStoreTab({ currentUser, apiToken }) {
 						value: stats.totalClaims
 					},
 					{
-						label: "حساب‌های Minecraft متصل",
-						value: stats.linkedAccounts
+						label: "نشست‌های فعال بازی",
+						value: stats.activeGameSessions
 					}
 				].map((stat) => /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "rounded-2xl border border-white/[0.08] bg-[#111119] p-4 space-y-1",
@@ -5866,10 +5550,6 @@ function parseHashRoute() {
 		page: "dashboard",
 		tab: "inventory"
 	};
-	if (raw === "dashboard/minecraft") return {
-		page: "dashboard",
-		tab: "minecraft"
-	};
 	if (raw === "admin") return { page: "admin" };
 	return { page: "home" };
 }
@@ -5883,7 +5563,6 @@ function routeToHash(route) {
 		case "auth": return `#/${route.mode || "login"}`;
 		case "dashboard":
 			if (route.tab === "inventory") return "#/dashboard/inventory";
-			if (route.tab === "minecraft") return "#/dashboard/minecraft";
 			return "#/dashboard";
 		case "admin": return "#/admin";
 	}

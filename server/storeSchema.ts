@@ -49,21 +49,24 @@ export interface StoreProductRecord {
   tags: string[];
 }
 
-export interface MinecraftAccountRecord {
+export interface GameSessionSnapshot {
+  sessionId: string;
   userId: string;
-  minecraftUuid: string; // normalized dashed UUID v4 lowercase
-  minecraftUuidNoDash: string;
-  minecraftUsername: string;
-  avatarUrl: string;
-  verifiedAt: string;
-  verificationSource: 'microsoft_oauth';
-  xboxGamertag?: string;
+  username: string;
+  playerUuid: string;
+  playerName: string;
+  serverKey: string;
+  identityMode: 'koma_session_uuid';
+  profileVersion: number;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
 }
 
 export interface CosmeticOwnershipRecord {
   id: string;
   userId: string;
-  minecraftUuid: string;
+  minecraftUuid?: string;
   productId: string;
   claimedAt: string;
   pricePaid: number;
@@ -76,7 +79,7 @@ export interface CosmeticOwnershipRecord {
 export interface ClaimHistoryRecord {
   id: string;
   userId: string;
-  minecraftUuid: string;
+  minecraftUuid?: string;
   productId: string;
   productName: string;
   pricePaid: number;

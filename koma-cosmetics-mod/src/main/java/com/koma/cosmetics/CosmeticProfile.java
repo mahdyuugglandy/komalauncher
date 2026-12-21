@@ -5,27 +5,43 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Shared profile schema matching KOMA Launcher's koma-cosmetics/<uuid>.json
- * and Appwrite collection `cosmetics_profiles`.
+ * Shared profile schema matching KOMA Backend (/api/game/sync),
+ * KOMA Launcher (koma-cosmetics/<uuid>.json), and KOMA Store inventory.
+ * Anchored to the KOMA user ID (no Microsoft/Xbox account required).
  */
 public class CosmeticProfile {
+    public String userId = "";
+    public String komaUsername = "";
     public String playerUuid = "";
     public String username = "";
     public String skinModel = "Classic";
     public String capeId = "";
     public String capeColor = "#1E1033";
     public String capeTextureDataUrl = "";
+    public String identityMode = "koma_session_uuid";
+    public int profileVersion = 1;
     public Map<String, EquippedSlot> equipped = new HashMap<String, EquippedSlot>();
     public String updatedAt = "";
 
     public static class EquippedSlot {
         public String itemId = "";
+        public String productId = "";
+        public String name = "";
         public String category = "";
+        public String geometryKey = "";
+        public String modelUrl = "";
+        public String modelFormat = "procedural";
         public String attachment = "head";
         public String primaryColor = "#5B21B6";
         public String secondaryColor = "#1E1B2E";
         public String accentColor = "#A855F7";
+        public boolean animated = false;
         public Transform transform = new Transform();
+
+        public String resolveId() {
+            if (itemId != null && !itemId.isEmpty()) return itemId;
+            return productId != null ? productId : "";
+        }
     }
 
     public static class Transform {
@@ -36,6 +52,41 @@ public class CosmeticProfile {
         public float rotY = 0f;
         public float rotZ = 0f;
         public float scale = 1f;
+    }
+
+    public static class ExchangeResponse {
+        public boolean ok;
+        public String sessionToken;
+        public String sessionId;
+        public String userId;
+        public String username;
+        public String playerUuid;
+        public String playerName;
+        public String serverKey;
+        public String identityMode;
+        public int profileVersion;
+        public Map<String, EquippedSlot> equipped;
+        public String expiresAt;
+    }
+
+    public static class SyncResponse {
+        public boolean ok;
+        public boolean unchanged;
+        public String syncVersion;
+        public String serverKey;
+        public int playerCount;
+        public SyncPlayer[] players;
+    }
+
+    public static class SyncPlayer {
+        public String playerUuid;
+        public String playerName;
+        public String userId;
+        public String komaUsername;
+        public String identityMode;
+        public int profileVersion;
+        public Map<String, EquippedSlot> equipped;
+        public String updatedAt;
     }
 
     public static class AppwriteDocWrapper {

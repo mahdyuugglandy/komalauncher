@@ -3,7 +3,6 @@ import {
   Check,
   X,
   Sparkles,
-  Link2,
   ShieldCheck,
   Box,
   Layers,
@@ -11,8 +10,8 @@ import {
   AlertCircle,
   LogIn,
 } from 'lucide-react';
-import type { MinecraftAccountInfo, StoreProduct, WebUser, WebsiteRoute } from '../types';
-import { launchMicrosoftLinkPopup, RARITY_STYLE, storeApi } from '../storeApi';
+import type { StoreProduct, WebUser, WebsiteRoute } from '../types';
+import { RARITY_STYLE, storeApi } from '../storeApi';
 import { StoreCosmeticPreview } from './StoreCosmeticPreview';
 
 interface ProductDetailModalProps {
@@ -20,10 +19,8 @@ interface ProductDetailModalProps {
   categoryLabel: string;
   user: WebUser | null;
   apiToken: string | null;
-  mcAccount: MinecraftAccountInfo | null;
   onClose: () => void;
   onClaimed: (updated: StoreProduct) => void;
-  onMcAccountChanged: () => Promise<void>;
   onNavigate: (route: WebsiteRoute) => void;
   onRequireLogin: (productId: string) => void;
 }
@@ -33,55 +30,22 @@ export function ProductDetailModal({
   categoryLabel,
   user,
   apiToken,
-  mcAccount,
   onClose,
   onClaimed,
-  onMcAccountChanged,
   onNavigate,
   onRequireLogin,
 }: ProductDetailModalProps) {
   const [activeImage, setActiveImage] = useState<'3d' | string>('3d');
   const [claiming, setClaiming] = useState(false);
-  const [linking, setLinking] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err' | 'warn'; text: string } | null>(null);
 
   const rarity = RARITY_STYLE[product.rarity] || RARITY_STYLE.RARE;
   const isOwned = Boolean(product.owned);
-  const isConnected = Boolean(mcAccount?.connected && mcAccount.verified);
-
-  const handleConnectMinecraft = async () => {
-    setFeedback(null);
-    setLinking(true);
-    try {
-      const outcome = await launchMicrosoftLinkPopup(user, apiToken);
-      if (outcome.ok) {
-        await onMcAccountChanged();
-        setFeedback({
-          type: 'ok',
-          text: `حساب Minecraft (${outcome.minecraftUsername || 'تأیید‌شده'}) متصل شد! اکنون می‌توانید این آیتم رایگان را دریافت کنید.`,
-        });
-      } else {
-        setFeedback({
-          type: 'err',
-          text: outcome.error || 'اتصال حساب مایکروسافت انجام نشد.',
-        });
-      }
-    } finally {
-      setLinking(false);
-    }
-  };
 
   const handleClaim = async () => {
     setFeedback(null);
     if (!user) {
       onRequireLogin(product.id);
-      return;
-    }
-    if (!isConnected) {
-      setFeedback({
-        type: 'warn',
-        text: 'برای دریافت این آیتم رایگان، ابتدا حساب رسمی Minecraft Java خود را از طریق Microsoft OAuth متصل و تأیید کنید.',
-      });
       return;
     }
     if (isOwned) return;
@@ -93,11 +57,8 @@ export function ProductDetailModal({
         onClaimed(res.data.product);
         setFeedback({
           type: 'ok',
-          text: res.data.message || `${product.name} با موفقیت به انبار شما اضافه شد!`,
+          text: res.data.message || `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`,
         });
-      } else if (res.code === 'MINECRAFT_NOT_CONNECTED') {
-        await onMcAccountChanged();
-        setFeedback({ type: 'warn', text: res.error || 'ابتدا حساب Minecraft خود را متصل کنید.' });
       } else if (res.code === 'ALREADY_OWNED') {
         onClaimed({ ...product, owned: true });
         setFeedback({ type: 'ok', text: 'این آیتم قبلاً در انبار شما ثبت شده است.' });
@@ -265,26 +226,22 @@ export function ProductDetailModal({
                 </div>
               </div>
 
-              {/* Minecraft Verification Status */}
-              <div className="rounded-2xl border border-white/[0.08] bg-[#12101A] p-3.5 space-y-2">
+              {/* KOMA Account Identity Status */}
+              <div className="rounded-2xl border border-white/[0.08] bg-[#12101A] p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-400">وضعیت اتصال ماینکرفت</span>
+                  <span className="text-slate-400">حساب متصل</span>
                   {!user ? (
                     <span className="text-amber-300 font-medium">نیاز به ورود به حساب KOMA</span>
-                  ) : isConnected ? (
+                  ) : (
                     <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
                       <ShieldCheck className="w-3.5 h-3.5" />
-                      تأیید شده ({mcAccount?.account?.minecraftUsername})
+                      {user.username} (KOMA Account)
                     </span>
-                  ) : (
-                    <span className="text-amber-300 font-semibold">متصل نیست</span>
                   )}
                 </div>
-                {isConnected && mcAccount?.account?.minecraftUuid && (
-                  <div className="text-[10px] font-mono text-slate-500 truncate" dir="ltr">
-                    UUID: {mcAccount.account.minecraftUuid}
-                  </div>
-                )}
+                <div className="text-[11px] text-slate-500">
+                  پس از دریافت، به‌صورت خودکار در KOMA Launcher و KOMA Clothes همگام می‌شود.
+                </div>
               </div>
 
               {feedback && (
@@ -339,25 +296,6 @@ export function ProductDetailModal({
                   <LogIn className="w-4 h-4" />
                   ورود به حساب KOMA برای دریافت
                 </button>
-              ) : !isConnected ? (
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    disabled={linking}
-                    onClick={handleConnectMinecraft}
-                    className="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
-                  >
-                    {linking ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Link2 className="w-4 h-4" />
-                    )}
-                    {linking ? 'در حال اتصال به مایکروسافت...' : 'Connect Minecraft Account'}
-                  </button>
-                  <p className="text-[11px] text-center text-slate-400">
-                    پس از تأیید رسمی مایکروسافت، بلافاصله می‌توانید این آیتم را رایگان دریافت کنید.
-                  </p>
-                </div>
               ) : (
                 <button
                   type="button"

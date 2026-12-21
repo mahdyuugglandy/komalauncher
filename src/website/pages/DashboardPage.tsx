@@ -4,23 +4,19 @@ import {
   Shield,
   ArrowLeft,
   ExternalLink,
-  Link2,
-  Unlink,
   ShieldCheck,
   Package,
   Sparkles,
   Check,
   Loader2,
   ShoppingBag,
-  AlertCircle,
 } from 'lucide-react';
 import { getFriendlyAppwriteError } from '../appwrite';
 import { updateAppwritePassword, updateAppwriteUsername } from '../appwriteService';
-import { launchMicrosoftLinkPopup, RARITY_STYLE, storeApi } from '../storeApi';
+import { RARITY_STYLE, storeApi } from '../storeApi';
 import { StoreCosmeticPreview } from '../components/StoreCosmeticPreview';
 import type {
   InventoryItem,
-  MinecraftAccountInfo,
   NewsArticle,
   WebUser,
   WebsiteRoute,
@@ -29,7 +25,7 @@ import type {
 interface DashboardPageProps {
   user: WebUser;
   apiToken: string | null;
-  initialTab?: 'profile' | 'inventory' | 'minecraft';
+  initialTab?: 'profile' | 'inventory';
   repo: string | null;
   news: NewsArticle[];
   onUserUpdated: (user: WebUser) => void;
@@ -48,7 +44,7 @@ export function DashboardPage({
   onNavigate,
 }: DashboardPageProps) {
   const isAppwrite = user.provider === 'appwrite';
-  const [section, setSection] = useState<'profile' | 'inventory' | 'minecraft'>(initialTab);
+  const [section, setSection] = useState<'profile' | 'inventory'>(initialTab);
   const [username, setUsername] = useState(user.username);
   const [profileMsg, setProfileMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -59,74 +55,28 @@ export function DashboardPage({
   const [pwdMsg, setPwdMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [savingPwd, setSavingPwd] = useState(false);
 
-  // Minecraft Account & Inventory state
-  const [mcInfo, setMcInfo] = useState<MinecraftAccountInfo | null>(null);
-  const [mcBusy, setMcBusy] = useState(false);
-  const [mcMsg, setMcMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [invLoading, setInvLoading] = useState(false);
   const [equipBusyId, setEquipBusyId] = useState<string | null>(null);
+  const [profileVersion, setProfileVersion] = useState<number>(1);
 
   useEffect(() => {
     setSection(initialTab);
   }, [initialTab]);
-
-  const loadMcInfo = useCallback(async () => {
-    const res = await storeApi.getMinecraftAccount(user, apiToken);
-    if (res.ok && res.data) {
-      setMcInfo(res.data);
-    }
-  }, [user, apiToken]);
 
   const loadInventory = useCallback(async () => {
     setInvLoading(true);
     const res = await storeApi.getInventory(user, apiToken);
     if (res.ok && res.data) {
       setInventory(res.data.items);
+      setProfileVersion(res.data.profileVersion || 1);
     }
     setInvLoading(false);
   }, [user, apiToken]);
 
   useEffect(() => {
-    void loadMcInfo();
     void loadInventory();
-  }, [loadMcInfo, loadInventory]);
-
-  const handleConnectMinecraft = async () => {
-    setMcMsg(null);
-    setMcBusy(true);
-    try {
-      const outcome = await launchMicrosoftLinkPopup(user, apiToken);
-      if (outcome.ok) {
-        await loadMcInfo();
-        setMcMsg({
-          type: 'ok',
-          text: `حساب رسمی Minecraft (${outcome.minecraftUsername || ''}) با موفقیت متصل و تأیید شد!`,
-        });
-      } else {
-        setMcMsg({ type: 'err', text: outcome.error || 'اتصال حساب مایکروسافت ناموفق بود.' });
-      }
-    } finally {
-      setMcBusy(false);
-    }
-  };
-
-  const handleUnlinkMinecraft = async () => {
-    setMcMsg(null);
-    setMcBusy(true);
-    try {
-      const res = await storeApi.unlinkMinecraftAccount(user, apiToken);
-      if (res.ok) {
-        await loadMcInfo();
-        setMcMsg({ type: 'ok', text: res.data?.message || 'اتصال حساب Minecraft قطع شد.' });
-      } else {
-        setMcMsg({ type: 'err', text: res.error || 'خطا در قطع اتصال حساب.' });
-      }
-    } finally {
-      setMcBusy(false);
-    }
-  };
+  }, [loadInventory]);
 
   const handleToggleEquip = async (item: InventoryItem) => {
     setEquipBusyId(item.productId);
@@ -249,8 +199,7 @@ export function DashboardPage({
       {/* Dashboard Navigation Tabs */}
       <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#111119] border border-white/[0.08] w-fit">
         {[
-          { id: 'profile' as const, label: 'حساب کاربری', icon: Shield },
-          { id: 'minecraft' as const, label: 'اتصال ماینکرفت', icon: Link2 },
+          { id: 'profile' as const, label: 'حساب KOMA', icon: Shield },
           { id: 'inventory' as const, label: `انبار من (${inventory.length})`, icon: Package },
         ].map((t) => {
           const Icon = t.icon;
@@ -270,108 +219,57 @@ export function DashboardPage({
         })}
       </div>
 
-      {/* MINECRAFT ACCOUNT CONNECTION SECTION (Always visible in 'minecraft' tab, compact card in 'profile') */}
-      {(section === 'minecraft' || section === 'profile') && (
+      {/* UNIFIED KOMA ACCOUNT IDENTITY CARD */}
+      {section === 'profile' && (
         <section className="rounded-2xl border border-purple-500/25 bg-[linear-gradient(125deg,#130F20_0%,#0E0D15_60%,#160D24_100%)] p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              {mcInfo?.connected && mcInfo.account?.avatarUrl ? (
-                <img
-                  src={mcInfo.account.avatarUrl}
-                  alt={mcInfo.account.minecraftUsername}
-                  className="w-14 h-14 rounded-xl border border-emerald-500/40 bg-[#09090D]"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <div className="w-14 h-14 rounded-xl border border-purple-500/30 bg-purple-500/10 flex items-center justify-center">
-                  <Link2 className="w-6 h-6 text-purple-300" />
-                </div>
-              )}
+              <div className="w-14 h-14 rounded-xl border border-emerald-500/35 bg-emerald-500/10 flex items-center justify-center">
+                <ShieldCheck className="w-7 h-7 text-emerald-300" />
+              </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-bold text-white">Minecraft Account</h2>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                      mcInfo?.connected
-                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                        : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
-                    }`}
-                  >
-                    {mcInfo?.connected ? 'Connected' : 'Not Connected'}
+                  <h2 className="text-lg font-bold text-white">KOMA Unified Account</h2>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-500/15 border-emerald-500/35 text-emerald-300">
+                    Active
                   </span>
                 </div>
                 <p className="text-xs text-slate-400">
-                  احراز هویت رسمی از طریق Microsoft OAuth (هرگز رمز عبور مایکروسافت از شما پرسیده نمی‌شود).
+                  این تنها حساب مورد نیاز برای KOMA Store، KOMA Launcher، بخش Clothes و ماد Forge 1.8.9 است (بدون نیاز به اتصال مایکروسافت).
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {mcInfo?.connected ? (
-                <button
-                  type="button"
-                  disabled={mcBusy}
-                  onClick={handleUnlinkMinecraft}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-red-500/35 bg-red-500/10 hover:bg-red-500/20 disabled:opacity-50 text-xs font-semibold text-red-200 cursor-pointer"
-                >
-                  {mcBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Unlink className="w-3.5 h-3.5" />}
-                  قطع اتصال (Unlink)
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={mcBusy}
-                  onClick={handleConnectMinecraft}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
-                >
-                  {mcBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                  Connect Minecraft Account
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => setSection('inventory')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer"
+            >
+              <Package className="w-4 h-4" />
+              مشاهده انبار ({inventory.length})
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/[0.07]">
             <div className="rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1">
-              <div className="text-[11px] text-slate-500">Minecraft Account</div>
-              <div className={`text-sm font-bold ${mcInfo?.connected ? 'text-emerald-300' : 'text-amber-300'}`}>
-                {mcInfo?.connected ? 'Connected' : 'Not Connected'}
+              <div className="text-[11px] text-slate-500">KOMA User ID</div>
+              <div className="text-xs font-mono text-purple-200 truncate" dir="ltr" title={user.id}>
+                {user.id}
               </div>
             </div>
             <div className="rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1">
-              <div className="text-[11px] text-slate-500">Minecraft Username</div>
-              <div className="text-sm font-bold text-white font-mono" dir="ltr">
-                {mcInfo?.account?.minecraftUsername || '—'}
+              <div className="text-[11px] text-slate-500">آیتم‌های دریافت‌شده</div>
+              <div className="text-sm font-bold text-white font-mono tabular-nums">
+                {inventory.length}
               </div>
             </div>
             <div className="rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1">
-              <div className="text-[11px] text-slate-500">Minecraft UUID</div>
-              <div className="text-xs font-mono text-purple-200 truncate" dir="ltr" title={mcInfo?.account?.minecraftUuid || ''}>
-                {mcInfo?.account?.minecraftUuid || '—'}
+              <div className="text-[11px] text-slate-500">نسخه همگام‌سازی (Sync Version)</div>
+              <div className="text-sm font-bold text-emerald-300 font-mono tabular-nums" dir="ltr">
+                v{profileVersion}
               </div>
             </div>
           </div>
-
-          {mcInfo && !mcInfo.oauthConfigured && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                اتصال رسمی Microsoft OAuth روی سرور هنوز پیکربندی نشده است (متغیرهای <span dir="ltr" className="font-mono">MICROSOFT_CLIENT_ID</span> و <span dir="ltr" className="font-mono">MICROSOFT_CLIENT_SECRET</span> باید در تنظیمات سرور ثبت شوند).
-              </span>
-            </div>
-          )}
-
-          {mcMsg && (
-            <div
-              className={`rounded-xl px-4 py-2.5 text-xs ${
-                mcMsg.type === 'ok'
-                  ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-200'
-                  : 'bg-red-500/10 border border-red-500/30 text-red-200'
-              }`}
-            >
-              {mcMsg.text}
-            </div>
-          )}
         </section>
       )}
 

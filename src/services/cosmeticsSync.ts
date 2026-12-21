@@ -148,8 +148,12 @@ export async function syncCosmeticProfileToCloud(profile: CosmeticProfile): Prom
 
 export interface ServerCosmeticsSyncResponse {
   verified: boolean;
+  activeSession?: boolean;
+  identityMode?: 'koma_session_uuid';
+  userId?: string;
   playerUuid: string;
   username: string | null;
+  profileVersion?: number;
   ownedProductIds: string[];
   equipped: Record<
     string,
@@ -172,9 +176,9 @@ export interface ServerCosmeticsSyncResponse {
 }
 
 /**
- * Retrieves server-authoritative verified ownership and equipped cosmetics
- * for a Minecraft UUID from the KOMA backend (/api/launcher/cosmetics/:uuid).
- * Never trusts local client data as proof of Store ownership.
+ * Retrieves authoritative equipped cosmetics for an active KOMA game session UUID
+ * from the KOMA backend (/api/launcher/cosmetics/:uuid).
+ * Does not require Microsoft OAuth — identity is anchored to the KOMA account.
  */
 export async function fetchServerCosmeticsByUuid(
   playerUuid: string
@@ -199,5 +203,44 @@ export async function fetchServerCosmeticsByUuid(
     return { ok: true, data };
   } catch {
     return { ok: false, error: 'Unable to reach KOMA Store backend.' };
+  }
+}
+
+/**
+ * Requests a short-lived, single-use game session ticket from the KOMA backend
+ * using the launcher's existing KOMA auth token (Bearer or Appwrite JWT).
+ * Pass this ticket to Forge 1.8.9 via -Dkoma.game.ticket=<ticket>.
+ * Never pass permanent passwords or long-lived account tokens to Minecraft.
+ */
+export async function createGameSessionTicket(params: {
+  bearerToken?: string;
+  appwriteJwt?: string;
+  playerUuid?: string;
+  playerName?: string;
+  serverKey?: string;
+}): Promise<{ ok: boolean; ticket?: string; expiresAt?: string; error?: string }> {
+  const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '')
+    .trim()
+    .replace(/\/+$/, '');
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (params.bearerToken) headers.Authorization = `Bearer ${params.bearerToken}`;
+  if (params.appwriteJwt) headers['X-Appwrite-JWT'] = params.appwriteJwt;
+  try {
+    const res = await fetch(`${apiBase}/api/game/ticket`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        playerUuid: params.playerUuid,
+        playerName: params.playerName,
+        serverKey: params.serverKey,
+      }),
+    });
+    const body = (await res.json()) as { ticket?: string; expiresAt?: string; error?: string };
+    if (!res.ok || !body.ticket) {
+      return { ok: false, error: body.error || `HTTP ${res.status}` };
+    }
+    return { ok: true, ticket: body.ticket, expiresAt: body.expiresAt };
+  } catch {
+    return { ok: false, error: 'Unable to reach KOMA backend for game ticket.' };
   }
 }

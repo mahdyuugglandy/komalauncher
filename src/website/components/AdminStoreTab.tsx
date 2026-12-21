@@ -235,7 +235,7 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
             { label: 'کل محصولات', value: stats.totalProducts },
             { label: 'محصولات فعال', value: stats.enabledProducts },
             { label: 'کل دریافت‌ها (Claims)', value: stats.totalClaims },
-            { label: 'حساب‌های Minecraft متصل', value: stats.linkedAccounts },
+            { label: 'نشست‌های فعال بازی', value: stats.activeGameSessions },
           ].map((stat) => (
             <div
               key={stat.label}
