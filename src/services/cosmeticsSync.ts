@@ -250,35 +250,112 @@ export interface ServerCosmeticsSyncResponse {
   updatedAt?: string;
 }
 
+function mapCloudProfileToSyncResponse(
+  playerUuid: string,
+  profile: CosmeticProfile | undefined
+): ServerCosmeticsSyncResponse {
+  const equipped: ServerCosmeticsSyncResponse['equipped'] = {};
+  const ownedProductIds: string[] = [];
+
+  if (profile?.capeId) {
+    ownedProductIds.push(profile.capeId);
+    equipped.capes = {
+      itemId: profile.capeId,
+      productId: profile.capeId,
+      name: profile.capeId,
+      category: 'capes',
+      geometryKey: 'cape_plain',
+      attachment: 'back',
+      primaryColor: profile.capeColor || '#7C3AED',
+      secondaryColor: '#0A2540',
+      accentColor: '#A855F7',
+    };
+  }
+
+  for (const [slot, item] of Object.entries(profile?.equipped || {})) {
+    if (!item || !item.itemId) continue;
+    if (!ownedProductIds.includes(item.itemId)) ownedProductIds.push(item.itemId);
+    equipped[slot] = {
+      itemId: item.itemId,
+      productId: item.itemId,
+      name: item.itemId,
+      category: item.category || slot,
+      geometryKey: 'custom_glb',
+      attachment: item.attachment || (slot === 'glasses' ? 'face' : slot === 'hats' ? 'head' : 'back'),
+      primaryColor: item.primaryColor || '#7C3AED',
+      secondaryColor: item.secondaryColor || '#1E1B2E',
+      accentColor: item.accentColor || '#A855F7',
+    };
+  }
+
+  return {
+    verified: Boolean(profile && (profile.capeId || Object.keys(equipped).length > 0)),
+    activeSession: false,
+    playerUuid: profile?.playerUuid || playerUuid,
+    username: profile?.username || null,
+    ownedProductIds,
+    equipped,
+    updatedAt: profile?.updatedAt,
+  };
+}
+
 /**
- * Retrieves authoritative equipped cosmetics for an active KOMA game session UUID
- * from the KOMA backend (/api/launcher/cosmetics/:uuid).
- * Does not require Microsoft OAuth — identity is anchored to the KOMA account.
+ * Retrieves authoritative equipped cosmetics for a player UUID from the KOMA backend
+ * (/api/launcher/cosmetics/:uuid), and gracefully falls back to Appwrite `cosmetics_profiles`
+ * when VITE_API_BASE_URL is not configured or the Store API server is unreachable (e.g. desktop build).
  */
 export async function fetchServerCosmeticsByUuid(
   playerUuid: string
-): Promise<{ ok: boolean; data?: ServerCosmeticsSyncResponse; error?: string }> {
+): Promise<{
+  ok: boolean;
+  source?: 'api' | 'appwrite-profile';
+  data?: ServerCosmeticsSyncResponse;
+  error?: string;
+}> {
   if (!playerUuid) {
     return { ok: false, error: 'Missing player UUID.' };
   }
   const apiBase = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '')
     .trim()
     .replace(/\/+$/, '');
-  const url = `${apiBase}/api/launcher/cosmetics/${encodeURIComponent(playerUuid.trim())}`;
-  try {
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) {
-      return { ok: false, error: `HTTP ${res.status}` };
+
+  const canTrySameOrigin =
+    typeof window !== 'undefined' &&
+    (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+
+  let apiError = '';
+  if (apiBase || canTrySameOrigin) {
+    const url = `${apiBase}/api/launcher/cosmetics/${encodeURIComponent(playerUuid.trim())}`;
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = (await res.json()) as ServerCosmeticsSyncResponse;
+        return { ok: true, source: 'api', data };
+      }
+      apiError = res.ok ? 'Server returned non-JSON response.' : `HTTP ${res.status}`;
+    } catch {
+      apiError = 'Unable to reach KOMA Store backend.';
     }
-    const contentType = res.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
-      return { ok: false, error: 'Server returned non-JSON response.' };
-    }
-    const data = (await res.json()) as ServerCosmeticsSyncResponse;
-    return { ok: true, data };
-  } catch {
-    return { ok: false, error: 'Unable to reach KOMA Store backend.' };
   }
+
+  // Fallback directly to Appwrite `cosmetics_profiles` (already used by Cloud Synced!)
+  if (isAppwriteConfigured()) {
+    const cloud = await fetchCloudCosmeticProfile(playerUuid);
+    if (cloud.ok) {
+      return {
+        ok: true,
+        source: 'appwrite-profile',
+        data: mapCloudProfileToSyncResponse(playerUuid, cloud.profile),
+      };
+    }
+    return {
+      ok: false,
+      error: cloud.error || apiError || 'Unable to sync from Appwrite.',
+    };
+  }
+
+  return { ok: false, error: apiError || 'Unable to reach KOMA Store backend.' };
 }
 
 /**

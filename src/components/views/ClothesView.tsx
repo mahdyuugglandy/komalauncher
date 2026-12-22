@@ -116,6 +116,7 @@ export function ClothesView() {
     setActiveCape,
     setCustomCapeTexture,
     addCustomCosmeticAsset,
+    upsertSyncedCosmetic,
     removeCustomCosmeticAsset,
     saveCosmeticProfileChanges,
     settings,
@@ -139,15 +140,23 @@ export function ClothesView() {
     try {
       const res = await fetchServerCosmeticsByUuid(uuid);
       if (!res.ok || !res.data) {
-        notify('Sync Failed', isFa ? 'ارتباط با سرور KOMA Store برقرار نشد.' : 'Could not reach KOMA Store server.', 'error');
+        notify(
+          'Sync Failed',
+          res.error || (isFa ? 'ارتباط با سرور KOMA Store یا Appwrite برقرار نشد.' : 'Could not reach KOMA Store or Appwrite.'),
+          'error'
+        );
         return;
       }
       if (!res.data.verified) {
         notify(
-          'No Active KOMA Session',
-          isFa
-            ? 'نشست فعالی برای این UUID روی حساب KOMA ثبت نشده است. با حساب KOMA وارد شوید یا از Store همگام‌سازی کنید.'
-            : 'No active KOMA game session found for this UUID. Sign in with your KOMA account to sync Store items.',
+          isFa ? 'آیتمی یافت نشد' : 'No Synced Cosmetics',
+          res.source === 'appwrite-profile'
+            ? isFa
+              ? 'پروفایل ابری در Appwrite بررسی شد، اما هنوز آیتم تجهیزشده‌ای برای این UUID ثبت نشده است.'
+              : 'Checked Appwrite cloud profile, but no equipped cosmetics were found for this UUID yet.'
+            : isFa
+              ? 'نشست فعالی برای این UUID روی حساب KOMA ثبت نشده است. با حساب KOMA وارد شوید یا از Store همگام‌سازی کنید.'
+              : 'No active KOMA game session found for this UUID. Sign in with your KOMA account to sync Store items.',
           'warning'
         );
         return;
@@ -158,21 +167,91 @@ export function ClothesView() {
         const itemId = item.itemId || item.productId;
         if (!itemId) continue;
         if (slot === 'capes') {
+          let catalogItem = findCosmeticById(itemId, cosmeticProfile.customAssets);
+          if (!catalogItem && item.modelUrl) {
+            const syncedCape: CosmeticItem = {
+              id: itemId,
+              name: item.name || itemId,
+              category: 'capes',
+              description: 'Synced from KOMA Store',
+              geometryKey: 'cape_plain',
+              attachment: 'back',
+              primaryColor: item.primaryColor || '#7C3AED',
+              secondaryColor: item.secondaryColor || '#0A2540',
+              accentColor: item.accentColor || '#A855F7',
+              supportsColor: true,
+              animated: item.animated,
+              custom: false,
+              privateAsset: false,
+              modelUrl: item.modelUrl,
+              textureDataUrl: item.modelUrl,
+              defaultTransform: { ...DEFAULT_TRANSFORM },
+              tags: ['store', 'synced'],
+              addedAt: new Date().toISOString().slice(0, 10),
+            };
+            upsertSyncedCosmetic(syncedCape);
+            catalogItem = syncedCape;
+          }
           setActiveCape(itemId, item.primaryColor);
           applied++;
         } else if (slot === 'glasses' || slot === 'hats' || slot === 'back' || slot === 'other') {
-          const catalogItem = findCosmeticById(itemId, cosmeticProfile.customAssets);
-          if (catalogItem) {
-            equipCosmetic(catalogItem);
-            applied++;
+          let catalogItem = findCosmeticById(itemId, cosmeticProfile.customAssets);
+          if (!catalogItem) {
+            const fmt =
+              item.modelFormat === 'mcjson' || item.modelFormat === 'gltf' || item.modelFormat === 'glb'
+                ? item.modelFormat
+                : undefined;
+            const validAttachment: CosmeticAttachment =
+              item.attachment === 'head' ||
+              item.attachment === 'face' ||
+              item.attachment === 'body' ||
+              item.attachment === 'back' ||
+              item.attachment === 'rightShoulder' ||
+              item.attachment === 'leftShoulder' ||
+              item.attachment === 'world'
+                ? item.attachment
+                : slot === 'glasses'
+                  ? 'face'
+                  : slot === 'hats'
+                    ? 'head'
+                    : 'back';
+            const syncedItem: CosmeticItem = {
+              id: itemId,
+              name: item.name || itemId,
+              category: slot,
+              description: 'Synced from KOMA Store',
+              geometryKey: fmt === 'mcjson' ? 'custom_mcjson' : 'custom_glb',
+              attachment: validAttachment,
+              primaryColor: item.primaryColor || '#7C3AED',
+              secondaryColor: item.secondaryColor || '#1E1B2E',
+              accentColor: item.accentColor || '#A855F7',
+              supportsColor: true,
+              animated: item.animated,
+              custom: false,
+              privateAsset: false,
+              modelUrl: item.modelUrl,
+              modelFormat: fmt,
+              modelTextures: item.modelTextures,
+              defaultTransform: { ...DEFAULT_TRANSFORM },
+              tags: ['store', 'synced'],
+              addedAt: new Date().toISOString().slice(0, 10),
+            };
+            upsertSyncedCosmetic(syncedItem);
+            catalogItem = syncedItem;
           }
+          equipCosmetic(catalogItem);
+          applied++;
         }
       }
       notify(
-        'Store Inventory Synced',
-        isFa
-          ? `${res.data.ownedProductIds.length} آیتم تأییدشده دریافت شد (${applied} آیتم تجهیز شد).`
-          : `Synced ${res.data.ownedProductIds.length} verified items (${applied} equipped).`,
+        res.source === 'appwrite-profile' ? 'Appwrite Profile Synced' : 'Store Inventory Synced',
+        res.source === 'appwrite-profile'
+          ? isFa
+            ? `${applied} آیتم تجهیزشده از جدول cosmetics_profiles در Appwrite دریافت شد.`
+            : `Synced ${applied} equipped items from your Appwrite cloud profile.`
+          : isFa
+            ? `${res.data.ownedProductIds.length} آیتم تأییدشده دریافت شد (${applied} آیتم تجهیز شد).`
+            : `Synced ${res.data.ownedProductIds.length} verified items (${applied} equipped).`,
         'success'
       );
     } finally {

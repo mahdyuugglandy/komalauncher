@@ -209,6 +209,7 @@ interface LauncherContextValue {
   setActiveCape: (capeId: string | null, customColor?: string) => void;
   setCustomCapeTexture: (dataUrl: string | null) => void;
   addCustomCosmeticAsset: (asset: Omit<CosmeticItem, 'id' | 'addedAt'>) => CosmeticItem;
+  upsertSyncedCosmetic: (item: CosmeticItem) => void;
   removeCustomCosmeticAsset: (id: string) => void;
   saveCosmeticProfileChanges: () => Promise<void>;
 
@@ -1706,6 +1707,21 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
     [notify]
   );
 
+  const upsertSyncedCosmetic = useCallback((item: CosmeticItem) => {
+    setCosmeticProfile((prev) => {
+      const idx = prev.customAssets.findIndex((a) => a.id === item.id);
+      const nextAssets =
+        idx >= 0
+          ? prev.customAssets.map((a, i) => (i === idx ? { ...a, ...item } : a))
+          : [item, ...prev.customAssets];
+      return {
+        ...prev,
+        customAssets: nextAssets,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
+
   const removeCustomCosmeticAsset = useCallback(
     (id: string) => {
       setCosmeticProfile((prev) => {
@@ -1945,6 +1961,7 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
     setActiveCape,
     setCustomCapeTexture,
     addCustomCosmeticAsset,
+    upsertSyncedCosmetic,
     removeCustomCosmeticAsset,
     saveCosmeticProfileChanges,
     logs,
