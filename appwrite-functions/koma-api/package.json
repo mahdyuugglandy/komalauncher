@@ -1,0 +1,14 @@
+{
+  "name": "koma-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KOMA Launcher & Store Appwrite Function backend (Node.js 22)",
+  "type": "module",
+  "main": "src/main.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node --check src/config.js && node --check src/utils.js && node --check src/appwriteDb.js && node --check src/main.js"
+  }
+}

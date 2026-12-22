@@ -1,5 +1,11 @@
-import { buildApiUrl } from './api';
+import { buildApiUrl, isExternalApiConfigured } from './api';
 import { appwriteAccount, isAppwriteConfigured } from './appwrite';
+import {
+  fetchCloudCosmeticProfile,
+  syncCosmeticProfileToCloud,
+} from '../services/cosmeticsSync';
+import { computeOfflineUuid } from '../utils/crypto';
+import type { CosmeticCategory, CosmeticProfile, EquippedCosmetic } from '../types/launcher';
 import type {
   AdminStoreStats,
   GameSessionTicketResponse,
@@ -136,6 +142,84 @@ async function saveCloudInventoryState(user: WebUser, state: CloudStoreInventory
   } catch {
     // Local storage copy already saved so user action still succeeds gracefully
   }
+}
+
+/**
+ * Mirrors equipped website Store items directly into the Appwrite `cosmetics_profiles`
+ * table keyed by the deterministic player UUID so KOMA Launcher and the Forge 1.8.9 mod
+ * immediately share the exact same profile row.
+ */
+async function syncEquippedToCosmeticsProfilesTable(
+  user: WebUser,
+  state: CloudStoreInventoryState,
+  products: StoreProduct[]
+): Promise<{ synced: boolean; error?: string }> {
+  if (!isAppwriteConfigured() || !user.username) {
+    return { synced: false };
+  }
+  const playerUuid = computeOfflineUuid(user.username);
+  const existing = await fetchCloudCosmeticProfile(playerUuid);
+  const prevProfile = existing.ok ? existing.profile : undefined;
+  const productMap = new Map(products.map((p) => [p.id, p]));
+
+  const nextEquipped: Partial<Record<Exclude<CosmeticCategory, 'skin'>, EquippedCosmetic>> = {
+    ...(prevProfile?.equipped || {}),
+  };
+  let capeId: string | null = prevProfile?.capeId || null;
+  let capeColor: string | undefined = prevProfile?.capeColor;
+
+  // Apply store-controlled slots cleanly
+  const storeSlots: Array<Exclude<CosmeticCategory, 'skin'>> = [
+    'capes',
+    'glasses',
+    'hats',
+    'back',
+    'other',
+  ];
+  for (const slot of storeSlots) {
+    const pid = state.equipped[slot];
+    if (!pid) {
+      if (slot === 'capes') {
+        capeId = null;
+        capeColor = undefined;
+      } else {
+        delete nextEquipped[slot];
+      }
+      continue;
+    }
+    const product = productMap.get(pid);
+    if (!product) continue;
+    if (slot === 'capes') {
+      capeId = product.id;
+      capeColor = product.primaryColor;
+    } else {
+      nextEquipped[slot] = {
+        itemId: product.id,
+        category: slot,
+        attachment: product.attachment,
+        primaryColor: product.primaryColor,
+        secondaryColor: product.secondaryColor,
+        accentColor: product.accentColor,
+        transform: { posX: 0, posY: 0, posZ: 0, rotX: 0, rotY: 0, rotZ: 0, scale: 1 },
+      };
+    }
+  }
+
+  const profile: CosmeticProfile = {
+    playerUuid,
+    username: user.username,
+    selectedSkinId: prevProfile?.selectedSkinId || '',
+    skinModel: prevProfile?.skinModel === 'Slim' ? 'Slim' : 'Classic',
+    capeId,
+    capeColor,
+    equipped: nextEquipped,
+    customAssets: [],
+    recentItemIds: [],
+    updatedAt: new Date().toISOString(),
+  };
+
+  const result = await syncCosmeticProfileToCloud(profile);
+  return { synced: result.ok, error: result.error };
 }
 
 function annotateProductsWithInventory(
@@ -298,11 +382,12 @@ async function storeRequest<T>(
     ...authHeaders,
     ...((options.headers as Record<string, string>) || {}),
   };
+  const credentialsMode: RequestCredentials = isExternalApiConfigured() ? 'omit' : 'include';
   try {
     const res = await fetch(buildApiUrl(path), {
       ...options,
       headers,
-      credentials: 'include',
+      credentials: credentialsMode,
     });
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
@@ -438,6 +523,8 @@ export const storeApi = {
       v: state.v + 1,
     };
     await saveCloudInventoryState(user, nextState);
+    // Also ensure the user's row exists in Appwrite `cosmetics_profiles`
+    const tableSync = await syncEquippedToCosmeticsProfilesTable(user, nextState, products || []);
     const updatedProduct: StoreProduct = {
       ...product,
       owned: true,
@@ -451,7 +538,9 @@ export const storeApi = {
       source: 'static',
       data: {
         ok: true,
-        message: `${product.name} با موفقیت در حساب KOMA شما ثبت و به انبار اضافه شد!`,
+        message: tableSync.synced
+          ? `${product.name} با موفقیت در حساب KOMA و جدول cosmetics_profiles ثبت شد!`
+          : `${product.name} در انبار حساب KOMA ثبت شد!${tableSync.error ? ` (همگام‌سازی جدول cosmetics_profiles: ${tableSync.error})` : ''}`,
         product: updatedProduct,
       },
     };
@@ -546,6 +635,7 @@ export const storeApi = {
       v: state.v + 1,
     };
     await saveCloudInventoryState(user, nextState);
+    await syncEquippedToCosmeticsProfilesTable(user, nextState, products || []);
     return {
       ok: true,
       status: 200,
@@ -568,7 +658,10 @@ export const storeApi = {
     if (res.ok || res.code !== 'BACKEND_UNAVAILABLE') return res;
 
     if (!user) return { ok: false, status: 401, error: 'ابتدا وارد حساب KOMA شوید.' };
-    const state = await loadCloudInventoryState(user);
+    const [products, state] = await Promise.all([
+      loadStaticProducts(),
+      loadCloudInventoryState(user),
+    ]);
     const nextEquipped = { ...state.equipped };
     for (const [slot, pid] of Object.entries(nextEquipped)) {
       if (pid === productId) delete nextEquipped[slot];
@@ -579,6 +672,7 @@ export const storeApi = {
       v: state.v + 1,
     };
     await saveCloudInventoryState(user, nextState);
+    await syncEquippedToCosmeticsProfilesTable(user, nextState, products || []);
     return {
       ok: true,
       status: 200,
