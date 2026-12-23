@@ -137,9 +137,13 @@ public final class BootstrapperService {
                 : manifestUrl.trim();
             if (internetOk) {
                 plan = diffUpdater.computeUpdatePlan(targetManifest, false);
-                if (!plan.error.isBlank() && !targetManifest.equals(DifferentialUpdateService.FALLBACK_RELEASES_URL)) {
-                    // Transparent fallback to static releases.json
-                    plan = diffUpdater.computeUpdatePlan(DifferentialUpdateService.FALLBACK_RELEASES_URL, false);
+                if ((!plan.error.isBlank() || !plan.updateAvailable)
+                    && !targetManifest.equalsIgnoreCase(UpdateService.GITHUB_RELEASES_API_URL)) {
+                    DifferentialUpdateService.UpdatePlan ghPlan =
+                        diffUpdater.computeUpdatePlan(UpdateService.GITHUB_RELEASES_API_URL, false);
+                    if (ghPlan.error.isBlank() && (ghPlan.updateAvailable || !plan.error.isBlank())) {
+                        plan = ghPlan;
+                    }
                 }
                 if (plan.maintenance) {
                     Map<String, Object> done = new LinkedHashMap<>();

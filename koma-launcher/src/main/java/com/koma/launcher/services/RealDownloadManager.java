@@ -23,7 +23,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
@@ -108,6 +112,11 @@ public final class RealDownloadManager {
     private final LogManager logManager;
     private final Consumer<LauncherData.DownloadItem> progressListener;
     private final Map<String, ActiveTask> tasks = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService stallWatchdog = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "koma-dl-watchdog");
+        t.setDaemon(true);
+        return t;
+    });
     private volatile ExecutorService pool;
     private volatile int currentConcurrency;
     private volatile int maxRetries = 3;
@@ -307,6 +316,8 @@ public final class RealDownloadManager {
                 long bytesSinceStart = 0L;
                 byte[] buffer = new byte[131072];
 
+                AtomicLong lastReadNanos = new AtomicLong(System.nanoTime());
+                AtomicBoolean stalledOut = new AtomicBoolean(false);
                 try (InputStream in = response.body();
                      OutputStream out = new java.io.BufferedOutputStream(
                          Files.newOutputStream(
@@ -317,36 +328,62 @@ public final class RealDownloadManager {
                          ),
                          131072
                      )) {
-                    int read;
-                    while ((read = in.read(buffer)) != -1) {
+                    ScheduledFuture<?> watchdogTask = stallWatchdog.scheduleAtFixedRate(() -> {
+                        if ((cancelFlag != null && cancelFlag.get()) || (pauseFlag != null && pauseFlag.get())) {
+                            try { in.close(); } catch (IOException ignored) {}
+                            return;
+                        }
+                        if ((System.nanoTime() - lastReadNanos.get()) > 20_000_000_000L) {
+                            stalledOut.set(true);
+                            try { in.close(); } catch (IOException ignored) {}
+                        }
+                    }, 5, 5, TimeUnit.SECONDS);
+                    try {
+                        int read;
+                        while ((read = in.read(buffer)) != -1) {
+                            lastReadNanos.set(System.nanoTime());
+                            if (cancelFlag != null && cancelFlag.get()) {
+                                throw new InterruptedException("Download cancelled");
+                            }
+                            if (pauseFlag != null && pauseFlag.get()) {
+                                throw new PausedException();
+                            }
+                            out.write(buffer, 0, read);
+                            writtenTotal += read;
+                            bytesSinceStart += read;
+
+                            // Optional bandwidth throttle (MB/s)
+                            if (bandwidthLimitMbps > 0) {
+                                double targetBytesPerSec = bandwidthLimitMbps * 1024.0 * 1024.0;
+                                double elapsedSec = (System.nanoTime() - startNanos) / 1_000_000_000.0;
+                                double expectedSec = bytesSinceStart / targetBytesPerSec;
+                                if (expectedSec > elapsedSec) {
+                                    long sleepMs = (long) ((expectedSec - elapsedSec) * 1000.0);
+                                    if (sleepMs > 0) Thread.sleep(Math.min(sleepMs, 250));
+                                }
+                            }
+
+                            long now = System.nanoTime();
+                            if (callback != null && (now - lastEmitNanos) >= 180_000_000L) {
+                                double elapsedSec = Math.max(0.001, (now - startNanos) / 1_000_000_000.0);
+                                double speedMbPerSec = (bytesSinceStart / (1024.0 * 1024.0)) / elapsedSec;
+                                callback.onProgress(writtenTotal, totalBytes, speedMbPerSec);
+                                lastEmitNanos = now;
+                            }
+                        }
+                    } catch (IOException ioEx) {
                         if (cancelFlag != null && cancelFlag.get()) {
                             throw new InterruptedException("Download cancelled");
                         }
                         if (pauseFlag != null && pauseFlag.get()) {
                             throw new PausedException();
                         }
-                        out.write(buffer, 0, read);
-                        writtenTotal += read;
-                        bytesSinceStart += read;
-
-                        // Optional bandwidth throttle (MB/s)
-                        if (bandwidthLimitMbps > 0) {
-                            double targetBytesPerSec = bandwidthLimitMbps * 1024.0 * 1024.0;
-                            double elapsedSec = (System.nanoTime() - startNanos) / 1_000_000_000.0;
-                            double expectedSec = bytesSinceStart / targetBytesPerSec;
-                            if (expectedSec > elapsedSec) {
-                                long sleepMs = (long) ((expectedSec - elapsedSec) * 1000.0);
-                                if (sleepMs > 0) Thread.sleep(Math.min(sleepMs, 250));
-                            }
+                        if (stalledOut.get()) {
+                            throw new IOException("Connection stalled (no data received for 20s) — retrying", ioEx);
                         }
-
-                        long now = System.nanoTime();
-                        if (callback != null && (now - lastEmitNanos) >= 180_000_000L) {
-                            double elapsedSec = Math.max(0.001, (now - startNanos) / 1_000_000_000.0);
-                            double speedMbPerSec = (bytesSinceStart / (1024.0 * 1024.0)) / elapsedSec;
-                            callback.onProgress(writtenTotal, totalBytes, speedMbPerSec);
-                            lastEmitNanos = now;
-                        }
+                        throw ioEx;
+                    } finally {
+                        watchdogTask.cancel(false);
                     }
                 }
 
@@ -550,6 +587,7 @@ public final class RealDownloadManager {
 
     public void shutdown() {
         tasks.values().forEach(t -> t.cancelled.set(true));
+        stallWatchdog.shutdownNow();
         pool.shutdownNow();
     }
 }

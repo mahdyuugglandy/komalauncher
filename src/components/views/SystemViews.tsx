@@ -412,8 +412,13 @@ export function DownloadsView() {
                     {d.title}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    {d.category} · {d.source} · {d.downloadedMb}/{d.sizeMb} MB ·{' '}
-                    {d.status === 'downloading' ? `${d.speedMbps} MB/s` : d.status}
+                    {d.category} · {d.source} ·{' '}
+                    {d.sizeMb > 0
+                      ? `${d.downloadedMb}/${d.sizeMb} MB`
+                      : d.downloadedMb > 0
+                      ? `${d.downloadedMb} MB`
+                      : 'Calculating size…'}{' '}
+                    · {d.status === 'downloading' ? `${d.speedMbps} MB/s` : d.status}
                   </div>
                 </div>
 
@@ -452,10 +457,11 @@ export function DownloadsView() {
                     <button
                       type="button"
                       onClick={() => cancelDownload(d.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 cursor-pointer"
-                      title="Cancel"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-300 hover:bg-red-500/25 hover:text-red-200 text-xs font-medium cursor-pointer"
+                      title="Cancel Download"
                     >
                       <X className="w-3.5 h-3.5" />
+                      <span>Cancel</span>
                     </button>
                   )}
                 </div>
@@ -645,7 +651,7 @@ export function SettingsView() {
               <input
                 value={settings.updateManifestUrl || ''}
                 onChange={(e) => updateSettings({ updateManifestUrl: e.target.value })}
-                placeholder="https://mahdyuugglandy.github.io/komalauncher/data/releases.json"
+                placeholder="https://api.github.com/repos/mahdyuugglandy/komalauncher/releases/latest"
                 className="w-full px-3 py-2 font-mono text-xs rounded-lg bg-black/5 dark:bg-black/40 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
               />
             </label>

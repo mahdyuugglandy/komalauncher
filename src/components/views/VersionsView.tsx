@@ -1,9 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { Sparkles, RefreshCw, Search, Download, Check } from 'lucide-react';
+import { Sparkles, RefreshCw, Search, Download, Check, HardDrive, Loader2, X } from 'lucide-react';
 import { useLauncher } from '../../context/LauncherContext';
 import { recommendJavaForVersion } from '../../services/apis';
 import { installDesktopMinecraftVersion, isDesktopHost } from '../../services/desktopBridge';
 import type { MinecraftVersionItem, VersionType } from '../../types/launcher';
+
+interface VersionSizeEstimate {
+  loading: boolean;
+  totalMb: number;
+  clientMb: number;
+  librariesMb: number;
+  assetsMb: number;
+  estimated: boolean;
+  clientUrl: string;
+  clientSha1: string;
+  realClientSizeMb: number;
+}
 
 export function VersionsView() {
   const {
@@ -21,6 +33,8 @@ export function VersionsView() {
 
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | VersionType>('all');
+  const [pendingVersion, setPendingVersion] = useState<MinecraftVersionItem | null>(null);
+  const [sizeInfo, setSizeInfo] = useState<VersionSizeEstimate | null>(null);
 
   const installedVersionSet = useMemo(
     () => new Set(installations.map((i) => i.minecraftVersion)),
@@ -59,7 +73,89 @@ export function VersionsView() {
     });
   }, [versions, typeFilter, query]);
 
-  const handleInstall = async (v: MinecraftVersionItem) => {
+  const requestInstallConfirmation = async (v: MinecraftVersionItem) => {
+    const isCustom = Boolean(v.custom || v.type === 'custom');
+    const targetMc = v.baseVersion || v.id;
+    setPendingVersion(v);
+    setSizeInfo({
+      loading: true,
+      totalMb: 0,
+      clientMb: 0,
+      librariesMb: 0,
+      assetsMb: 0,
+      estimated: false,
+      clientUrl: '',
+      clientSha1: '',
+      realClientSizeMb: 0,
+    });
+
+    const meta = versions.find((item) => item.id === targetMc) || v;
+    if (meta?.url) {
+      try {
+        const res = await fetch(meta.url);
+        if (res.ok) {
+          const json = (await res.json()) as {
+            downloads?: { client?: { size?: number; sha1?: string; url?: string } };
+            libraries?: Array<{
+              downloads?: {
+                artifact?: { size?: number };
+                classifiers?: Record<string, { size?: number }>;
+              };
+            }>;
+            assetIndex?: { totalSize?: number };
+          };
+          const clientBytes = Number(json.downloads?.client?.size || 0);
+          const clientUrl = String(json.downloads?.client?.url || '');
+          const clientSha1 = String(json.downloads?.client?.sha1 || '');
+          let libsBytes = 0;
+          for (const lib of json.libraries || []) {
+            libsBytes += Number(lib.downloads?.artifact?.size || 0);
+          }
+          const assetsBytes = Number(json.assetIndex?.totalSize || 0);
+          const extraCustomBytes = isCustom ? 65 * 1024 * 1024 : 0; // Forge + KOMA client mods approx
+          const clientMb = clientBytes / (1024 * 1024);
+          const librariesMb = (libsBytes + extraCustomBytes) / (1024 * 1024);
+          const assetsMb = assetsBytes / (1024 * 1024);
+          const totalMb = clientMb + librariesMb + assetsMb;
+          setSizeInfo({
+            loading: false,
+            totalMb: Number(totalMb.toFixed(1)),
+            clientMb: Number(clientMb.toFixed(1)),
+            librariesMb: Number(librariesMb.toFixed(1)),
+            assetsMb: Number(assetsMb.toFixed(1)),
+            estimated: assetsBytes === 0,
+            clientUrl,
+            clientSha1,
+            realClientSizeMb: Number(clientMb.toFixed(2)),
+          });
+          return;
+        }
+      } catch {
+        // fallback estimate below
+      }
+    }
+
+    const fallbackTotal = isCustom ? 220 : targetMc.startsWith('1.8') ? 160 : 350;
+    setSizeInfo({
+      loading: false,
+      totalMb: fallbackTotal,
+      clientMb: 0,
+      librariesMb: 0,
+      assetsMb: 0,
+      estimated: true,
+      clientUrl: '',
+      clientSha1: '',
+      realClientSizeMb: 0,
+    });
+  };
+
+  const confirmAndInstall = () => {
+    if (!pendingVersion) return;
+    const v = pendingVersion;
+    const info = sizeInfo;
+    setPendingVersion(null);
+    setSizeInfo(null);
+
     const isCustom = Boolean(v.custom || v.type === 'custom');
     const targetMc = v.baseVersion || v.id;
     const targetLoader = v.loader || 'Vanilla';
@@ -75,7 +171,7 @@ export function VersionsView() {
           'Version Download Started',
           isCustom
             ? `Installing ${displayName} (Forge ${targetLoaderVersion})…`
-            : `Installing & verifying Minecraft ${targetMc} from Mojang…`,
+            : `Installing & verifying Minecraft ${targetMc} (~${info?.totalMb || '?'} MB)…`,
           'info'
         );
         createInstallation({
@@ -103,35 +199,13 @@ export function VersionsView() {
       }
     }
 
-    // In browser preview: fetch the real Mojang version JSON for exact client.jar size & SHA-1
-    const meta = versions.find((item) => item.id === targetMc) || v;
-    let realSizeMb = 0;
-    let realSha1 = '';
-    let clientUrl = '';
-    if (meta?.url) {
-      try {
-        const res = await fetch(meta.url);
-        if (res.ok) {
-          const json = await res.json();
-          const client = json.downloads?.client;
-          if (client) {
-            realSizeMb = Number((Number(client.size || 0) / (1024 * 1024)).toFixed(2));
-            realSha1 = String(client.sha1 || '');
-            clientUrl = String(client.url || '');
-          }
-        }
-      } catch {
-        // ignore network errors
-      }
-    }
-
     queueDownload({
       title: isCustom ? `${displayName} (Forge ${targetLoaderVersion})` : `Minecraft ${targetMc} client.jar`,
       category: isCustom ? 'Loader' : 'Version',
       source: isCustom ? 'KOMA Client / Forge' : 'Mojang Official',
-      sizeMb: realSizeMb || 25,
-      hash: realSha1,
-      downloadUrl: clientUrl || undefined,
+      sizeMb: info?.realClientSizeMb || info?.totalMb || 25,
+      hash: info?.clientSha1 || '',
+      downloadUrl: info?.clientUrl || undefined,
       onComplete: () => {
         createInstallation({
           name: isCustom ? displayName : `Minecraft ${targetMc}`,
@@ -156,10 +230,15 @@ export function VersionsView() {
         });
       },
     });
-    if (clientUrl) {
-      notify('Version Metadata Verified', `${displayName} (${realSizeMb} MB · SHA-1 ${realSha1.slice(0, 8)}…)`, 'success');
+    if (info?.clientUrl) {
+      notify('Version Metadata Verified', `${displayName} (${info.realClientSizeMb} MB · SHA-1 ${info.clientSha1.slice(0, 8)}…)`, 'success');
     }
   };
+
+  const pendingIsCustom = Boolean(pendingVersion?.custom || pendingVersion?.type === 'custom');
+  const pendingMc = pendingVersion ? (pendingVersion.baseVersion || pendingVersion.id) : '';
+  const pendingDisplay = pendingVersion ? (pendingVersion.displayName || pendingVersion.id) : '';
+  const pendingJava = pendingMc ? recommendJavaForVersion(pendingMc).label : '';
 
   return (
     <div className="h-full overflow-y-auto koma-scrollbar p-6 lg:p-8 space-y-6">
@@ -282,7 +361,7 @@ export function VersionsView() {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => handleInstall(v)}
+                          onClick={() => void requestInstallConfirmation(v)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer hover:brightness-110"
                           style={{
                             background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
@@ -300,6 +379,125 @@ export function VersionsView() {
           </table>
         </div>
       </div>
+
+      {/* Download Size Confirmation Modal */}
+      {pendingVersion && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          onClick={() => {
+            setPendingVersion(null);
+            setSizeInfo(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-purple-500/35 bg-[#12101F] shadow-2xl shadow-purple-950/60 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-5 border-b border-white/[0.08] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center text-white"
+                  style={{
+                    background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
+                  }}
+                >
+                  <HardDrive className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-base font-bold text-white">
+                    Confirm Version Download
+                  </h2>
+                  <p className="text-xs text-slate-400 font-mono">
+                    {pendingDisplay}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingVersion(null);
+                  setSizeInfo(null);
+                }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {sizeInfo?.loading ? (
+                <div className="rounded-xl border border-white/[0.08] bg-black/30 p-5 flex items-center justify-center gap-3 text-xs text-slate-300">
+                  <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                  Calculating exact download size from Mojang…
+                </div>
+              ) : (
+                <div className="rounded-xl border border-purple-500/25 bg-purple-500/[0.08] p-5 space-y-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-purple-200 font-medium">
+                      Total Download Size{sizeInfo?.estimated ? ' (approx.)' : ''}
+                    </span>
+                    <span className="font-mono text-2xl font-bold text-white tabular-nums">
+                      {sizeInfo?.totalMb || 0} MB
+                    </span>
+                  </div>
+                  {(sizeInfo?.clientMb || 0) > 0 && (
+                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/[0.08] text-[11px]">
+                      <div>
+                        <div className="text-slate-400">Client JAR</div>
+                        <div className="font-mono text-slate-200 font-semibold">{sizeInfo?.clientMb} MB</div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400">Libraries{pendingIsCustom ? ' + Mods' : ''}</div>
+                        <div className="font-mono text-slate-200 font-semibold">{sizeInfo?.librariesMb} MB</div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400">Assets</div>
+                        <div className="font-mono text-slate-200 font-semibold">{sizeInfo?.assetsMb} MB</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="text-xs text-slate-300 leading-relaxed space-y-1">
+                <p>
+                  Do you want to download <span className="font-semibold text-white">{pendingDisplay}</span> now?
+                  Shared assets and verified libraries already on disk will be skipped automatically.
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  Recommended Java: <span className="font-mono text-slate-300">{pendingJava}</span>
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingVersion(null);
+                    setSizeInfo(null);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.07] hover:bg-white/[0.14] text-slate-200 cursor-pointer"
+                >
+                  No, Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={sizeInfo?.loading}
+                  onClick={confirmAndInstall}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer hover:brightness-110 disabled:opacity-50"
+                  style={{
+                    background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
+                  }}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Yes, Download
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

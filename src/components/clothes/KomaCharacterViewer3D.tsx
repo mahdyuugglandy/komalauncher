@@ -21,7 +21,6 @@ import type {
 import { findCosmeticById } from '../../data/cosmeticsCatalog';
 import { readDesktopCosmeticAsset } from '../../services/desktopBridge';
 import {
-  buildProceduralCapeCanvas,
   extractPixelBuffer,
   loadImageAsync,
   resolveSkinAtlas,
@@ -234,7 +233,8 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
     };
   }, [skin]);
 
-  // Resolve cape canvas (local disk cache -> custom URL -> procedural)
+  // Resolve cape canvas strictly from real texture sources (disk cache -> data URL -> remote URL)
+  // Never substitute a fake procedural rug pattern for a store cosmetic that failed to load.
   const [capeCanvas, setCapeCanvas] = useState<HTMLCanvasElement | null>(null);
   useEffect(() => {
     let alive = true;
@@ -245,19 +245,14 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
       profile.capeTextureDataUrl ||
       activeCapeItem?.textureDataUrl ||
       (activeCapeItem?.category === 'capes' ? activeCapeItem.modelUrl : undefined);
-    const renderFallbackCape = () => {
-      if (activeCapeItem || profile.capeId) {
-        setCapeCanvas(
-          buildProceduralCapeCanvas(
-            profile.capeColor || activeCapeItem?.primaryColor || '#7C3AED',
-            activeCapeItem?.secondaryColor || '#0A2540',
-            activeCapeItem?.accentColor || '#A855F7',
-            activeCapeItem?.animated,
-            0
-          )
-        );
+    const clearCapeWithWarning = (message: string | null) => {
+      setCapeCanvas(null);
+      if (message) {
+        setModelWarning(message);
       } else {
-        setCapeCanvas(null);
+        setModelWarning((prev) =>
+          prev && prev.startsWith('Cape texture unavailable') ? null : prev
+        );
       }
     };
     if (customUrl) {
@@ -273,16 +268,23 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
             ctx.drawImage(img, 0, 0);
           }
           setCapeCanvas(c);
+          setModelWarning((prev) =>
+            prev && prev.startsWith('Cape texture unavailable') ? null : prev
+          );
         })
         .catch(() => {
           if (!alive) return;
-          renderFallbackCape();
+          clearCapeWithWarning('Cape texture unavailable — re-sync after publishing it in the Store.');
         });
       return () => {
         alive = false;
       };
     }
-    renderFallbackCape();
+    if (profile.capeId || activeCapeItem) {
+      clearCapeWithWarning('Cape texture unavailable — publish the cosmetic in KOMA Store, then click Sync Store.');
+    } else {
+      clearCapeWithWarning(null);
+    }
     return () => {
       alive = false;
     };

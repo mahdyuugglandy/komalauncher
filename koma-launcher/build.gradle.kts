@@ -18,6 +18,24 @@ val junitVersion: String by project
 group = "com.koma.launcher"
 version = komaVersion
 
+val jpackageAppVersion: String = komaVersion
+    .trim()
+    .removePrefix("v")
+    .removePrefix("V")
+    .substringBefore("-")
+    .substringBefore("+")
+    .split(".")
+    .filter { it.all(Char::isDigit) && it.isNotEmpty() }
+    .take(3)
+    .let { parts ->
+        when (parts.size) {
+            0 -> "1.0.0"
+            1 -> "${parts[0]}.0.0"
+            2 -> "${parts[0]}.${parts[1]}.0"
+            else -> parts.joinToString(".")
+        }
+    }
+
 repositories {
     mavenCentral()
 }
@@ -155,7 +173,7 @@ tasks.register<Exec>("packageWindowsAppImage") {
         "jpackage",
         "--type", "app-image",
         "--name", "KOMA Launcher",
-        "--app-version", komaVersion,
+        "--app-version", jpackageAppVersion,
         "--vendor", "KOMA Launcher",
         "--description", "KOMA Minecraft Launcher",
         "--input", inputDir.absolutePath,
@@ -193,7 +211,7 @@ tasks.register<Exec>("packageWindowsExe") {
         "jpackage",
         "--type", "exe",
         "--name", "KOMA Launcher",
-        "--app-version", komaVersion,
+        "--app-version", jpackageAppVersion,
         "--vendor", "KOMA Launcher",
         "--description", "KOMA Minecraft Launcher",
         "--input", inputDir.absolutePath,

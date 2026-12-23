@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
@@ -51,6 +52,7 @@ public final class KomaWebBridge {
     private final Runnable onClose;
     private final Runnable onToggleFullscreen;
     private final Consumer<String> jsEventEmitter;
+    private final Map<String, AtomicBoolean> activeJobCancels = new ConcurrentHashMap<>();
 
     public KomaWebBridge(
         ApplicationContext context,
@@ -410,6 +412,14 @@ public final class KomaWebBridge {
         if (versionId == null || versionId.isBlank()) return false;
         String dlId = "mc-ver-" + versionId + "-" + System.currentTimeMillis();
         String safeLoader = sanitizeShort(loader, "Vanilla");
+        AtomicBoolean cancelFlag = new AtomicBoolean(false);
+        activeJobCancels.put(dlId, cancelFlag);
+        emitEvent("download-updated", Map.of(
+            "id", dlId, "title", "Minecraft " + versionId + " (" + safeLoader + ") — Preparing…",
+            "category", "Version", "source", "Mojang Piston Meta",
+            "progress", 1, "status", "Downloading",
+            "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", ""
+        ));
         Thread.ofVirtual().name("koma-mc-install-" + versionId).start(() -> {
             try {
                 int concurrency = context.getSettingsManager().getSettings().getDownloadConcurrency();
@@ -418,20 +428,51 @@ public final class KomaWebBridge {
                     safeLoader,
                     loaderVersion,
                     concurrency,
-                    new AtomicBoolean(false),
-                    (stage, pct) -> emitEvent("download-updated", Map.of(
-                        "id", dlId, "title", "Minecraft " + versionId + " (" + safeLoader + ") — " + stage,
-                        "category", "Version", "source", "Mojang Piston Meta",
-                        "progress", pct, "status", pct >= 100 ? "Completed" : "Downloading",
-                        "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", ""
-                    ))
+                    cancelFlag,
+                    (stage, pct) -> {
+                        if (cancelFlag.get()) return;
+                        emitEvent("download-updated", Map.of(
+                            "id", dlId, "title", "Minecraft " + versionId + " (" + safeLoader + ") — " + stage,
+                            "category", "Version", "source", "Mojang Piston Meta",
+                            "progress", pct, "status", pct >= 100 ? "Completed" : "Downloading",
+                            "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", ""
+                        ));
+                    }
                 );
+                if (cancelFlag.get()) {
+                    emitEvent("download-updated", Map.of(
+                        "id", dlId, "title", "Minecraft " + versionId + " (" + safeLoader + ")",
+                        "category", "Version", "source", "Mojang Piston Meta",
+                        "progress", 0, "status", "Cancelled",
+                        "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", ""
+                    ));
+                    return;
+                }
                 emitEvent("download-completed", Map.of("title", "Minecraft " + versionId, "category", "Version"));
                 emitEvent("version-installed", Map.of("versionId", versionId, "loader", safeLoader));
                 context.getNotificationManager().show("Version Ready", "Minecraft " + versionId + " (" + safeLoader + ") verified.", NotificationManager.Type.SUCCESS);
+            } catch (InterruptedException ie) {
+                emitEvent("download-updated", Map.of(
+                    "id", dlId, "title", "Minecraft " + versionId + " (" + safeLoader + ")",
+                    "category", "Version", "source", "Mojang Piston Meta",
+                    "progress", 0, "status", "Cancelled",
+                    "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", ""
+                ));
+                context.getNotificationManager().show("Download Cancelled", "Minecraft " + versionId + " download cancelled.", NotificationManager.Type.INFO);
             } catch (Exception ex) {
-                emitEvent("download-failed", Map.of("id", dlId, "title", "Minecraft " + versionId, "error", String.valueOf(ex.getMessage())));
-                context.getNotificationManager().show("Install Failed", String.valueOf(ex.getMessage()), NotificationManager.Type.ERROR);
+                if (cancelFlag.get()) {
+                    emitEvent("download-updated", Map.of(
+                        "id", dlId, "title", "Minecraft " + versionId + " (" + safeLoader + ")",
+                        "category", "Version", "source", "Mojang Piston Meta",
+                        "progress", 0, "status", "Cancelled",
+                        "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", ""
+                    ));
+                } else {
+                    emitEvent("download-failed", Map.of("id", dlId, "title", "Minecraft " + versionId, "error", String.valueOf(ex.getMessage())));
+                    context.getNotificationManager().show("Install Failed", String.valueOf(ex.getMessage()), NotificationManager.Type.ERROR);
+                }
+            } finally {
+                activeJobCancels.remove(dlId);
             }
         });
         return true;
@@ -499,18 +540,41 @@ public final class KomaWebBridge {
                                 }
                                 Files.createDirectories(newInstanceDir);
 
-                                launcherService.getApiClient().installMrpack(
-                                    mrpackFile,
-                                    newInstanceDir,
-                                    launcherService.getDownloadManager(),
-                                    (msg, pct) -> emitEvent("download-updated", Map.of(
-                                        "id", dlId + "-extract", "title", meta.name + " · " + msg, "category", "Modpack",
-                                        "source", "Modrinth .mrpack", "progress", pct,
-                                        "status", pct >= 100 ? "Completed" : "Downloading",
+                                String extractId = dlId + "-extract";
+                                AtomicBoolean extractCancel = new AtomicBoolean(false);
+                                activeJobCancels.put(extractId, extractCancel);
+                                try {
+                                    launcherService.getApiClient().installMrpack(
+                                        mrpackFile,
+                                        newInstanceDir,
+                                        launcherService.getDownloadManager(),
+                                        (msg, pct, doneBytes, totalBytes, speedMbps) -> {
+                                            if (extractCancel.get()) return;
+                                            double sizeMb = totalBytes > 0 ? Math.round((totalBytes / (1024.0 * 1024.0)) * 100.0) / 100.0 : 0.0;
+                                            double doneMb = doneBytes > 0 ? Math.round((doneBytes / (1024.0 * 1024.0)) * 100.0) / 100.0 : 0.0;
+                                            emitEvent("download-updated", Map.of(
+                                                "id", extractId, "title", meta.name + " · " + msg, "category", "Modpack",
+                                                "source", "Modrinth .mrpack", "progress", pct,
+                                                "status", pct >= 100 ? "Completed" : "Downloading",
+                                                "sizeMb", sizeMb, "downloadedMb", doneMb, "speedMbps", speedMbps, "sha1", mf.sha1
+                                            ));
+                                        },
+                                        extractCancel
+                                    );
+                                } finally {
+                                    activeJobCancels.remove(extractId);
+                                }
+
+                                if (extractCancel.get()) {
+                                    try { FileUtils.deleteRecursively(newInstanceDir); } catch (IOException ignored) {}
+                                    try { Files.deleteIfExists(mrpackFile); } catch (IOException ignored) {}
+                                    emitEvent("download-updated", Map.of(
+                                        "id", extractId, "title", meta.name, "category", "Modpack",
+                                        "source", "Modrinth .mrpack", "progress", 0, "status", "Cancelled",
                                         "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", mf.sha1
-                                    )),
-                                    new AtomicBoolean(false)
-                                );
+                                    ));
+                                    return;
+                                }
 
                                 String javaId = launcherService.getData().javaRuntimes.isEmpty()
                                     ? ""
@@ -554,6 +618,13 @@ public final class KomaWebBridge {
                                     "sha1", mf.sha1,
                                     "versionNumber", mf.versionNumber,
                                     "sizeBytes", mf.sizeBytes
+                                ));
+                            } catch (InterruptedException ie) {
+                                context.getLogManager().info("Modpack", "Cancelled .mrpack install: " + mf.fileName);
+                                emitEvent("download-updated", Map.of(
+                                    "id", dlId + "-extract", "title", mf.fileName, "category", "Modpack",
+                                    "source", "Modrinth .mrpack", "progress", 0, "status", "Cancelled",
+                                    "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", mf.sha1
                                 ));
                             } catch (Exception ex) {
                                 context.getLogManager().warn("Modpack", "Failed installing .mrpack instance: " + ex.getMessage());
@@ -654,7 +725,19 @@ public final class KomaWebBridge {
     }
 
     public boolean cancelDownload(String id) {
-        return launcherService.getDownloadManager().cancel(id);
+        if (id == null || id.isBlank()) return false;
+        boolean cancelled = launcherService.getDownloadManager().cancel(id);
+        AtomicBoolean jobFlag = activeJobCancels.get(id);
+        if (jobFlag != null) {
+            jobFlag.set(true);
+            emitEvent("download-updated", Map.of(
+                "id", id,
+                "status", "Cancelled",
+                "speedMbps", 0.0
+            ));
+            cancelled = true;
+        }
+        return cancelled;
     }
 
     public void clearCompletedDownloads() {

@@ -119,14 +119,45 @@ public final class MojangAndModrinthClient {
             Path forgeJson = appPaths.getVersionsDirectory()
                 .resolve(MinecraftInstaller.KOMA_CLIENT_FORGE_PROFILE_ID)
                 .resolve(MinecraftInstaller.KOMA_CLIENT_FORGE_PROFILE_ID + ".json");
-            Path vanillaJar = appPaths.getVersionsDirectory()
-                .resolve(MinecraftInstaller.KOMA_CLIENT_BASE_MC)
-                .resolve(MinecraftInstaller.KOMA_CLIENT_BASE_MC + ".jar");
-            return Files.isRegularFile(forgeJson) && Files.isRegularFile(vanillaJar);
+            Path vanillaDir = appPaths.getVersionsDirectory().resolve(MinecraftInstaller.KOMA_CLIENT_BASE_MC);
+            Path vanillaJar = vanillaDir.resolve(MinecraftInstaller.KOMA_CLIENT_BASE_MC + ".jar");
+            Path vanillaJson = vanillaDir.resolve(MinecraftInstaller.KOMA_CLIENT_BASE_MC + ".json");
+            return Files.isRegularFile(forgeJson) && isVanillaVersionComplete(vanillaDir, vanillaJar, vanillaJson);
         }
-        Path versionJar = appPaths.getVersionsDirectory().resolve(versionId).resolve(versionId + ".jar");
-        Path versionJson = appPaths.getVersionsDirectory().resolve(versionId).resolve(versionId + ".json");
-        return Files.isRegularFile(versionJar) && Files.isRegularFile(versionJson);
+        Path versionDir = appPaths.getVersionsDirectory().resolve(versionId);
+        Path versionJar = versionDir.resolve(versionId + ".jar");
+        Path versionJson = versionDir.resolve(versionId + ".json");
+        return isVanillaVersionComplete(versionDir, versionJar, versionJson);
+    }
+
+    private boolean isVanillaVersionComplete(Path versionDir, Path versionJar, Path versionJson) {
+        try {
+            if (!Files.isRegularFile(versionJar) || !Files.isRegularFile(versionJson)) return false;
+            // Reject any version folder that still has partial downloads
+            try (var stream = Files.list(versionDir)) {
+                if (stream.anyMatch(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".part"))) {
+                    return false;
+                }
+            }
+            long actualSize = Files.size(versionJar);
+            if (actualSize <= 0L) return false;
+            JsonNode meta = JsonUtils.mapper().readTree(Files.readString(versionJson));
+            long expectedSize = meta.path("downloads").path("client").path("size").asLong(0L);
+            if (expectedSize > 0L && actualSize != expectedSize) {
+                return false;
+            }
+            // Verify asset index file exists so interrupted version downloads are never marked fully installed
+            String indexId = meta.path("assetIndex").path("id").asText("");
+            if (!indexId.isBlank()) {
+                Path indexFile = appPaths.getAssetsDirectory().resolve("indexes").resolve(indexId + ".json");
+                if (!Files.isRegularFile(indexFile) || Files.size(indexFile) <= 0L) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public List<LauncherData.ModrinthProject> searchModrinth(String kind, String query) {
@@ -332,6 +363,24 @@ public final class MojangAndModrinthClient {
         ConsumerStatus statusCallback,
         AtomicBoolean cancelFlag
     ) throws IOException, InterruptedException {
+        return installMrpack(
+            mrpackFile,
+            instanceDir,
+            downloadManager,
+            (msg, pct, doneBytes, totalBytes, speedMbps) -> {
+                if (statusCallback != null) statusCallback.onStatus(msg, pct);
+            },
+            cancelFlag
+        );
+    }
+
+    public int installMrpack(
+        Path mrpackFile,
+        Path instanceDir,
+        RealDownloadManager downloadManager,
+        MrpackProgressCallback progressCallback,
+        AtomicBoolean cancelFlag
+    ) throws IOException, InterruptedException {
         Path tempDir = Files.createTempDirectory("koma-mrpack-");
         try {
             FileUtils.safeExtractZip(mrpackFile, tempDir, null, null);
@@ -342,6 +391,7 @@ public final class MojangAndModrinthClient {
             JsonNode index = JsonUtils.mapper().readTree(Files.readString(indexPath));
             JsonNode files = index.path("files");
             List<JsonNode> clientFiles = new ArrayList<>();
+            long sumExpectedBytes = 0L;
             for (JsonNode f : files) {
                 JsonNode envClient = f.path("env").path("client");
                 if (envClient.isTextual() && "unsupported".equalsIgnoreCase(envClient.asText())) {
@@ -349,35 +399,108 @@ public final class MojangAndModrinthClient {
                 }
                 if (f.path("downloads").isArray() && !f.path("downloads").isEmpty()) {
                     clientFiles.add(f);
+                    sumExpectedBytes += Math.max(0L, f.path("fileSize").asLong(0L));
                 }
             }
-            int total = Math.max(1, clientFiles.size());
-            java.util.concurrent.atomic.AtomicInteger doneCount = new java.util.concurrent.atomic.AtomicInteger(0);
-            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+            final int total = Math.max(1, clientFiles.size());
+            final long totalBytesExpected = sumExpectedBytes;
+            final long startNanos = System.nanoTime();
+            final java.util.concurrent.atomic.AtomicInteger doneCount = new java.util.concurrent.atomic.AtomicInteger(0);
+            final java.util.concurrent.atomic.AtomicLong completedBytes = new java.util.concurrent.atomic.AtomicLong(0L);
+            final java.util.concurrent.ConcurrentHashMap<String, Long> inflightBytes = new java.util.concurrent.ConcurrentHashMap<>();
+            final java.util.concurrent.atomic.AtomicLong lastEmitNanos = new java.util.concurrent.atomic.AtomicLong(0L);
+
+            Runnable emitLive = () -> {
+                if (progressCallback == null) return;
+                long now = System.nanoTime();
+                long prev = lastEmitNanos.get();
+                if (prev != 0L && (now - prev) < 220_000_000L) return;
+                if (!lastEmitNanos.compareAndSet(prev, now)) return;
+
+                long inFlightSum = 0L;
+                for (Long v : inflightBytes.values()) inFlightSum += (v == null ? 0L : v);
+                long doneBytesNow = completedBytes.get() + inFlightSum;
+                double elapsedSec = Math.max(0.05, (now - startNanos) / 1_000_000_000.0);
+                double speedMbps = (doneBytesNow / (1024.0 * 1024.0)) / elapsedSec;
+                int cur = doneCount.get();
+                int pct = totalBytesExpected > 0
+                    ? (int) Math.min(95, Math.round((doneBytesNow * 95.0) / totalBytesExpected))
+                    : (cur * 95) / total;
+                progressCallback.onProgress(
+                    "Downloading modpack files (" + cur + "/" + total + ")",
+                    pct,
+                    doneBytesNow,
+                    totalBytesExpected,
+                    Math.round(speedMbps * 100.0) / 100.0
+                );
+            };
+
+            if (progressCallback != null) {
+                progressCallback.onProgress("Preparing " + total + " modpack files…", 1, 0L, totalBytesExpected, 0.0);
+            }
+
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(6);
             List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
             try {
-                for (JsonNode f : clientFiles) {
+                for (int idx = 0; idx < clientFiles.size(); idx++) {
+                    final JsonNode f = clientFiles.get(idx);
+                    final String fileKey = String.valueOf(idx);
                     futures.add(pool.submit(() -> {
                         if (cancelFlag != null && cancelFlag.get()) {
                             throw new RuntimeException(new InterruptedException("Modpack install cancelled"));
                         }
                         try {
                             String relPath = f.path("path").asText();
-                            String downloadUrl = f.path("downloads").get(0).asText();
                             String sha512 = f.path("hashes").path("sha512").asText("");
                             String sha1 = f.path("hashes").path("sha1").asText("");
-                            long size = f.path("fileSize").asLong(0L);
+                            long size = Math.max(0L, f.path("fileSize").asLong(0L));
 
                             Path target = FileUtils.resolveSafe(instanceDir, relPath);
                             String alg = !sha512.isBlank() ? "SHA-512" : "SHA-1";
                             String expected = !sha512.isBlank() ? sha512 : sha1;
 
-                            downloadManager.downloadFileVerified(downloadUrl, target, alg, expected, size, cancelFlag, null, null);
-                            int cur = doneCount.incrementAndGet();
-                            if (statusCallback != null && (cur % 2 == 0 || cur == total)) {
-                                statusCallback.onStatus("Downloaded modpack file " + cur + "/" + total, (cur * 90) / total);
+                            IOException lastErr = null;
+                            boolean success = false;
+                            JsonNode dlArray = f.path("downloads");
+                            for (int u = 0; u < dlArray.size(); u++) {
+                                if (cancelFlag != null && cancelFlag.get()) {
+                                    throw new InterruptedException("Modpack install cancelled");
+                                }
+                                String downloadUrl = dlArray.get(u).asText("");
+                                if (downloadUrl.isBlank()) continue;
+                                try {
+                                    downloadManager.downloadFileVerified(
+                                        downloadUrl,
+                                        target,
+                                        alg,
+                                        expected,
+                                        size,
+                                        cancelFlag,
+                                        null,
+                                        (written, totalFile, spd) -> {
+                                            inflightBytes.put(fileKey, written);
+                                            emitLive.run();
+                                        }
+                                    );
+                                    success = true;
+                                    break;
+                                } catch (InterruptedException ie) {
+                                    throw ie;
+                                } catch (IOException ioEx) {
+                                    lastErr = ioEx;
+                                    inflightBytes.remove(fileKey);
+                                }
                             }
+                            if (!success) {
+                                throw lastErr != null ? lastErr : new IOException("No valid download URL for " + relPath);
+                            }
+                            inflightBytes.remove(fileKey);
+                            long actualFileSize = Files.isRegularFile(target) ? Files.size(target) : size;
+                            completedBytes.addAndGet(actualFileSize);
+                            doneCount.incrementAndGet();
+                            emitLive.run();
                         } catch (Exception ex) {
+                            inflightBytes.remove(fileKey);
                             throw new RuntimeException(ex);
                         }
                     }));
@@ -386,6 +509,7 @@ public final class MojangAndModrinthClient {
                     try {
                         fut.get();
                     } catch (Exception ex) {
+                        pool.shutdownNow();
                         Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
                         if (cause instanceof IOException io) throw io;
                         if (cause instanceof InterruptedException ie) throw ie;
@@ -398,11 +522,17 @@ public final class MojangAndModrinthClient {
             int installed = doneCount.get();
 
             // Copy overrides & client-overrides safely
+            if (progressCallback != null) {
+                progressCallback.onProgress("Extracting modpack configs & overrides…", 97, completedBytes.get(), totalBytesExpected, 0.0);
+            }
             for (String overrideName : List.of("overrides", "client-overrides")) {
                 Path overrideDir = tempDir.resolve(overrideName);
                 if (Files.isDirectory(overrideDir)) {
                     try (var stream = Files.walk(overrideDir)) {
                         for (Path src : stream.filter(Files::isRegularFile).toList()) {
+                            if (cancelFlag != null && cancelFlag.get()) {
+                                throw new InterruptedException("Modpack install cancelled");
+                            }
                             String rel = overrideDir.relativize(src).toString().replace('\\', '/');
                             Path dest = FileUtils.resolveSafe(instanceDir, rel);
                             Files.createDirectories(dest.getParent());
@@ -411,8 +541,9 @@ public final class MojangAndModrinthClient {
                     }
                 }
             }
-            if (statusCallback != null) {
-                statusCallback.onStatus("Modpack installed (" + installed + " files verified)", 100);
+            if (progressCallback != null) {
+                long finalTotal = Math.max(totalBytesExpected, completedBytes.get());
+                progressCallback.onProgress("Modpack installed (" + installed + " files verified)", 100, finalTotal, finalTotal, 0.0);
             }
             return installed;
         } finally {
@@ -575,5 +706,10 @@ public final class MojangAndModrinthClient {
     @FunctionalInterface
     public interface ConsumerStatus {
         void onStatus(String message, int progressPercent);
+    }
+
+    @FunctionalInterface
+    public interface MrpackProgressCallback {
+        void onProgress(String message, int progressPercent, long downloadedBytes, long totalBytes, double speedMbps);
     }
 }

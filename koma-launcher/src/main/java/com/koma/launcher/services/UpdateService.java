@@ -37,7 +37,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class UpdateService {
 
-    public static final String DEFAULT_MANIFEST_URL = "https://mahdyuugglandy.github.io/komalauncher/data/releases.json";
+    public static final String GITHUB_RELEASES_API_URL = "https://api.github.com/repos/mahdyuugglandy/komalauncher/releases/latest";
+    public static final String DEFAULT_MANIFEST_URL = GITHUB_RELEASES_API_URL;
+    public static final String LEGACY_RELEASES_JSON_URL = "https://mahdyuugglandy.github.io/komalauncher/data/releases.json";
     public static final String CURRENT_VERSION = resolveCurrentVersion();
 
     private static String resolveCurrentVersion() {
@@ -91,10 +93,32 @@ public final class UpdateService {
     }
 
     public UpdateInfo checkForUpdates(String manifestUrl) {
-        UpdateInfo info = new UpdateInfo();
         String trimmed = (manifestUrl == null || manifestUrl.isBlank())
             ? DEFAULT_MANIFEST_URL
             : manifestUrl.trim();
+        // If settings still hold the legacy stale static releases.json, check GitHub Releases API as well
+        UpdateInfo primary = fetchUpdateInfoSingle(trimmed);
+        if (primary.updateAvailable) {
+            return primary;
+        }
+        if (!trimmed.equalsIgnoreCase(GITHUB_RELEASES_API_URL)
+            && trimmed.toLowerCase(Locale.ROOT).contains("/data/releases.json")) {
+            UpdateInfo gh = fetchUpdateInfoSingle(GITHUB_RELEASES_API_URL);
+            if (gh.error.isBlank() && (gh.updateAvailable || primary.error.length() > 0)) {
+                return gh;
+            }
+        }
+        if (!primary.error.isBlank() && !trimmed.equalsIgnoreCase(GITHUB_RELEASES_API_URL)) {
+            UpdateInfo gh = fetchUpdateInfoSingle(GITHUB_RELEASES_API_URL);
+            if (gh.error.isBlank()) {
+                return gh;
+            }
+        }
+        return primary;
+    }
+
+    private UpdateInfo fetchUpdateInfoSingle(String trimmed) {
+        UpdateInfo info = new UpdateInfo();
         try {
             URI uri = validateUpdateUri(trimmed);
             HttpRequest req = HttpRequest.newBuilder()
@@ -141,9 +165,11 @@ public final class UpdateService {
                         if (!clean.isBlank()) info.changelog.add(clean);
                     }
                 }
+                String metadataJsonUrl = "";
                 for (JsonNode asset : relNode.path("assets")) {
                     String assetName = asset.path("name").asText("");
-                    if (assetName.toLowerCase(Locale.ROOT).endsWith(".exe")) {
+                    String lowerName = assetName.toLowerCase(Locale.ROOT);
+                    if (lowerName.endsWith(".exe") && info.downloadUrl.isBlank()) {
                         info.fileName = assetName;
                         info.fileSizeBytes = asset.path("size").asLong(0L);
                         info.downloadUrl = asset.path("browser_download_url").asText("");
@@ -151,7 +177,31 @@ public final class UpdateService {
                         if (digest.toLowerCase(Locale.ROOT).startsWith("sha256:")) {
                             info.sha256 = digest.substring(7).trim();
                         }
-                        break;
+                    } else if (lowerName.equals("release-metadata.json")) {
+                        metadataJsonUrl = asset.path("browser_download_url").asText("");
+                    }
+                }
+                // Fill SHA-256 from release-metadata.json if GitHub asset digest wasn't populated
+                if (info.sha256.isBlank() && !metadataJsonUrl.isBlank()) {
+                    try {
+                        HttpRequest metaReq = HttpRequest.newBuilder()
+                            .uri(validateUpdateUri(metadataJsonUrl))
+                            .timeout(Duration.ofSeconds(12))
+                            .header("User-Agent", "KOMA-Launcher/" + CURRENT_VERSION)
+                            .GET()
+                            .build();
+                        HttpResponse<String> metaResp = httpClient.send(metaReq, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+                        if (metaResp.statusCode() == 200) {
+                            JsonNode metaNode = JsonUtils.mapper().readTree(metaResp.body());
+                            String metaSha = metaNode.path("sha256").asText("").trim();
+                            if (metaSha.matches("^[0-9a-fA-F]{64}$")) {
+                                info.sha256 = metaSha;
+                            }
+                            if (metaNode.has("mandatory")) {
+                                info.mandatory = metaNode.path("mandatory").asBoolean(false);
+                            }
+                        }
+                    } catch (Exception ignored) {
                     }
                 }
                 info.source = "github-releases";
@@ -372,18 +422,18 @@ public final class UpdateService {
     public static boolean isNewerVersion(String current, String remote) {
         int[] a = parseSemver(current);
         int[] b = parseSemver(remote);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             if (b[i] != a[i]) return b[i] > a[i];
         }
         return false;
     }
 
     private static int[] parseSemver(String v) {
-        int[] out = new int[]{0, 0, 0};
+        int[] out = new int[]{0, 0, 0, 0};
         if (v == null || v.isBlank()) return out;
         String clean = v.trim().replaceFirst("^[vV]", "").split("[-+]")[0];
         String[] parts = clean.split("\\.");
-        for (int i = 0; i < Math.min(3, parts.length); i++) {
+        for (int i = 0; i < Math.min(4, parts.length); i++) {
             try {
                 out[i] = Integer.parseInt(parts[i].trim());
             } catch (NumberFormatException ignored) {

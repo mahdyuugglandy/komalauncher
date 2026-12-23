@@ -298,8 +298,8 @@ export async function ghCreateRelease(
   }
 ): Promise<LauncherRelease[]> {
   const version = payload.version.trim();
-  if (!/^\d+\.\d+\.\d+([\-+][a-zA-Z0-9._]+)?$/.test(version)) {
-    throw new Error('شماره نسخه معتبر نیست (مثال صحیح: 1.0.1).');
+  if (!/^\d+\.\d+(\.\d+){1,2}([\-+][a-zA-Z0-9._]+)?$/.test(version)) {
+    throw new Error('شماره نسخه معتبر نیست (مثال صحیح: 1.0.3 یا 1.0.3.1).');
   }
   const downloadUrl = normalizeHttpUrl(payload.downloadUrl, false);
   if (!downloadUrl) {

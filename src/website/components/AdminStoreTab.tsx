@@ -86,7 +86,15 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
       storeApi.adminGetStats(currentUser, apiToken),
     ]);
     if (prodRes.ok && Array.isArray(prodRes.data)) setProducts(prodRes.data);
-    else if (!prodRes.ok) setMsg({ type: 'err', text: prodRes.error || 'خطا در بارگذاری محصولات.' });
+    else if (!prodRes.ok) {
+      setMsg({
+        type: 'err',
+        text:
+          prodRes.code === 'BACKEND_UNAVAILABLE'
+            ? 'سرور بک‌اند فروشگاه (Express + پوشه public/cosmetics-pack) روی این آدرس استاتیک فعال نیست. برای مدیریت یا اسکن پک، سرور API را در VITE_API_BASE_URL تنظیم کنید یا فایل public/data/store-products.json را با پک کازمتیک داخل مخزن منتشر کنید.'
+            : prodRes.error || 'خطا در بارگذاری محصولات.',
+      });
+    }
     if (statRes.ok && statRes.data) setStats(statRes.data);
     setLoading(false);
   }, [currentUser, apiToken]);

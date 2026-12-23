@@ -29,7 +29,7 @@ public class LauncherSettings {
     private boolean vsync = true;
     private int fpsLimit = 144;
     private String msClientId = "";
-    private String updateManifestUrl = "https://mahdyuugglandy.github.io/komalauncher/data/releases.json";
+    private String updateManifestUrl = "https://api.github.com/repos/mahdyuugglandy/komalauncher/releases/latest";
     private String updateStatusUrl = "https://mahdyuugglandy.github.io/komalauncher/data/status.json";
     private boolean developerMode = false;
     private String defaultMcDir = "";
@@ -240,7 +240,7 @@ public class LauncherSettings {
 
     public String getUpdateManifestUrl() {
         return (updateManifestUrl == null || updateManifestUrl.isBlank())
-            ? "https://mahdyuugglandy.github.io/komalauncher/data/releases.json"
+            ? "https://api.github.com/repos/mahdyuugglandy/komalauncher/releases/latest"
             : updateManifestUrl;
     }
 

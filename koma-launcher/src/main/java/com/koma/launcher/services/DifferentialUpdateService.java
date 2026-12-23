@@ -205,6 +205,34 @@ public final class DifferentialUpdateService {
             return parseLegacyReleaseNode(latest);
         }
 
+        // Support GitHub Releases API /releases/latest directly
+        if (root.has("tag_name")) {
+            UpdateManifest m = new UpdateManifest();
+            m.version = root.path("tag_name").asText(UpdateService.CURRENT_VERSION).replaceFirst("^[vV]", "");
+            m.minimumVersion = "1.0.0";
+            m.channel = root.path("prerelease").asBoolean(false) ? "beta" : "stable";
+            m.releaseDate = root.path("published_at").asText("").split("T")[0];
+            String body = root.path("body").asText("");
+            if (!body.isBlank()) {
+                for (String line : body.split("\\r?\\n")) {
+                    String clean = line.replaceFirst("^[-*]\\s*", "").trim();
+                    if (!clean.isBlank()) m.releaseNotes.add(clean);
+                }
+            }
+            for (JsonNode asset : root.path("assets")) {
+                String name = asset.path("name").asText("").toLowerCase(Locale.ROOT);
+                if (name.endsWith(".exe") && m.fullInstallerUrl.isBlank()) {
+                    m.fullInstallerUrl = asset.path("browser_download_url").asText("");
+                    m.fullInstallerSize = asset.path("size").asLong(0L);
+                    String digest = asset.path("digest").asText("");
+                    if (digest.toLowerCase(Locale.ROOT).startsWith("sha256:")) {
+                        m.fullInstallerSha256 = digest.substring(7).trim();
+                    }
+                }
+            }
+            return m;
+        }
+
         // Verify Ed25519 signature when public key is configured
         boolean sigOk = ManifestVerifier.verifyManifestSignature(root, null);
 
