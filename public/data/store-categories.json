@@ -5,7 +5,7 @@
     "faName": "همه محصولات",
     "description": "Complete KOMA Store cosmetics catalog",
     "sortOrder": 0,
-    "count": 0
+    "count": 700
   },
   {
     "id": "skins",
@@ -21,7 +21,7 @@
     "faName": "شنل‌ها",
     "description": "Animated and royal woven capes",
     "sortOrder": 2,
-    "count": 0
+    "count": 200
   },
   {
     "id": "glasses",
@@ -29,7 +29,7 @@
     "faName": "عینک سه‌بعدی",
     "description": "Futuristic visors, shades & tactical HUDs",
     "sortOrder": 3,
-    "count": 0
+    "count": 100
   },
   {
     "id": "hats",
@@ -37,7 +37,7 @@
     "faName": "کلاه و تاج",
     "description": "Crowns, helmets, beanies & celestial halos",
     "sortOrder": 4,
-    "count": 0
+    "count": 100
   },
   {
     "id": "back",
@@ -53,7 +53,7 @@
     "faName": "بال‌ها",
     "description": "Animated dragon and seraphim wings",
     "sortOrder": 6,
-    "count": 0
+    "count": 105
   },
   {
     "id": "accessories",
@@ -61,7 +61,7 @@
     "faName": "اکسسوری سه‌بعدی",
     "description": "Floating crystals, robots & energy orbs",
     "sortOrder": 7,
-    "count": 0
+    "count": 100
   },
   {
     "id": "other",
@@ -69,6 +69,6 @@
     "faName": "سایر آیتم‌ها",
     "description": "Pets, shoulder companions & aura effects",
     "sortOrder": 8,
-    "count": 0
+    "count": 95
   }
 ]
