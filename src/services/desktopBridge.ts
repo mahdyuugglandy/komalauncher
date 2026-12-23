@@ -28,6 +28,7 @@ interface KomaNativeBridge {
   getLoaderVersions(loader: string, mcVersion: string): string;
   installMinecraftVersion(versionId: string, loader: string, loaderVersion: string): boolean;
   installModrinthProject(projectId: string, kind: string, installationId: string): boolean;
+  installModrinthProjectVersion?(projectId: string, kind: string, installationId: string, versionId: string): boolean;
   scanInstalledContent(installationId: string, kind: string): string;
   toggleContentFile(installationId: string, kind: string, fileName: string, enabled: boolean): boolean;
   deleteContentFile(installationId: string, kind: string, fileName: string): boolean;
@@ -273,9 +274,19 @@ export function installDesktopMinecraftVersion(versionId: string, loader: string
   }
 }
 
-export function installDesktopModrinthProject(projectId: string, kind: ContentKind, installationId: string): boolean {
+export function installDesktopModrinthProject(
+  projectId: string,
+  kind: ContentKind,
+  installationId: string,
+  versionId?: string
+): boolean {
   try {
-    return Boolean(getDesktopBridge()?.installModrinthProject(projectId, kind, installationId));
+    const bridge = getDesktopBridge();
+    if (!bridge) return false;
+    if (versionId && versionId.trim() && bridge.installModrinthProjectVersion) {
+      return Boolean(bridge.installModrinthProjectVersion(projectId, kind, installationId, versionId.trim()));
+    }
+    return Boolean(bridge.installModrinthProject(projectId, kind, installationId));
   } catch {
     return false;
   }

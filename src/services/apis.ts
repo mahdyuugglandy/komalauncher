@@ -198,7 +198,8 @@ export async function fetchMinecraftVersions(): Promise<{
 export async function searchModrinthProjects(
   kind: ContentKind,
   query: string,
-  sort: 'relevance' | 'downloads' | 'follows' | 'updated'
+  sort: 'relevance' | 'downloads' | 'follows' | 'updated',
+  filter?: { mcVersion?: string; loader?: string }
 ): Promise<{
   items: DiscoveredProject[];
   source: 'live' | 'cached';
@@ -207,7 +208,20 @@ export async function searchModrinthProjects(
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 8500);
   try {
-    const facets = JSON.stringify([[`project_type:${kind}`]]);
+    const facetGroups: string[][] = [[`project_type:${kind}`]];
+    const mcVer = filter?.mcVersion?.trim();
+    if (mcVer && mcVer.toLowerCase() !== 'any') {
+      // KOMA Client 1.8.9 is based on Minecraft 1.8.9
+      const normalizedMc = mcVer.toLowerCase().includes('1.8.9') && mcVer.toLowerCase().includes('koma')
+        ? '1.8.9'
+        : mcVer;
+      facetGroups.push([`versions:${normalizedMc}`]);
+    }
+    const ldr = filter?.loader?.trim().toLowerCase();
+    if ((kind === 'mod' || kind === 'modpack') && ldr && ldr !== 'vanilla' && ldr !== 'any') {
+      facetGroups.push([`categories:${ldr}`]);
+    }
+    const facets = JSON.stringify(facetGroups);
     const url = new URL('https://api.modrinth.com/v2/search');
     url.searchParams.set('query', query.trim());
     url.searchParams.set('facets', facets);
@@ -311,34 +325,148 @@ export interface ResolvedModrinthFile {
   gameVersions: string[];
 }
 
+export interface ModrinthVersionOption {
+  id: string;
+  versionNumber: string;
+  versionType: 'release' | 'beta' | 'alpha' | string;
+  gameVersions: string[];
+  loaders: string[];
+  fileName: string;
+  sizeBytes: number;
+  datePublished: string;
+  compatible: boolean;
+}
+
+interface ModrinthRawVersion {
+  id: string;
+  project_id?: string;
+  version_number: string;
+  version_type?: string;
+  date_published?: string;
+  loaders?: string[];
+  game_versions?: string[];
+  files?: Array<{
+    primary?: boolean;
+    filename: string;
+    url: string;
+    size?: number;
+    hashes?: { sha1?: string; sha512?: string };
+  }>;
+}
+
+function normalizeMcFilter(mcVersion?: string): string {
+  const clean = (mcVersion || '').trim();
+  if (clean.toLowerCase().includes('koma') && clean.toLowerCase().includes('1.8.9')) {
+    return '1.8.9';
+  }
+  return clean;
+}
+
+/**
+ * Fetches available Modrinth versions for a project, sorting compatible latest releases first.
+ */
+export async function fetchModrinthProjectVersions(
+  projectId: string,
+  kind: ContentKind,
+  mcVersion?: string,
+  loader?: string
+): Promise<ModrinthVersionOption[]> {
+  try {
+    const base = `https://api.modrinth.com/v2/project/${encodeURIComponent(projectId)}/version`;
+    const normMc = normalizeMcFilter(mcVersion);
+    const normLoader = (loader || '').trim().toLowerCase();
+    const filterLoader =
+      (kind === 'mod' || kind === 'modpack') && normLoader && normLoader !== 'vanilla' && normLoader !== 'any'
+        ? normLoader
+        : '';
+
+    const res = await fetch(base, { cache: 'no-store' });
+    if (!res.ok) return [];
+    const raw = (await res.json()) as ModrinthRawVersion[];
+    if (!Array.isArray(raw)) return [];
+
+    const options: ModrinthVersionOption[] = raw
+      .filter((v) => Array.isArray(v.files) && v.files.length > 0)
+      .map((v) => {
+        const files = v.files || [];
+        const primary = files.find((f) => f.primary) || files[0];
+        const gvs = v.game_versions || [];
+        const ldrs = (v.loaders || []).map((l) => l.toLowerCase());
+        const mcOk = !normMc || gvs.includes(normMc);
+        const ldrOk = !filterLoader || ldrs.includes(filterLoader);
+        return {
+          id: v.id,
+          versionNumber: v.version_number,
+          versionType: v.version_type || 'release',
+          gameVersions: gvs,
+          loaders: v.loaders || [],
+          fileName: primary.filename,
+          sizeBytes: Number(primary.size || 0),
+          datePublished: (v.date_published || '').slice(0, 10),
+          compatible: mcOk && ldrOk,
+        };
+      });
+
+    const typeRank = (t: string) => (t === 'release' ? 0 : t === 'beta' ? 1 : 2);
+    options.sort((a, b) => {
+      if (a.compatible !== b.compatible) return a.compatible ? -1 : 1;
+      const tr = typeRank(a.versionType) - typeRank(b.versionType);
+      if (tr !== 0) return tr;
+      return b.datePublished.localeCompare(a.datePublished);
+    });
+    return options.slice(0, 40);
+  } catch {
+    return [];
+  }
+}
+
 export async function resolveModrinthVersion(
   projectId: string,
   kind: ContentKind,
   mcVersion: string,
-  loader: string
+  loader: string,
+  preferredVersionId?: string
 ): Promise<ResolvedModrinthFile | null> {
   try {
-    const base = `https://api.modrinth.com/v2/project/${encodeURIComponent(projectId)}/version`;
-    const url = new URL(base);
-    if (mcVersion) {
-      url.searchParams.set('game_versions', JSON.stringify([mcVersion]));
+    let chosen: ModrinthRawVersion | null = null;
+    if (preferredVersionId && preferredVersionId.trim()) {
+      const vRes = await fetch(
+        `https://api.modrinth.com/v2/version/${encodeURIComponent(preferredVersionId.trim())}`,
+        { cache: 'no-store' }
+      );
+      if (vRes.ok) {
+        const candidate = (await vRes.json()) as ModrinthRawVersion;
+        if (candidate && Array.isArray(candidate.files) && candidate.files.length > 0) {
+          chosen = candidate;
+        }
+      }
     }
-    if ((kind === 'mod' || kind === 'modpack') && loader && loader.toLowerCase() !== 'vanilla') {
-      url.searchParams.set('loaders', JSON.stringify([loader.toLowerCase()]));
+
+    if (!chosen) {
+      const base = `https://api.modrinth.com/v2/project/${encodeURIComponent(projectId)}/version`;
+      const url = new URL(base);
+      const normMc = normalizeMcFilter(mcVersion);
+      if (normMc) {
+        url.searchParams.set('game_versions', JSON.stringify([normMc]));
+      }
+      if ((kind === 'mod' || kind === 'modpack') && loader && loader.toLowerCase() !== 'vanilla') {
+        url.searchParams.set('loaders', JSON.stringify([loader.toLowerCase()]));
+      }
+      let res = await fetch(url.toString());
+      let versions = res.ok ? ((await res.json()) as ModrinthRawVersion[]) : [];
+      if (!Array.isArray(versions) || versions.length === 0) {
+        res = await fetch(base);
+        if (!res.ok) return null;
+        versions = (await res.json()) as ModrinthRawVersion[];
+      }
+      if (!Array.isArray(versions) || versions.length === 0) return null;
+      chosen =
+        versions.find((v) => v.version_type === 'release') || versions[0];
     }
-    let res = await fetch(url.toString());
-    let versions = res.ok ? await res.json() : [];
-    if (!Array.isArray(versions) || versions.length === 0) {
-      res = await fetch(base);
-      if (!res.ok) return null;
-      versions = await res.json();
-    }
-    if (!Array.isArray(versions) || versions.length === 0) return null;
-    const chosen =
-      versions.find((v: { version_type?: string }) => v.version_type === 'release') || versions[0];
+
     const files = Array.isArray(chosen.files) ? chosen.files : [];
     if (!files.length) return null;
-    const primary = files.find((f: { primary?: boolean }) => f.primary) || files[0];
+    const primary = files.find((f) => f.primary) || files[0];
     return {
       projectId: chosen.project_id || projectId,
       versionId: chosen.id,

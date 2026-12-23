@@ -164,7 +164,7 @@ interface LauncherContextValue {
     downloadUrl?: string;
     onComplete?: () => void;
   }) => void;
-  installModrinthProject: (project: DiscoveredProject, kind: ContentKind) => Promise<void>;
+  installModrinthProject: (project: DiscoveredProject, kind: ContentKind, preferredVersionId?: string) => Promise<void>;
   pauseDownload: (id: string) => void;
   resumeDownload: (id: string) => void;
   cancelDownload: (id: string) => void;
@@ -513,6 +513,8 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
           })),
         }))
       );
+    } else {
+      setWorlds([]);
     }
   }, [selectedInstallationId]);
 
@@ -834,7 +836,7 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
   );
 
   const installModrinthProject = useCallback(
-    async (project: DiscoveredProject, kind: ContentKind) => {
+    async (project: DiscoveredProject, kind: ContentKind, preferredVersionId?: string) => {
       const isModpack = kind === 'modpack';
       const inst = installations.find((i) => i.id === selectedInstallationId) || installations[0];
       if (!isModpack && !inst) {
@@ -843,14 +845,19 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (isDesktopHost()) {
-        const started = installDesktopModrinthProject(project.id, kind, isModpack ? '' : (inst?.id || ''));
+        const started = installDesktopModrinthProject(
+          project.id,
+          kind,
+          isModpack ? '' : (inst?.id || ''),
+          preferredVersionId
+        );
         if (started) {
           addLog(
             'INFO',
             'Modrinth',
             isModpack
-              ? `Downloading modpack ${project.title} as a new isolated installation…`
-              : `Resolving & downloading ${project.title} for ${inst.loader} ${inst.minecraftVersion}…`
+              ? `Downloading modpack ${project.title}${preferredVersionId ? ` (version ${preferredVersionId})` : ''} as a new isolated installation…`
+              : `Resolving & downloading ${project.title}${preferredVersionId ? ` (version ${preferredVersionId})` : ''} for ${inst.loader} ${inst.minecraftVersion}…`
           );
           notify(
             isModpack ? 'Installing Modpack' : 'Download Started',
@@ -868,7 +875,8 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
         project.id,
         kind,
         isModpack ? '' : (inst?.minecraftVersion || ''),
-        isModpack ? '' : (inst?.loader || '')
+        isModpack ? '' : (inst?.loader || ''),
+        preferredVersionId
       );
       if (!resolved) {
         notify('Modrinth Unavailable', `Could not resolve a downloadable file for ${project.title}.`, 'error');
@@ -1358,6 +1366,14 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
 
   const importWorld = useCallback(
     (name: string, mcVersion: string, gameMode: WorldSave['gameMode']) => {
+      if (isDesktopHost()) {
+        notify(
+          'Copy Into saves/ Folder',
+          'In the desktop app, place a world folder (containing level.dat) into the profile saves/ folder and click Scan Disk.',
+          'info'
+        );
+        return;
+      }
       setWorlds((prev) => [
         {
           id: `world-${Date.now()}`,

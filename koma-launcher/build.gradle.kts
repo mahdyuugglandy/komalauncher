@@ -140,6 +140,7 @@ tasks.test {
 }
 
 tasks.jar {
+    archiveFileName.set("koma-launcher-app.jar")
     manifest {
         attributes(
             "Main-Class" to "com.koma.launcher.Main",

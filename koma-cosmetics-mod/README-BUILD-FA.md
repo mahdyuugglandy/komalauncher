@@ -1,34 +1,24 @@
 # ساخت ماد KOMA Cosmetics برای Minecraft 1.8.9 Forge
 
-این پوشه سورس کامل ماد کلاینت‌ساید **KOMA Cosmetics** (مخصوص `1.8.9-forge1.8.9-11.15.1.2318-1.8.9`) است که فقط جنبه ظاهری دارد (بدون هیچ مزیت گیم‌پلی) و از **حساب واحد KOMA** برای نمایش هم‌زمان لباس‌ها و اکسسوری‌های بازیکنان در مالتی‌پلیر استفاده می‌کند (بدون نیاز به اکانت مایکروسافت یا Xbox).
+این پوشه سورس کامل ماد کلاینت‌ساید **KOMA Cosmetics** (مخصوص `1.8.9-forge1.8.9-11.15.1.2318-1.8.9`) است.
+
+## چرا قبلاً ارور می‌داد؟
+در لاگ بیلد، خطای اصلی **`java.lang.OutOfMemoryError: Java heap space`** در مرحله `:applySourcePatches` بود چون ForgeGradle 2.1 روی جاوا ۸ به‌صورت پیش‌فرض رم کافی نداشت. فایل `gradle.properties` با مقدار **`-Xmx2G`** اضافه شد تا این خطا برطرف شود.
 
 ## پیش‌نیازها
-- **JDK 8** (برای بیلد Forge 1.8.9)
-- **Gradle 4.x** (یا Wrapper مربوط به Forge 1.8.9 MDK)
+- **JDK 8** (مثل `C:\Program Files\Eclipse Adoptium\jdk-8.0.514.1-hotspot`)
+- فایل `gradle-wrapper.jar` داخل `gradle\wrapper\` (همان کاری که خودتان انجام دادید درست بود)
 
-## مراحل بیلد
-1. داخل پوشه `koma-cosmetics-mod/` ترمینال باز کن و دستور زیر را بزن:
-   ```bash
-   gradle setupDecompWorkspace build
-   ```
-2. فایل خروجی در مسیر زیر ساخته می‌شود:
-   ```
-   koma-cosmetics-mod/build/libs/koma-cosmetics-1.8.9-1.1.0.jar
-   ```
-3. فایل `.jar` را داخل پوشه زیر کپی کن:
-   ```
-   koma-launcher/src/main/resources/koma-client/mods/
-   ```
+## مراحل بیلد (PowerShell)
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-8.0.514.1-hotspot"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+.\gradlew.bat setupDecompWorkspace build --no-daemon
+```
+فایل خروجی در مسیر زیر ساخته می‌شود:
+```
+koma-cosmetics-mod\build\libs\koma-cosmetics-1.8.9-1.0.0.jar
+```
+سپس این فایل `.jar` را در پوشه `koma-launcher\src\main\resources\koma-client\mods\` قرار دهید.
 
-## نحوه احراز هویت امن بازی (بدون ارسال رمز عبور)
-1. لانچر KOMA با توکن حساب KOMA کاربر به اندپوینت `POST /api/game/ticket` درخواست می‌دهد و یک **بلیط یک‌بارمصرف کوتاه‌عمر (۱۲۰ ثانیه)** می‌گیرد.
-2. لانچر بازی را با پارامترهای زیر اجرا می‌کند:
-   ```
-   -Dkoma.game.ticket=<SINGLE_USE_TICKET>
-   -Dkoma.api.base=https://your-koma-backend.example
-   ```
-3. ماد بلافاصله در لحظه اجرا بلیط را با `POST /api/game/session/exchange` مصرف و با یک `sessionToken` محدود جایگزین می‌کند و مقدار بلیط را از حافظه پاک می‌کند.
-4. ماد هر ۱۲ ثانیه پروفایل‌های بازیکنان KOMA در همان سرور را با `GET /api/game/sync?serverKey=...&since=<syncVersion>` می‌خواند و در `koma-cosmetics-cache/` کش می‌کند تا فایل‌ها تکراری دانلود نشوند.
-
-## محدودیت امنیتی سرورهای آفلاین (Offline-Mode / Cracked)
-در سرورهای `offline-mode=true` هیچ تأیید رمزنگاری‌شده‌ای از سمت Mojang روی نام کاربری یا UUID بازیکن وجود ندارد. ماد ما بازیکنان را بر اساس **نشست فعال احراز‌شده حساب KOMA** نگاشت می‌کند (`koma_session_uuid`) و صرفاً روی نام کاربری خام اعتماد نمی‌کند؛ با این حال، برای جلوگیری کامل از جعل هویت توسط کلاینت‌های دست‌کاری‌شده روی سرورهای آفلاین، استفاده از یک **پلاگین سمت سرور KOMA** برای تأیید نشست بازیکن ضروری است.
+> برای نسخه **Minecraft 1.20.1 Forge** (قابل استفاده روی همه پروفایل‌های 1.20.1)، از پوشه `koma-cosmetics-mod-1.20.1` استفاده کنید (نیازمند JDK 17).

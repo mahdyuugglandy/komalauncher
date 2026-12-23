@@ -50,8 +50,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class DifferentialUpdateService {
 
-    public static final String DEFAULT_MANIFEST_URL = "https://mahdyuugglandy.github.io/komalauncher/data/manifest.json";
-    public static final String FALLBACK_RELEASES_URL = UpdateService.DEFAULT_MANIFEST_URL;
+    public static final String DEFAULT_MANIFEST_URL = UpdateService.DEFAULT_MANIFEST_URL;
+    public static final String FALLBACK_RELEASES_URL = "https://mahdyuugglandy.github.io/komalauncher/data/manifest.json";
     public static final String DEFAULT_STATUS_URL = "https://mahdyuugglandy.github.io/komalauncher/data/status.json";
 
     public interface EventListener {
@@ -176,6 +176,10 @@ public final class DifferentialUpdateService {
     }
 
     public UpdateManifest fetchAndParseManifest(String rawUrl) throws Exception {
+        return fetchAndParseManifestInternal(rawUrl, true);
+    }
+
+    private UpdateManifest fetchAndParseManifestInternal(String rawUrl, boolean allowFollowReleaseAsset) throws Exception {
         String url = (rawUrl == null || rawUrl.isBlank()) ? DEFAULT_MANIFEST_URL : rawUrl.trim();
         URI uri = UpdateService.validateUpdateUri(url);
         HttpRequest req = HttpRequest.newBuilder()
@@ -207,6 +211,41 @@ public final class DifferentialUpdateService {
 
         // Support GitHub Releases API /releases/latest directly
         if (root.has("tag_name")) {
+            String deltaManifestAssetUrl = "";
+            String exeUrl = "";
+            long exeSize = 0L;
+            String exeSha = "";
+            for (JsonNode asset : root.path("assets")) {
+                String name = asset.path("name").asText("").toLowerCase(Locale.ROOT);
+                String dlUrl = asset.path("browser_download_url").asText("");
+                if (name.equals("manifest.json") && !dlUrl.isBlank()) {
+                    deltaManifestAssetUrl = dlUrl;
+                } else if (name.endsWith(".exe") && exeUrl.isBlank()) {
+                    exeUrl = dlUrl;
+                    exeSize = asset.path("size").asLong(0L);
+                    String digest = asset.path("digest").asText("");
+                    if (digest.toLowerCase(Locale.ROOT).startsWith("sha256:")) {
+                        exeSha = digest.substring(7).trim();
+                    }
+                }
+            }
+
+            if (allowFollowReleaseAsset && !deltaManifestAssetUrl.isBlank()) {
+                try {
+                    UpdateManifest delta = fetchAndParseManifestInternal(deltaManifestAssetUrl, false);
+                    if (delta.fullInstallerUrl.isBlank()) {
+                        delta.fullInstallerUrl = exeUrl;
+                        delta.fullInstallerSize = exeSize;
+                        delta.fullInstallerSha256 = exeSha;
+                    }
+                    if (!delta.files.isEmpty()) {
+                        return delta;
+                    }
+                } catch (Exception ex) {
+                    logManager.warn("DiffUpdater", "Could not load release manifest.json asset, falling back to full installer: " + ex.getMessage());
+                }
+            }
+
             UpdateManifest m = new UpdateManifest();
             m.version = root.path("tag_name").asText(UpdateService.CURRENT_VERSION).replaceFirst("^[vV]", "");
             m.minimumVersion = "1.0.0";
@@ -219,17 +258,9 @@ public final class DifferentialUpdateService {
                     if (!clean.isBlank()) m.releaseNotes.add(clean);
                 }
             }
-            for (JsonNode asset : root.path("assets")) {
-                String name = asset.path("name").asText("").toLowerCase(Locale.ROOT);
-                if (name.endsWith(".exe") && m.fullInstallerUrl.isBlank()) {
-                    m.fullInstallerUrl = asset.path("browser_download_url").asText("");
-                    m.fullInstallerSize = asset.path("size").asLong(0L);
-                    String digest = asset.path("digest").asText("");
-                    if (digest.toLowerCase(Locale.ROOT).startsWith("sha256:")) {
-                        m.fullInstallerSha256 = digest.substring(7).trim();
-                    }
-                }
-            }
+            m.fullInstallerUrl = exeUrl;
+            m.fullInstallerSize = exeSize;
+            m.fullInstallerSha256 = exeSha;
             return m;
         }
 

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArchiveRestore,
   Archive,
@@ -10,17 +10,42 @@ import {
   Server as ServerIcon,
   Copy,
   Globe,
+  FolderOpen,
 } from 'lucide-react';
 import { useLauncher } from '../../context/LauncherContext';
+import { isDesktopHost, openDesktopFolder } from '../../services/desktopBridge';
+import { QuickTargetBar } from '../QuickTargetBar';
 import { SkinViewer3D } from '../SkinViewer3D';
 import type { WorldSave } from '../../types/launcher';
 
 export function WorldsView() {
-  const { worlds, refreshWorlds, backupWorld, restoreWorldBackup, importWorld, deleteWorld, settings } = useLauncher();
+  const {
+    worlds,
+    selectedInstallation,
+    selectedInstallationId,
+    refreshWorlds,
+    backupWorld,
+    restoreWorldBackup,
+    importWorld,
+    deleteWorld,
+    settings,
+  } = useLauncher();
   const [name, setName] = useState('');
-  const [mcVersion, setMcVersion] = useState('1.21.4');
+  const [mcVersion, setMcVersion] = useState(selectedInstallation?.minecraftVersion || '1.21.4');
   const [gameMode, setGameMode] = useState<WorldSave['gameMode']>('Survival');
   const [showAdd, setShowAdd] = useState(false);
+
+  const isFa = settings.language === 'fa';
+  const savesPathHint = selectedInstallation?.gameDir
+    ? `${selectedInstallation.gameDir.replace(/[\\/]+$/, '')}\\saves`
+    : 'saves/';
+
+  useEffect(() => {
+    refreshWorlds();
+    if (selectedInstallation?.minecraftVersion) {
+      setMcVersion(selectedInstallation.minecraftVersion);
+    }
+  }, [selectedInstallationId, selectedInstallation?.minecraftVersion, refreshWorlds]);
 
   const handleImport = (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,19 +74,35 @@ export function WorldsView() {
             <RefreshCw className="w-3.5 h-3.5" />
             Scan Disk
           </button>
-          <button
-            type="button"
-            onClick={() => setShowAdd(!showAdd)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
-            style={{
-              background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
-            }}
-          >
-            <Plus className="w-4 h-4" />
-            Import World
-          </button>
+          {isDesktopHost() && selectedInstallation ? (
+            <button
+              type="button"
+              onClick={() => openDesktopFolder(selectedInstallation.id, 'saves')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
+              style={{
+                background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
+              }}
+            >
+              <FolderOpen className="w-4 h-4" />
+              {isFa ? 'باز کردن پوشه saves' : 'Open Saves Folder'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowAdd(!showAdd)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
+              style={{
+                background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
+              }}
+            >
+              <Plus className="w-4 h-4" />
+              Import World
+            </button>
+          )}
         </div>
       </div>
+
+      <QuickTargetBar subFolder="saves" />
 
       {showAdd && (
         <form
@@ -113,13 +154,22 @@ export function WorldsView() {
 
       <div className="space-y-4">
         {worlds.length === 0 ? (
-          <div className="bg-white/85 dark:bg-[#12121B]/85 border border-black/10 dark:border-white/[0.08] rounded-xl p-12 text-center space-y-2">
+          <div className="bg-white/85 dark:bg-[#12121B]/85 border border-black/10 dark:border-white/[0.08] rounded-xl p-12 text-center space-y-2.5">
             <Globe className="w-8 h-8 mx-auto text-slate-400" />
             <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-              No worlds found yet
+              {selectedInstallation
+                ? isFa
+                  ? `هنوز هیچ دنیایی در پروفایل «${selectedInstallation.name}» پیدا نشد`
+                  : `No worlds found in "${selectedInstallation.name}"`
+                : 'No worlds found yet'}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-mono break-all" dir="ltr">
+              {savesPathHint}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Click Scan Disk inside the desktop app or import a world entry manually.
+              {isFa
+                ? 'یک دنیا داخل بازی بسازید یا پوشه دنیا (حاوی level.dat) را در مسیر بالا کپی کرده و «اسکن دیسک» را بزنید.'
+                : 'Create a world in Minecraft or copy a world folder containing level.dat into the path above, then click Scan Disk.'}
             </p>
           </div>
         ) : (

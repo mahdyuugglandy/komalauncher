@@ -71,4 +71,6 @@ jobs:
           files: |
             koma-launcher/build/installer/KOMA-Launcher-Setup.exe
             koma-launcher/build/installer/release-metadata.json
+            koma-launcher/build/installer/manifest.json
+            koma-launcher/build/installer/delta/*
           generate_release_notes: true

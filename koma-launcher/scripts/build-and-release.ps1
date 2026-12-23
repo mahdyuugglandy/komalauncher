@@ -106,6 +106,21 @@ $MetaPath = Join-Path $InstallerOutDir "release-metadata.json"
 $ReleaseObj | ConvertTo-Json -Depth 5 | Set-Content -Path $MetaPath -Encoding UTF8
 Write-Host "==> Wrote metadata: $MetaPath" -ForegroundColor Green
 
+# 4b. Generate differential / delta patch manifest + assets (only changed launcher JAR & cfg)
+$DeltaScript = Join-Path $ScriptDir "generate-delta-manifest.ps1"
+if (Test-Path $DeltaScript) {
+    & $DeltaScript `
+        -Version $Version `
+        -AppSourceDir $AppSourceDir `
+        -OutputDir $InstallerOutDir `
+        -GitHubRepo $GitHubRepo `
+        -FullInstallerUrl $DownloadUrl `
+        -FullInstallerSha256 $Sha256 `
+        -FullInstallerSize $SizeBytes `
+        -Changelog $Changelog `
+        -Mandatory:$Mandatory
+}
+
 # 5. Update website public/data/releases.json automatically
 $WebsiteReleasesPath = Join-Path $RootDir "public\data\releases.json"
 if (Test-Path $WebsiteReleasesPath) {
@@ -122,4 +137,4 @@ if (Test-Path $WebsiteReleasesPath) {
 }
 
 Write-Host ""
-Write-Host "DONE! Next step: Upload $SetupExe to GitHub Releases under tag v$Version" -ForegroundColor Cyan
+Write-Host "DONE! Next step: Upload $SetupExe, manifest.json, and delta assets to GitHub Releases under tag v$Version" -ForegroundColor Cyan

@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="komacosmetics"
+version="1.2.0"
+displayName="KOMA Cosmetics"
+authors="KOMA Launcher"
+description='''
+Visual-only capes (including WebP-converted PNG capes), wings, hats, glasses, and 3D accessories loaded from KOMA Launcher cache and synced across all Minecraft 1.20.1 Forge installations.
+'''
+
+[[dependencies.komacosmetics]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.komacosmetics]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="CLIENT"

@@ -481,6 +481,14 @@ public final class KomaWebBridge {
     // --- Real Modrinth Download, SHA Verification, .mrpack Install, & Disk Content Scan ---
 
     public boolean installModrinthProject(String projectId, String kind, String installationId) {
+        return startModrinthInstall(projectId, kind, installationId, null);
+    }
+
+    public boolean installModrinthProjectVersion(String projectId, String kind, String installationId, String versionId) {
+        return startModrinthInstall(projectId, kind, installationId, versionId);
+    }
+
+    private boolean startModrinthInstall(String projectId, String kind, String installationId, String preferredVersionId) {
         if (projectId == null || projectId.isBlank()) return false;
         final String safeKind = sanitizeShort(kind, "mod");
         final boolean isModpack = "modpack".equalsIgnoreCase(safeKind);
@@ -491,7 +499,11 @@ public final class KomaWebBridge {
             emitEvent("download-failed", Map.of("title", projectId, "error", "Create an installation profile first."));
             return false;
         }
+        if (inst != null) {
+            launcherService.sanitizeInstallationPath(inst);
+        }
         final LauncherData.Installation targetInst = inst;
+        final String safeVersionId = (preferredVersionId == null || preferredVersionId.isBlank()) ? null : preferredVersionId.trim();
 
         Thread.ofVirtual().name("koma-modrinth-" + projectId).start(() -> {
             try {
@@ -500,7 +512,8 @@ public final class KomaWebBridge {
                     projectId.trim(),
                     safeKind,
                     isModpack ? "" : targetInst.minecraftVersion,
-                    isModpack ? "" : targetInst.loader
+                    isModpack ? "" : targetInst.loader,
+                    safeVersionId
                 );
                 String hashAlg = (mf.sha512 != null && !mf.sha512.isBlank()) ? "SHA-512" : "SHA-1";
                 String expectedHash = (mf.sha512 != null && !mf.sha512.isBlank()) ? mf.sha512 : mf.sha1;
@@ -867,6 +880,9 @@ public final class KomaWebBridge {
     public String getWorlds() {
         LauncherData.Installation inst = launcherService.getSelectedInstallation();
         if (inst == null) return "[]";
+        if (launcherService.sanitizeInstallationPath(inst)) {
+            launcherService.save();
+        }
         return JsonUtils.toJson(launcherService.getWorldManager().scanWorlds(Path.of(inst.gameDir), inst.minecraftVersion));
     }
 
@@ -874,6 +890,9 @@ public final class KomaWebBridge {
         LauncherData.Installation inst = findInstallation(installationId);
         if (inst == null) inst = launcherService.getSelectedInstallation();
         if (inst == null) return "[]";
+        if (launcherService.sanitizeInstallationPath(inst)) {
+            launcherService.save();
+        }
         return JsonUtils.toJson(launcherService.getWorldManager().scanWorlds(Path.of(inst.gameDir), inst.minecraftVersion));
     }
 
@@ -881,6 +900,9 @@ public final class KomaWebBridge {
         LauncherData.Installation inst = findInstallation(installationId);
         if (inst == null) inst = launcherService.getSelectedInstallation();
         if (inst == null) return JsonUtils.toJson(Map.of("ok", false, "error", "No installation selected"));
+        if (launcherService.sanitizeInstallationPath(inst)) {
+            launcherService.save();
+        }
         try {
             String backupName = launcherService.getWorldManager().createBackup(Path.of(inst.gameDir), worldFolderName);
             context.getNotificationManager().show("Backup Created", backupName, NotificationManager.Type.SUCCESS);
@@ -894,6 +916,9 @@ public final class KomaWebBridge {
         LauncherData.Installation inst = findInstallation(installationId);
         if (inst == null) inst = launcherService.getSelectedInstallation();
         if (inst == null) return JsonUtils.toJson(Map.of("ok", false, "error", "No installation selected"));
+        if (launcherService.sanitizeInstallationPath(inst)) {
+            launcherService.save();
+        }
         try {
             launcherService.getWorldManager().restoreBackup(Path.of(inst.gameDir), worldFolderName, backupFileName);
             context.getNotificationManager().show("Backup Restored", worldFolderName, NotificationManager.Type.SUCCESS);
@@ -907,6 +932,9 @@ public final class KomaWebBridge {
         LauncherData.Installation inst = findInstallation(installationId);
         if (inst == null) inst = launcherService.getSelectedInstallation();
         if (inst == null) return false;
+        if (launcherService.sanitizeInstallationPath(inst)) {
+            launcherService.save();
+        }
         try {
             return launcherService.getWorldManager().deleteWorld(Path.of(inst.gameDir), worldFolderName);
         } catch (IOException e) {

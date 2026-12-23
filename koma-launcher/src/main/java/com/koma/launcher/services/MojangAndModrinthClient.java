@@ -222,49 +222,73 @@ public final class MojangAndModrinthClient {
         String mcVersion,
         String loader
     ) throws IOException, InterruptedException {
+        return resolveBestModrinthFile(projectIdOrSlug, kind, mcVersion, loader, null);
+    }
+
+    public LauncherData.ModrinthFile resolveBestModrinthFile(
+        String projectIdOrSlug,
+        String kind,
+        String mcVersion,
+        String loader,
+        String preferredVersionId
+    ) throws IOException, InterruptedException {
         if (projectIdOrSlug == null || projectIdOrSlug.isBlank()) {
             throw new IllegalArgumentException("Project ID must not be blank");
         }
-        String safeId = URLEncoder.encode(projectIdOrSlug.trim(), StandardCharsets.UTF_8);
-        StringBuilder url = new StringBuilder("https://api.modrinth.com/v2/project/").append(safeId).append("/version");
-
-        List<String> params = new ArrayList<>();
-        if (mcVersion != null && !mcVersion.isBlank()) {
-            params.add("game_versions=" + URLEncoder.encode("[\"" + mcVersion.trim() + "\"]", StandardCharsets.UTF_8));
-        }
-        if (("mod".equals(kind) || "modpack".equals(kind)) && loader != null && !loader.isBlank() && !"vanilla".equalsIgnoreCase(loader)) {
-            params.add("loaders=" + URLEncoder.encode("[\"" + loader.trim().toLowerCase(Locale.ROOT) + "\"]", StandardCharsets.UTF_8));
-        }
-        if (!params.isEmpty()) {
-            url.append("?").append(String.join("&", params));
-        }
-
-        HttpResponse<String> res = sendGet(url.toString());
-        JsonNode versions = res.statusCode() == 200 ? JsonUtils.mapper().readTree(res.body()) : JsonUtils.mapper().createArrayNode();
-
-        // Fallback: relax filters if exact MC+loader returned no versions
-        if (!versions.isArray() || versions.isEmpty()) {
-            res = sendGet("https://api.modrinth.com/v2/project/" + safeId + "/version");
-            if (res.statusCode() != 200) {
-                throw new IOException("Modrinth API returned HTTP " + res.statusCode() + " for " + projectIdOrSlug);
+        JsonNode chosen = null;
+        if (preferredVersionId != null && !preferredVersionId.isBlank()) {
+            String safeVerId = URLEncoder.encode(preferredVersionId.trim(), StandardCharsets.UTF_8);
+            HttpResponse<String> vRes = sendGet("https://api.modrinth.com/v2/version/" + safeVerId);
+            if (vRes.statusCode() == 200) {
+                JsonNode candidate = JsonUtils.mapper().readTree(vRes.body());
+                if (candidate.isObject() && candidate.path("files").isArray() && !candidate.path("files").isEmpty()) {
+                    chosen = candidate;
+                }
             }
-            versions = JsonUtils.mapper().readTree(res.body());
-        }
-        if (!versions.isArray() || versions.isEmpty()) {
-            throw new IOException("No downloadable versions found on Modrinth for " + projectIdOrSlug);
         }
 
-        JsonNode chosen = versions.get(0);
-        // Prefer release versions matching the requested MC version
-        for (JsonNode v : versions) {
-            boolean versionMatches = mcVersion == null || mcVersion.isBlank() || arrayContains(v.path("game_versions"), mcVersion);
-            boolean loaderMatches = loader == null || loader.isBlank() || "vanilla".equalsIgnoreCase(loader)
-                || "resourcepack".equals(kind) || "shader".equals(kind)
-                || arrayContains(v.path("loaders"), loader.toLowerCase(Locale.ROOT));
-            if (versionMatches && loaderMatches) {
-                chosen = v;
-                if ("release".equalsIgnoreCase(v.path("version_type").asText())) {
-                    break;
+        if (chosen == null) {
+            String safeId = URLEncoder.encode(projectIdOrSlug.trim(), StandardCharsets.UTF_8);
+            StringBuilder url = new StringBuilder("https://api.modrinth.com/v2/project/").append(safeId).append("/version");
+
+            List<String> params = new ArrayList<>();
+            if (mcVersion != null && !mcVersion.isBlank()) {
+                params.add("game_versions=" + URLEncoder.encode("[\"" + mcVersion.trim() + "\"]", StandardCharsets.UTF_8));
+            }
+            if (("mod".equals(kind) || "modpack".equals(kind)) && loader != null && !loader.isBlank() && !"vanilla".equalsIgnoreCase(loader)) {
+                params.add("loaders=" + URLEncoder.encode("[\"" + loader.trim().toLowerCase(Locale.ROOT) + "\"]", StandardCharsets.UTF_8));
+            }
+            if (!params.isEmpty()) {
+                url.append("?").append(String.join("&", params));
+            }
+
+            HttpResponse<String> res = sendGet(url.toString());
+            JsonNode versions = res.statusCode() == 200 ? JsonUtils.mapper().readTree(res.body()) : JsonUtils.mapper().createArrayNode();
+
+            // Fallback: relax filters if exact MC+loader returned no versions
+            if (!versions.isArray() || versions.isEmpty()) {
+                res = sendGet("https://api.modrinth.com/v2/project/" + safeId + "/version");
+                if (res.statusCode() != 200) {
+                    throw new IOException("Modrinth API returned HTTP " + res.statusCode() + " for " + projectIdOrSlug);
+                }
+                versions = JsonUtils.mapper().readTree(res.body());
+            }
+            if (!versions.isArray() || versions.isEmpty()) {
+                throw new IOException("No downloadable versions found on Modrinth for " + projectIdOrSlug);
+            }
+
+            chosen = versions.get(0);
+            // Prefer release versions matching the requested MC version
+            for (JsonNode v : versions) {
+                boolean versionMatches = mcVersion == null || mcVersion.isBlank() || arrayContains(v.path("game_versions"), mcVersion);
+                boolean loaderMatches = loader == null || loader.isBlank() || "vanilla".equalsIgnoreCase(loader)
+                    || "resourcepack".equals(kind) || "shader".equals(kind)
+                    || arrayContains(v.path("loaders"), loader.toLowerCase(Locale.ROOT));
+                if (versionMatches && loaderMatches) {
+                    chosen = v;
+                    if ("release".equalsIgnoreCase(v.path("version_type").asText())) {
+                        break;
+                    }
                 }
             }
         }

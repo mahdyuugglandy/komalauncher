@@ -1,8 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Download, Trash2, Upload, FileDown, Loader2, RefreshCw } from 'lucide-react';
 import { useLauncher } from '../../context/LauncherContext';
-import { formatDownloads, searchModrinthProjects } from '../../services/apis';
+import {
+  fetchModrinthProjectVersions,
+  formatDownloads,
+  searchModrinthProjects,
+  type ModrinthVersionOption,
+} from '../../services/apis';
 import { sha1OfFile } from '../../utils/crypto';
+import { QuickTargetBar } from '../QuickTargetBar';
 import type { ContentKind, DiscoveredProject } from '../../types/launcher';
 
 interface ContentBrowserViewProps {
@@ -96,15 +102,29 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
   } = useLauncher();
 
   const isModpack = kind === 'modpack';
+  const isFa = settings.language === 'fa';
   const [tab, setTab] = useState<'installed' | 'discover'>('installed');
   const [installedQuery, setInstalledQuery] = useState('');
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [sort, setSort] = useState<'relevance' | 'downloads' | 'follows' | 'updated'>('downloads');
+  const [filterByActive, setFilterByActive] = useState(!isModpack);
   const [results, setResults] = useState<DiscoveredProject[]>([]);
   const [source, setSource] = useState<'live' | 'cached'>('live');
   const [loading, setLoading] = useState(false);
+  const [versionsByProject, setVersionsByProject] = useState<Record<string, ModrinthVersionOption[]>>({});
+  const [loadingVersionsFor, setLoadingVersionsFor] = useState<Record<string, boolean>>({});
+  const [selectedVersionByProject, setSelectedVersionByProject] = useState<Record<string, string>>({});
   const searchReqIdRef = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const subFolder =
+    kind === 'mod'
+      ? 'mods'
+      : kind === 'resourcepack'
+        ? 'resourcepacks'
+        : kind === 'shader'
+          ? 'shaderpacks'
+          : undefined;
 
   const installedItems = getContentByKind(kind).filter((item) => {
     const q = installedQuery.trim().toLowerCase();
@@ -134,11 +154,22 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
     });
   }, [isModpack, installations, installedQuery]);
 
-  const runSearch = async (searchText = discoverQuery, sortBy = sort) => {
+  const runSearch = async (
+    searchText = discoverQuery,
+    sortBy = sort,
+    useActiveFilter = filterByActive
+  ) => {
     const reqId = ++searchReqIdRef.current;
     setLoading(true);
     try {
-      const res = await searchModrinthProjects(kind, searchText, sortBy);
+      const filter =
+        useActiveFilter && !isModpack && selectedInstallation
+          ? {
+              mcVersion: selectedInstallation.minecraftVersion,
+              loader: selectedInstallation.loader,
+            }
+          : undefined;
+      const res = await searchModrinthProjects(kind, searchText, sortBy, filter);
       if (reqId !== searchReqIdRef.current) return;
       setResults(res.items);
       setSource(res.source);
@@ -149,21 +180,40 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
     }
   };
 
+  const ensureProjectVersions = async (projectId: string) => {
+    if (versionsByProject[projectId] || loadingVersionsFor[projectId]) return;
+    setLoadingVersionsFor((prev) => ({ ...prev, [projectId]: true }));
+    try {
+      const list = await fetchModrinthProjectVersions(
+        projectId,
+        kind,
+        isModpack ? undefined : selectedInstallation?.minecraftVersion,
+        isModpack ? undefined : selectedInstallation?.loader
+      );
+      setVersionsByProject((prev) => ({ ...prev, [projectId]: list }));
+    } finally {
+      setLoadingVersionsFor((prev) => ({ ...prev, [projectId]: false }));
+    }
+  };
+
   useEffect(() => {
     setTab('installed');
     setDiscoverQuery('');
     setResults([]);
     setSource('live');
     setLoading(false);
+    setFilterByActive(!isModpack);
+    setVersionsByProject({});
+    setSelectedVersionByProject({});
     searchReqIdRef.current++;
     refreshContent(kind);
-  }, [kind, selectedInstallation?.id, refreshContent]);
+  }, [kind, isModpack, selectedInstallation?.id, refreshContent]);
 
   useEffect(() => {
     if (tab === 'installed') {
       refreshContent(kind);
     } else if (tab === 'discover' && (results.length === 0 || source === 'cached')) {
-      void runSearch(discoverQuery, sort);
+      void runSearch(discoverQuery, sort, filterByActive);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, kind]);
@@ -172,17 +222,18 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
   useEffect(() => {
     const onOnline = () => {
       if (tab === 'discover') {
-        void runSearch(discoverQuery, sort);
+        void runSearch(discoverQuery, sort, filterByActive);
       }
     };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, kind, discoverQuery, sort]);
+  }, [tab, kind, discoverQuery, sort, filterByActive]);
 
   const handleInstall = (project: DiscoveredProject) => {
+    const preferredVersionId = selectedVersionByProject[project.id] || undefined;
     if (isModpack) {
-      void installModrinthProject(project, 'modpack');
+      void installModrinthProject(project, 'modpack', preferredVersionId);
       return;
     }
     if (!selectedInstallation) {
@@ -197,7 +248,7 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
       project.loaders.includes(targetLoader) ||
       targetLoader === 'vanilla';
 
-    if (!compatible) {
+    if (!compatible && !preferredVersionId) {
       notify(
         'Compatibility Warning',
         `${project.title} targets ${project.loaders.join('/')} while active profile uses ${selectedInstallation.loader}.`,
@@ -205,7 +256,7 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
       );
     }
 
-    void installModrinthProject(project, kind);
+    void installModrinthProject(project, kind, preferredVersionId);
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -307,6 +358,8 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
         </div>
       </div>
 
+      <QuickTargetBar subFolder={subFolder} />
+
       {/* Mode Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-1 p-1 rounded-xl bg-black/5 dark:bg-[#12121B] border border-black/10 dark:border-white/[0.08] self-start">
@@ -366,7 +419,7 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
               onChange={(e) => {
                 const next = e.target.value as typeof sort;
                 setSort(next);
-                void runSearch(discoverQuery, next);
+                void runSearch(discoverQuery, next, filterByActive);
               }}
               className="px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#12121B] border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
             >
@@ -375,6 +428,29 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
               <option value="updated">Recently Updated</option>
               <option value="relevance">Relevance</option>
             </select>
+            {!isModpack && selectedInstallation && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !filterByActive;
+                  setFilterByActive(next);
+                  void runSearch(discoverQuery, sort, next);
+                }}
+                className={`px-3 py-2 text-xs font-medium rounded-xl border cursor-pointer transition-colors ${
+                  filterByActive
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-500'
+                    : 'border-black/10 dark:border-white/10 bg-white/85 dark:bg-[#12121B] text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {filterByActive
+                  ? isFa
+                    ? `سازگار با ${selectedInstallation.minecraftVersion}`
+                    : `Compatible: ${selectedInstallation.minecraftVersion}`
+                  : isFa
+                    ? 'همه نسخه‌ها'
+                    : 'All Versions'}
+              </button>
+            )}
             <button
               type="submit"
               className="px-4 py-2 text-xs font-semibold rounded-xl text-white cursor-pointer"
@@ -584,21 +660,56 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-black/5 dark:border-white/[0.06]">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {proj.loaders.length ? proj.loaders.join(' · ') : 'Universal'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleInstall(proj)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer hover:brightness-110 shrink-0"
-                      style={{
-                        background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
-                      }}
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      {isModpack ? 'Install Instance' : 'Install'}
-                    </button>
+                  <div className="space-y-2.5 pt-3 border-t border-black/5 dark:border-white/[0.06]">
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={selectedVersionByProject[proj.id] || ''}
+                        onFocus={() => void ensureProjectVersions(proj.id)}
+                        onMouseDown={() => void ensureProjectVersions(proj.id)}
+                        onChange={(e) =>
+                          setSelectedVersionByProject((prev) => ({
+                            ...prev,
+                            [proj.id]: e.target.value,
+                          }))
+                        }
+                        aria-label={isFa ? `انتخاب نسخه ${proj.title}` : `Select version for ${proj.title}`}
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-[11px] bg-black/5 dark:bg-[#0B0B12] border border-black/10 dark:border-white/10 text-slate-800 dark:text-slate-200 cursor-pointer"
+                      >
+                        <option value="">
+                          {loadingVersionsFor[proj.id]
+                            ? isFa
+                              ? 'در حال دریافت نسخه‌ها…'
+                              : 'Loading versions…'
+                            : isFa
+                              ? 'آخرین نسخه سازگار (پیش‌فرض)'
+                              : 'Latest compatible (default)'}
+                        </option>
+                        {(versionsByProject[proj.id] || []).map((ver) => (
+                          <option key={ver.id} value={ver.id}>
+                            {ver.versionNumber}
+                            {ver.versionType !== 'release' ? ` [${ver.versionType}]` : ''}
+                            {ver.gameVersions.length ? ` · ${ver.gameVersions.slice(-2).join(', ')}` : ''}
+                            {ver.compatible ? '' : isFa ? ' (ناسازگار)' : ' (other)'}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {proj.loaders.length ? proj.loaders.join(' · ') : 'Universal'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleInstall(proj)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer hover:brightness-110 shrink-0"
+                        style={{
+                          background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
+                        }}
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        {isModpack ? 'Install Instance' : 'Install'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
