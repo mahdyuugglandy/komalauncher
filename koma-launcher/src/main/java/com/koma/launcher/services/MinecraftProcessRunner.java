@@ -163,8 +163,8 @@ public final class MinecraftProcessRunner {
                 );
 
                 // 3b. Verify exact Java major version required by version.json (prevents UnsupportedClassVersionError!)
-                int requiredMajor = plan.versionJson != null
-                    ? plan.versionJson.path("javaVersion").path("majorVersion").asInt(0)
+                int requiredMajor = plan.versionJson() != null
+                    ? plan.versionJson().path("javaVersion").path("majorVersion").asInt(0)
                     : 0;
                 if (requiredMajor > 0 && probe.major() < requiredMajor) {
                     events.onStage("Checking installed Java runtimes for Java " + requiredMajor + "…", 95);

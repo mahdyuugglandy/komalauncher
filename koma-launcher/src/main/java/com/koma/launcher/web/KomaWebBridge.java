@@ -1351,9 +1351,10 @@ public final class KomaWebBridge {
             // Also prune any orphan files not referenced by manifest.json (keep companion .png for .webp assets)
             java.util.Set<String> validFiles = new java.util.HashSet<>();
             validFiles.add("manifest.json");
-            for (var entry : manifest.values()) {
-                validFiles.add(String.valueOf(entry.getOrDefault("fileName", "")));
-                String entryExt = String.valueOf(entry.getOrDefault("ext", ""));
+            for (var entry : manifest.entrySet()) {
+                Map<String, Object> meta = entry.getValue();
+                validFiles.add(String.valueOf(meta.getOrDefault("fileName", "")));
+                String entryExt = String.valueOf(meta.getOrDefault("ext", ""));
                 if ("webp".equalsIgnoreCase(entryExt)) {
                     validFiles.add(entry.getKey() + ".png");
                 }
