@@ -1956,6 +1956,15 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
           ? activeAccount.uuid
           : computeOfflineUuid(activeAccount.username);
 
+      const resolveForgeMainClass = (ver: string) => {
+        const parts = (ver || '').split('.').map((p) => parseInt(p, 10));
+        const major = Number.isFinite(parts[0]) ? parts[0] : 1;
+        const minor = Number.isFinite(parts[1]) ? parts[1] : 0;
+        if (major > 1 || minor >= 17) return 'cpw.mods.bootstraplauncher.BootstrapLauncher';
+        if (minor >= 13) return 'cpw.mods.modlauncher.Launcher';
+        return 'net.minecraft.launchwrapper.Launch';
+      };
+
       const cli = `"${javaPath}" -Xms${inst.minRamMb}M -Xmx${inst.maxRamMb}M -XX:+Use${settings.gcType} ${inst.jvmArgs} -Dminecraft.launcher.brand=KOMA -Dminecraft.launcher.version=1.0.0 -cp "libraries/*;versions/${inst.minecraftVersion}/${inst.minecraftVersion}.jar" ${
         inst.loader === 'Fabric'
           ? 'net.fabricmc.loader.impl.launch.knot.KnotClient'
@@ -1963,8 +1972,8 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
           ? 'org.quiltmc.loader.impl.launch.knot.KnotClient'
           : inst.loader === 'NeoForge'
           ? 'cpw.mods.bootstraplauncher.BootstrapLauncher'
-          : inst.loader === 'Forge' && inst.minecraftVersion.startsWith('1.8')
-          ? 'net.minecraft.launchwrapper.Launch'
+          : inst.loader === 'Forge'
+          ? resolveForgeMainClass(inst.minecraftVersion)
           : 'net.minecraft.client.main.Main'
       } --username ${activeAccount.username} --version ${inst.minecraftVersion} --gameDir "${inst.gameDir}" --uuid ${realUuid} --width ${inst.resolutionW} --height ${inst.resolutionH}`;
 

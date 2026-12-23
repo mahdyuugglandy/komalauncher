@@ -319,9 +319,7 @@ public final class LauncherService {
             case "Fabric" -> "net.fabricmc.loader.impl.launch.knot.KnotClient";
             case "Quilt" -> "org.quiltmc.loader.impl.launch.knot.KnotClient";
             case "NeoForge" -> "cpw.mods.bootstraplauncher.BootstrapLauncher";
-            case "Forge" -> (inst.minecraftVersion != null && inst.minecraftVersion.startsWith("1.8"))
-                ? "net.minecraft.launchwrapper.Launch"
-                : "net.minecraft.client.main.Main";
+            case "Forge" -> resolveForgeMainClassPreview(inst.minecraftVersion);
             default -> "net.minecraft.client.main.Main";
         };
         return "\"" + java.path + "\" -Xms" + inst.minRamMb + "M -Xmx" + inst.maxRamMb + "M " + inst.jvmArgs
@@ -329,6 +327,21 @@ public final class LauncherService {
             + mainClass + " --username " + acc.username + " --version " + inst.minecraftVersion
             + " --gameDir \"" + inst.gameDir + "\" --uuid " + uuid
             + " --width " + inst.resolutionW + " --height " + inst.resolutionH;
+    }
+
+    private static String resolveForgeMainClassPreview(String mcVersion) {
+        if (mcVersion == null || mcVersion.isBlank()) {
+            return "cpw.mods.bootstraplauncher.BootstrapLauncher";
+        }
+        String[] parts = mcVersion.trim().split("\\.");
+        try {
+            int major = parts.length > 0 ? Integer.parseInt(parts[0].replaceAll("[^0-9]", "")) : 1;
+            int minor = parts.length > 1 ? Integer.parseInt(parts[1].replaceAll("[^0-9]", "")) : 0;
+            if (major > 1 || minor >= 17) return "cpw.mods.bootstraplauncher.BootstrapLauncher";
+            if (minor >= 13) return "cpw.mods.modlauncher.Launcher";
+        } catch (NumberFormatException ignored) {
+        }
+        return "net.minecraft.launchwrapper.Launch";
     }
 
     /**

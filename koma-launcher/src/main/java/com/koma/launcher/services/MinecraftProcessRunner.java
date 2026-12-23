@@ -242,7 +242,13 @@ public final class MinecraftProcessRunner {
                     }
                 }
                 if (!extractedCpParts.isEmpty()) {
-                    String mergedCp = String.join(File.pathSeparator, extractedCpParts);
+                    java.util.LinkedHashSet<String> dedupCp = new java.util.LinkedHashSet<>();
+                    for (String part : extractedCpParts) {
+                        for (String entry : part.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+                            if (!entry.isBlank()) dedupCp.add(entry);
+                        }
+                    }
+                    String mergedCp = String.join(File.pathSeparator, dedupCp);
                     if (probe.major() >= 9 && mergedCp.length() > 512) {
                         Path argDir = appPaths.getDownloadsCacheDirectory();
                         Files.createDirectories(argDir);
@@ -422,6 +428,8 @@ public final class MinecraftProcessRunner {
         vars.put("resolution_width", String.valueOf(inst.resolutionW));
         vars.put("resolution_height", String.valueOf(inst.resolutionH));
         vars.put("natives_directory", plan.nativesDir().toString());
+        vars.put("library_directory", appPaths.getLibrariesDirectory().toAbsolutePath().normalize().toString().replace('\\', '/'));
+        vars.put("classpath_separator", File.pathSeparator);
         vars.put("launcher_name", "KOMA-Launcher");
         vars.put("launcher_version", "1.0.0");
         vars.put("classpath", classpath);
@@ -460,6 +468,20 @@ public final class MinecraftProcessRunner {
             cmd.add("-Djava.library.path=" + plan.nativesDir());
             cmd.add("-cp");
             cmd.add(classpath);
+        }
+
+        // Prevent JPMS duplicate module conflicts between vanilla <mc>.jar and patched Forge/NeoForge jars
+        if (plan.mainClass() != null
+            && (plan.mainClass().contains("bootstraplauncher") || plan.mainClass().contains("modlauncher"))
+            && plan.vanillaVersionId() != null
+            && !plan.vanillaVersionId().equals(plan.effectiveVersionId())) {
+            String vanillaJarName = plan.vanillaVersionId() + ".jar";
+            for (int i = 0; i < cmd.size(); i++) {
+                String arg = cmd.get(i);
+                if (arg.startsWith("-DignoreList=") && !arg.contains(vanillaJarName)) {
+                    cmd.set(i, arg + "," + vanillaJarName);
+                }
+            }
         }
 
         cmd.add(plan.mainClass());

@@ -163,30 +163,59 @@ public final class MinecraftInstaller {
         if ("Fabric".equalsIgnoreCase(cleanLoader) || "Quilt".equalsIgnoreCase(cleanLoader)) {
             report(callback, "Resolving " + cleanLoader + " loader profile…", 10);
             String resolvedLoaderVer = resolveLoaderVersion(cleanLoader, resolvedMcVersion, resolvedRequestedLoaderVer);
-            if (resolvedLoaderVer != null && !resolvedLoaderVer.isBlank()) {
-                JsonNode loaderProfile = loadOrDownloadFabricLikeProfile(cleanLoader, resolvedMcVersion, resolvedLoaderVer, cancelFlag);
-                effectiveId = loaderProfile.path("id").asText(resolvedMcVersion + "-" + cleanLoader.toLowerCase(Locale.ROOT) + "-" + resolvedLoaderVer);
-                effectiveJson = mergeVersionProfiles(vanillaJson, loaderProfile);
-            } else {
-                logManager.warn("Installer", "No " + cleanLoader + " version available for " + resolvedMcVersion + "; falling back to Vanilla.");
+            if (resolvedLoaderVer == null || resolvedLoaderVer.isBlank()) {
+                throw new IOException("No " + cleanLoader + " loader version found for Minecraft " + resolvedMcVersion + ".");
             }
-        } else if ("Forge".equalsIgnoreCase(cleanLoader) && resolvedMcVersion.startsWith("1.8")) {
-            report(callback, "Installing Forge " + resolvedMcVersion + " profile…", 10);
+            JsonNode loaderProfile = loadOrDownloadFabricLikeProfile(cleanLoader, resolvedMcVersion, resolvedLoaderVer, cancelFlag);
+            effectiveId = loaderProfile.path("id").asText(resolvedMcVersion + "-" + cleanLoader.toLowerCase(Locale.ROOT) + "-" + resolvedLoaderVer);
+            effectiveJson = mergeVersionProfiles(vanillaJson, loaderProfile);
+        } else if ("Forge".equalsIgnoreCase(cleanLoader)) {
+            report(callback, "Resolving Forge " + resolvedMcVersion + " profile…", 8);
             String resolvedLoaderVer = resolveLoaderVersion("Forge", resolvedMcVersion, resolvedRequestedLoaderVer);
             if (resolvedLoaderVer == null || resolvedLoaderVer.isBlank()) {
-                resolvedLoaderVer = KOMA_CLIENT_FORGE_VERSION;
+                if (resolvedMcVersion.startsWith("1.8")) {
+                    resolvedLoaderVer = KOMA_CLIENT_FORGE_VERSION;
+                } else {
+                    throw new IOException("Could not resolve a Forge version for Minecraft " + resolvedMcVersion + ".");
+                }
             }
-            JsonNode forgeProfile = loadOrDownloadLegacyForgeProfile(resolvedMcVersion, resolvedLoaderVer, cancelFlag);
-            effectiveId = forgeProfile.path("id").asText(resolvedMcVersion + "-forge" + resolvedMcVersion + "-" + resolvedLoaderVer);
+            // Ensure vanilla client.jar exists before modern Forge installer runs its processors
+            if (!isLegacyForgeMcVersion(resolvedMcVersion)) {
+                ensureVanillaClientJar(resolvedMcVersion, vanillaJson, cancelFlag, callback);
+            }
+            JsonNode forgeProfile = isLegacyForgeMcVersion(resolvedMcVersion)
+                ? loadOrDownloadLegacyForgeProfile(resolvedMcVersion, resolvedLoaderVer, cancelFlag)
+                : loadOrInstallModernForgeProfile("Forge", resolvedMcVersion, resolvedLoaderVer, vanillaJson, cancelFlag, callback);
+            effectiveId = forgeProfile.path("id").asText(resolvedMcVersion + "-forge-" + stripMcPrefix(resolvedMcVersion, resolvedLoaderVer));
             effectiveJson = mergeVersionProfiles(vanillaJson, forgeProfile);
+            // Sanity guard: never allow a Forge profile to launch Vanilla mainClass
+            String mergedMain = effectiveJson.path("mainClass").asText("");
+            if (mergedMain.isBlank() || "net.minecraft.client.main.Main".equals(mergedMain)) {
+                throw new IOException("Forge profile for Minecraft " + resolvedMcVersion + " (" + resolvedLoaderVer + ") is missing its loader mainClass.");
+            }
+        } else if ("NeoForge".equalsIgnoreCase(cleanLoader)) {
+            report(callback, "Resolving NeoForge " + resolvedMcVersion + " profile…", 8);
+            String resolvedLoaderVer = resolveLoaderVersion("NeoForge", resolvedMcVersion, resolvedRequestedLoaderVer);
+            if (resolvedLoaderVer == null || resolvedLoaderVer.isBlank()) {
+                throw new IOException("Could not resolve a NeoForge version for Minecraft " + resolvedMcVersion + ".");
+            }
+            ensureVanillaClientJar(resolvedMcVersion, vanillaJson, cancelFlag, callback);
+            JsonNode neoProfile = loadOrInstallModernForgeProfile("NeoForge", resolvedMcVersion, resolvedLoaderVer, vanillaJson, cancelFlag, callback);
+            effectiveId = neoProfile.path("id").asText("neoforge-" + resolvedLoaderVer);
+            effectiveJson = mergeVersionProfiles(vanillaJson, neoProfile);
+            String mergedMain = effectiveJson.path("mainClass").asText("");
+            if (mergedMain.isBlank() || "net.minecraft.client.main.Main".equals(mergedMain)) {
+                throw new IOException("NeoForge profile for Minecraft " + resolvedMcVersion + " (" + resolvedLoaderVer + ") is missing its loader mainClass.");
+            }
         }
 
         mcVersion = resolvedMcVersion;
 
-        // Save merged profile JSON locally
+        // Save merged profile JSON separately so the raw installer profile JSON (<effectiveId>.json) stays pristine
         Path effectiveDir = appPaths.getVersionsDirectory().resolve(effectiveId);
         Files.createDirectories(effectiveDir);
-        FileUtils.writeStringAtomic(effectiveDir.resolve(effectiveId + ".json"), JsonUtils.toJson(effectiveJson));
+        String mergedFileName = effectiveId.equals(mcVersion) ? (effectiveId + ".json") : (effectiveId + ".merged.json");
+        FileUtils.writeStringAtomic(effectiveDir.resolve(mergedFileName), JsonUtils.toJson(effectiveJson));
 
         // 1. Download & verify client JAR
         Path vanillaDir = appPaths.getVersionsDirectory().resolve(mcVersion);
@@ -427,6 +456,270 @@ public final class MinecraftInstaller {
         downloadManager.downloadFileVerified(universalUrl, target, "", "", 0L, cancelFlag, null, null);
     }
 
+    private void ensureVanillaClientJar(
+        String mcVersion,
+        JsonNode vanillaJson,
+        AtomicBoolean cancelFlag,
+        ProgressCallback callback
+    ) throws IOException, InterruptedException {
+        Path vanillaDir = appPaths.getVersionsDirectory().resolve(mcVersion);
+        Files.createDirectories(vanillaDir);
+        Path clientJar = vanillaDir.resolve(mcVersion + ".jar");
+        JsonNode clientDl = vanillaJson.path("downloads").path("client");
+        if (clientDl.has("url")) {
+            report(callback, "Verifying Minecraft " + mcVersion + " client.jar…", 10);
+            downloadManager.downloadFileVerified(
+                clientDl.path("url").asText(),
+                clientJar,
+                "SHA-1",
+                clientDl.path("sha1").asText(""),
+                clientDl.path("size").asLong(0L),
+                cancelFlag,
+                null,
+                null
+            );
+        }
+    }
+
+    private static boolean isLegacyForgeMcVersion(String mcVersion) {
+        if (mcVersion == null) return false;
+        String v = mcVersion.trim();
+        return v.startsWith("1.7") || v.startsWith("1.8") || v.startsWith("1.9")
+            || v.startsWith("1.10") || v.startsWith("1.11") || v.startsWith("1.12");
+    }
+
+    private static String stripMcPrefix(String mcVersion, String forgeVer) {
+        String clean = forgeVer == null ? "" : forgeVer.trim();
+        String prefix = mcVersion + "-";
+        return clean.startsWith(prefix) ? clean.substring(prefix.length()) : clean;
+    }
+
+    /**
+     * Installs modern Forge (1.13+, e.g. 1.20.1-47.3.0) or NeoForge using the official installer JAR
+     * in headless mode (`--installClient <dataRoot>`), ensuring patched client JARs, SRG mappings,
+     * ModLauncher/BootstrapLauncher, and fmlloader libraries are all properly generated.
+     */
+    private JsonNode loadOrInstallModernForgeProfile(
+        String loader,
+        String mcVersion,
+        String requestedVer,
+        JsonNode vanillaJson,
+        AtomicBoolean cancelFlag,
+        ProgressCallback callback
+    ) throws IOException, InterruptedException {
+        boolean isNeo = "NeoForge".equalsIgnoreCase(loader);
+        String cleanVer = stripMcPrefix(mcVersion, requestedVer);
+        boolean isLegacyNeo1201 = isNeo && "1.20.1".equals(mcVersion);
+        String forgeFullVersion = mcVersion + "-" + cleanVer;
+
+        String installerFileName;
+        String installerUrl;
+        String defaultProfileId;
+        if (isNeo && !isLegacyNeo1201) {
+            installerFileName = "neoforge-" + cleanVer + "-installer.jar";
+            installerUrl = "https://maven.neoforged.net/releases/net/neoforged/neoforge/"
+                + enc(cleanVer) + "/" + enc(installerFileName);
+            defaultProfileId = "neoforge-" + cleanVer;
+        } else if (isLegacyNeo1201) {
+            installerFileName = "forge-" + forgeFullVersion + "-installer.jar";
+            installerUrl = "https://maven.neoforged.net/releases/net/neoforged/forge/"
+                + enc(forgeFullVersion) + "/" + enc(installerFileName);
+            defaultProfileId = mcVersion + "-forge-" + cleanVer;
+        } else {
+            installerFileName = "forge-" + forgeFullVersion + "-installer.jar";
+            installerUrl = "https://maven.minecraftforge.net/net/minecraftforge/forge/"
+                + enc(forgeFullVersion) + "/" + enc(installerFileName);
+            defaultProfileId = mcVersion + "-forge-" + cleanVer;
+        }
+
+        // Fast path: check if this exact loader profile is already installed AND complete on disk
+        JsonNode cached = tryLoadCompleteModernForgeProfile(defaultProfileId, isNeo && !isLegacyNeo1201, cleanVer, forgeFullVersion);
+        if (cached != null) {
+            report(callback, loader + " " + cleanVer + " already installed and verified.", 15);
+            return cached;
+        }
+
+        // Download official Forge / NeoForge installer JAR
+        Path installerJar = appPaths.getDownloadsCacheDirectory().resolve(installerFileName);
+        report(callback, "Downloading " + loader + " " + cleanVer + " installer…", 12);
+        downloadManager.downloadFileVerified(installerUrl, installerJar, "", "", 0L, cancelFlag, null, null);
+
+        // Read exact version.json profile ID directly from the installer ZIP before executing
+        String exactProfileId = defaultProfileId;
+        boolean hasModernVersionJson = false;
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(installerJar.toFile())) {
+            java.util.zip.ZipEntry verEntry = zip.getEntry("version.json");
+            if (verEntry != null) {
+                hasModernVersionJson = true;
+                try (var is = zip.getInputStream(verEntry)) {
+                    JsonNode vJson = JsonUtils.mapper().readTree(is);
+                    String id = vJson.path("id").asText("").trim();
+                    if (!id.isBlank()) exactProfileId = id;
+                }
+            }
+        }
+
+        if (!hasModernVersionJson) {
+            // Older installer format (install_profile.json with versionInfo)
+            return loadOrDownloadLegacyForgeProfile(mcVersion, cleanVer, cancelFlag);
+        }
+
+        // Check again using the exact ID read from the installer archive
+        cached = tryLoadCompleteModernForgeProfile(exactProfileId, isNeo && !isLegacyNeo1201, cleanVer, forgeFullVersion);
+        if (cached != null) {
+            return cached;
+        }
+
+        // Official Forge/NeoForge installer requires launcher_profiles.json inside the target directory
+        Path dataRoot = appPaths.getDataRoot().toAbsolutePath().normalize();
+        Files.createDirectories(dataRoot);
+        Path launcherProfiles = dataRoot.resolve("launcher_profiles.json");
+        if (!Files.isRegularFile(launcherProfiles) || Files.size(launcherProfiles) == 0L) {
+            FileUtils.writeStringAtomic(launcherProfiles, "{\"profiles\":{},\"settings\":{},\"version\":3}");
+        }
+
+        // Pick a suitable console java.exe executable (Java 17/21 for MC 1.17+)
+        int requiredJava = vanillaJson.path("javaVersion").path("majorVersion").asInt(17);
+        String javaExe = resolveInstallerJavaExecutable(requiredJava);
+
+        report(callback, "Running " + loader + " " + cleanVer + " installer (this may take 1-2 min)…", 14);
+        logManager.info("ForgeInstaller", "Executing: " + javaExe + " -jar " + installerJar + " --installClient " + dataRoot);
+
+        ProcessBuilder pb = new ProcessBuilder(
+            javaExe,
+            "-Djava.net.preferIPv4Stack=true",
+            "-jar",
+            installerJar.toAbsolutePath().normalize().toString(),
+            "--installClient",
+            dataRoot.toString()
+        );
+        pb.directory(dataRoot.toFile());
+        pb.redirectErrorStream(true);
+
+        Process proc = pb.start();
+        StringBuilder tailOutput = new StringBuilder();
+        try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            int lineCount = 0;
+            while ((line = reader.readLine()) != null) {
+                if (cancelFlag != null && cancelFlag.get()) {
+                    proc.destroyForcibly();
+                    throw new InterruptedException(loader + " installation cancelled.");
+                }
+                lineCount++;
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty()) {
+                    logManager.debug("ForgeInstaller", trimmed);
+                    if (tailOutput.length() > 1500) {
+                        tailOutput.delete(0, tailOutput.length() - 1000);
+                    }
+                    tailOutput.append(trimmed).append('\n');
+                    if (lineCount % 15 == 0) {
+                        String shortMsg = trimmed.length() > 55 ? trimmed.substring(0, 55) + "…" : trimmed;
+                        report(callback, loader + ": " + shortMsg, Math.min(20, 14 + lineCount / 40));
+                    }
+                }
+            }
+        }
+
+        int exitCode = proc.waitFor();
+        if (exitCode != 0) {
+            throw new IOException(
+                loader + " installer failed (exit code " + exitCode + "). "
+                    + (tailOutput.isEmpty() ? "" : "Details: " + tailOutput.toString().trim())
+            );
+        }
+
+        Path profileJsonPath = appPaths.getVersionsDirectory().resolve(exactProfileId).resolve(exactProfileId + ".json");
+        if (!Files.isRegularFile(profileJsonPath)) {
+            throw new IOException(loader + " installer finished but did not create profile JSON: " + profileJsonPath);
+        }
+        JsonNode installedProfile = JsonUtils.mapper().readTree(Files.readString(profileJsonPath));
+        String mainClass = installedProfile.path("mainClass").asText("");
+        if (mainClass.isBlank() || "net.minecraft.client.main.Main".equals(mainClass)) {
+            throw new IOException(loader + " profile JSON has invalid mainClass: " + mainClass);
+        }
+        logManager.info("ForgeInstaller", "Successfully installed " + loader + " profile " + exactProfileId + " (mainClass=" + mainClass + ")");
+        return installedProfile;
+    }
+
+    private JsonNode tryLoadCompleteModernForgeProfile(
+        String profileId,
+        boolean isModernNeoForge,
+        String cleanVer,
+        String forgeFullVersion
+    ) {
+        Path profileJsonPath = appPaths.getVersionsDirectory().resolve(profileId).resolve(profileId + ".json");
+        if (!Files.isRegularFile(profileJsonPath)) return null;
+        try {
+            JsonNode json = JsonUtils.mapper().readTree(Files.readString(profileJsonPath));
+            String mainClass = json.path("mainClass").asText("");
+            if (mainClass.isBlank() || "net.minecraft.client.main.Main".equals(mainClass)) {
+                return null;
+            }
+            if (!json.has("libraries") || !json.path("libraries").isArray() || json.path("libraries").isEmpty()) {
+                return null;
+            }
+            // Verify key installer-generated Forge/NeoForge library exists so incomplete installs re-run cleanly
+            String expectedClientRel = isModernNeoForge
+                ? ("net/neoforged/neoforge/" + cleanVer + "/neoforge-" + cleanVer + "-client.jar")
+                : ("net/minecraftforge/forge/" + forgeFullVersion + "/forge-" + forgeFullVersion + "-client.jar");
+            Path clientPatchedJar = FileUtils.resolveSafe(appPaths.getLibrariesDirectory(), expectedClientRel);
+            if (!Files.isRegularFile(clientPatchedJar) || Files.size(clientPatchedJar) == 0L) {
+                // Also verify every blank-URL artifact in the profile exists on disk
+                for (JsonNode lib : json.path("libraries")) {
+                    JsonNode art = lib.path("downloads").path("artifact");
+                    if (art.has("path") && art.path("url").asText("").isBlank()) {
+                        Path p = FileUtils.resolveSafe(appPaths.getLibrariesDirectory(), art.path("path").asText());
+                        if (!Files.isRegularFile(p) || Files.size(p) == 0L) {
+                            return null;
+                        }
+                    }
+                }
+            }
+            return json;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String resolveInstallerJavaExecutable(int requiredMajor) {
+        boolean win = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        // Prefer console java.exe (never javaw.exe) so installer stdout/stderr streams cleanly
+        List<LauncherData.JavaRuntime> candidates = new ArrayList<>();
+        try {
+            candidates.addAll(JavaDetector.detectInstalledRuntimes(appPaths.getRuntimesDirectory()));
+        } catch (Exception ignored) {
+        }
+        LauncherData.JavaRuntime best = null;
+        for (LauncherData.JavaRuntime rt : candidates) {
+            if (rt == null || rt.path == null || rt.path.isBlank()) continue;
+            if (rt.major < Math.max(8, requiredMajor)) continue;
+            if (best == null || rt.major < best.major) {
+                best = rt;
+            }
+        }
+        if (best != null) {
+            Path p = Path.of(best.path);
+            if (win && p.getFileName().toString().equalsIgnoreCase("javaw.exe")) {
+                Path consoleJava = p.resolveSibling("java.exe");
+                if (Files.isRegularFile(consoleJava)) return consoleJava.toAbsolutePath().normalize().toString();
+            }
+            return p.toAbsolutePath().normalize().toString();
+        }
+        // Fallback to the launcher's own bundled JDK 21 runtime
+        String selfCmd = ProcessHandle.current().info().command().orElse("");
+        if (!selfCmd.isBlank()) {
+            Path p = Path.of(selfCmd);
+            if (win && p.getFileName().toString().equalsIgnoreCase("javaw.exe")) {
+                Path consoleJava = p.resolveSibling("java.exe");
+                if (Files.isRegularFile(consoleJava)) return consoleJava.toAbsolutePath().normalize().toString();
+            }
+            if (Files.isRegularFile(p)) return p.toAbsolutePath().normalize().toString();
+        }
+        return win ? "java.exe" : "java";
+    }
+
     /**
      * Copies any bundled KOMA Client mod JARs into `<gameDir>/mods/` without overwriting user-added mods.
      * Supports:
@@ -580,18 +873,25 @@ public final class MinecraftInstaller {
                         JsonNode artifact = lib.path("downloads").path("artifact");
                         boolean hasDownloadsBlock = lib.has("downloads") && lib.path("downloads").isObject();
                         boolean hasNativesBlock = lib.has("natives") && lib.path("natives").isObject();
-                        if (artifact.has("url") && artifact.has("path")) {
-                            Path target = FileUtils.resolveSafe(appPaths.getLibrariesDirectory(), artifact.path("path").asText());
-                            downloadManager.downloadFileVerified(
-                                artifact.path("url").asText(),
-                                target,
-                                "SHA-1",
-                                artifact.path("sha1").asText(""),
-                                artifact.path("size").asLong(0L),
-                                cancelFlag,
-                                null,
-                                null
-                            );
+                        String artifactPath = artifact.path("path").asText("").trim();
+                        String artifactUrl = artifact.path("url").asText("").trim();
+                        if (!artifactPath.isEmpty()) {
+                            Path target = FileUtils.resolveSafe(appPaths.getLibrariesDirectory(), artifactPath);
+                            if (!artifactUrl.isEmpty()) {
+                                downloadManager.downloadFileVerified(
+                                    artifactUrl,
+                                    target,
+                                    "SHA-1",
+                                    artifact.path("sha1").asText(""),
+                                    artifact.path("size").asLong(0L),
+                                    cancelFlag,
+                                    null,
+                                    null
+                                );
+                            } else if (!Files.isRegularFile(target) || Files.size(target) == 0L) {
+                                // Installer-generated artifact missing — attempt Maven mirror fallback before failing
+                                downloadMavenArtifactWithMirrors(lib.path("url").asText(""), artifactPath, target, cancelFlag);
+                            }
                             orderedClasspath.put(index, target);
                         } else if (lib.has("name") && !hasDownloadsBlock && !hasNativesBlock) {
                             // Maven-style coordinate used by Fabric / Quilt / Forge loader libraries.
