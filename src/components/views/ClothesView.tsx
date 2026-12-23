@@ -21,7 +21,16 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { fetchServerCosmeticsByUuid } from '../../services/cosmeticsSync';
+import {
+  fetchPublicStoreCatalog,
+  fetchServerCosmeticsByUuid,
+  resolveCatalogAssetUrl,
+} from '../../services/cosmeticsSync';
+import {
+  isDesktopCosmeticCacheAvailable,
+  readDesktopCosmeticAsset,
+  syncDesktopCosmeticAssets,
+} from '../../services/desktopBridge';
 import { useLauncher } from '../../context/LauncherContext';
 import type {
   CosmeticAttachment,
@@ -117,6 +126,7 @@ export function ClothesView() {
     setCustomCapeTexture,
     addCustomCosmeticAsset,
     upsertSyncedCosmetic,
+    pruneSyncedCosmetics,
     removeCustomCosmeticAsset,
     saveCosmeticProfileChanges,
     settings,
@@ -161,97 +171,194 @@ export function ClothesView() {
         );
         return;
       }
-      let applied = 0;
       const equippedEntries = Object.entries(res.data.equipped || {});
+      const keepIdsSet = new Set<string>(res.data.ownedProductIds || []);
+      for (const [, item] of equippedEntries) {
+        const itemId = item.itemId || item.productId;
+        if (itemId) keepIdsSet.add(itemId);
+      }
+      const keepIds = Array.from(keepIdsSet);
+
+      // Sync local launcher disk cache: download ALL owned items ONCE, skip existing, delete removed items!
+      const catalogMap = await fetchPublicStoreCatalog();
+      let cacheSummary: { downloaded: number; skipped: number; removed: number; failed: number } | null = null;
+      if (isDesktopCosmeticCacheAvailable()) {
+        const cachePayload = keepIds.map((id) => {
+          const matchedEntry = equippedEntries.find(([, v]) => (v.itemId || v.productId) === id)?.[1];
+          const catalogEntry = catalogMap.get(id);
+          const url =
+            matchedEntry?.modelUrl ||
+            resolveCatalogAssetUrl(catalogEntry?.modelUrl || catalogEntry?.imageUrl);
+          return { productId: id, url };
+        });
+        const syncRes = syncDesktopCosmeticAssets(cachePayload);
+        if (syncRes && syncRes.ok) {
+          cacheSummary = {
+            downloaded: syncRes.downloaded,
+            skipped: syncRes.skipped,
+            removed: syncRes.removed,
+            failed: syncRes.failed,
+          };
+        }
+      }
+
+      // Remove any previously synced Store items that are no longer in player's inventory
+      pruneSyncedCosmetics(keepIds);
+
+      // Register any owned (but currently unequipped) items so they appear in Owned Cosmetics offline
+      for (const id of keepIds) {
+        const alreadyEquipped = equippedEntries.some(([, v]) => (v.itemId || v.productId) === id);
+        if (alreadyEquipped) continue;
+        const meta = catalogMap.get(id);
+        if (!meta) continue;
+        const cat =
+          meta.category === 'capes' ||
+          meta.category === 'glasses' ||
+          meta.category === 'hats' ||
+          meta.category === 'back' ||
+          meta.category === 'other'
+            ? meta.category
+            : meta.category === 'wings'
+              ? 'back'
+              : 'other';
+        const localDataUrl = readDesktopCosmeticAsset(id);
+        const resolvedUrl = resolveCatalogAssetUrl(meta.modelUrl || meta.imageUrl);
+        upsertSyncedCosmetic({
+          id,
+          name: meta.name || id,
+          category: cat,
+          description: 'Synced from KOMA Store',
+          geometryKey:
+            cat === 'capes'
+              ? 'cape_plain'
+              : meta.modelFormat === 'mcjson'
+                ? 'custom_mcjson'
+                : 'custom_glb',
+          attachment:
+            meta.attachment === 'head' ||
+            meta.attachment === 'face' ||
+            meta.attachment === 'body' ||
+            meta.attachment === 'back' ||
+            meta.attachment === 'rightShoulder' ||
+            meta.attachment === 'leftShoulder' ||
+            meta.attachment === 'world'
+              ? meta.attachment
+              : cat === 'glasses'
+                ? 'face'
+                : cat === 'hats'
+                  ? 'head'
+                  : 'back',
+          primaryColor: meta.primaryColor || '#7C3AED',
+          secondaryColor: meta.secondaryColor || '#1E1B2E',
+          accentColor: meta.accentColor || '#A855F7',
+          supportsColor: true,
+          animated: meta.animated,
+          custom: false,
+          privateAsset: false,
+          modelUrl: resolvedUrl,
+          textureDataUrl: cat === 'capes' ? localDataUrl || resolvedUrl : undefined,
+          modelDataUrl: cat !== 'capes' ? localDataUrl || undefined : undefined,
+          modelFormat:
+            meta.modelFormat === 'mcjson' || meta.modelFormat === 'gltf' || meta.modelFormat === 'glb'
+              ? meta.modelFormat
+              : undefined,
+          defaultTransform: { ...DEFAULT_TRANSFORM },
+          tags: ['store', 'synced'],
+          addedAt: new Date().toISOString().slice(0, 10),
+        });
+      }
+
+      let applied = 0;
       for (const [slot, item] of equippedEntries) {
         const itemId = item.itemId || item.productId;
         if (!itemId) continue;
+        // Prefer local disk cached data URL so reopening the launcher never re-downloads!
+        const localDataUrl = readDesktopCosmeticAsset(itemId);
         if (slot === 'capes') {
-          let catalogItem = findCosmeticById(itemId, cosmeticProfile.customAssets);
-          if (!catalogItem && item.modelUrl) {
-            const syncedCape: CosmeticItem = {
-              id: itemId,
-              name: item.name || itemId,
-              category: 'capes',
-              description: 'Synced from KOMA Store',
-              geometryKey: 'cape_plain',
-              attachment: 'back',
-              primaryColor: item.primaryColor || '#7C3AED',
-              secondaryColor: item.secondaryColor || '#0A2540',
-              accentColor: item.accentColor || '#A855F7',
-              supportsColor: true,
-              animated: item.animated,
-              custom: false,
-              privateAsset: false,
-              modelUrl: item.modelUrl,
-              textureDataUrl: item.modelUrl,
-              defaultTransform: { ...DEFAULT_TRANSFORM },
-              tags: ['store', 'synced'],
-              addedAt: new Date().toISOString().slice(0, 10),
-            };
-            upsertSyncedCosmetic(syncedCape);
-            catalogItem = syncedCape;
-          }
-          setActiveCape(itemId, item.primaryColor);
+          const prev = findCosmeticById(itemId, cosmeticProfile.customAssets);
+          const syncedCape: CosmeticItem = {
+            ...(prev || {}),
+            id: itemId,
+            name: item.name || prev?.name || itemId,
+            category: 'capes',
+            description: prev?.description || 'Synced from KOMA Store',
+            geometryKey: 'cape_plain',
+            attachment: 'back',
+            primaryColor: item.primaryColor || prev?.primaryColor || '#7C3AED',
+            secondaryColor: item.secondaryColor || prev?.secondaryColor || '#0A2540',
+            accentColor: item.accentColor || prev?.accentColor || '#A855F7',
+            supportsColor: true,
+            animated: item.animated ?? prev?.animated,
+            custom: false,
+            privateAsset: false,
+            modelUrl: item.modelUrl || prev?.modelUrl,
+            textureDataUrl: localDataUrl || prev?.textureDataUrl || item.modelUrl,
+            defaultTransform: prev?.defaultTransform || { ...DEFAULT_TRANSFORM },
+            tags: ['store', 'synced'],
+            addedAt: prev?.addedAt || new Date().toISOString().slice(0, 10),
+          };
+          upsertSyncedCosmetic(syncedCape);
+          setActiveCape(itemId, syncedCape.primaryColor);
           applied++;
         } else if (slot === 'glasses' || slot === 'hats' || slot === 'back' || slot === 'other') {
-          let catalogItem = findCosmeticById(itemId, cosmeticProfile.customAssets);
-          if (!catalogItem) {
-            const fmt =
-              item.modelFormat === 'mcjson' || item.modelFormat === 'gltf' || item.modelFormat === 'glb'
-                ? item.modelFormat
-                : undefined;
-            const validAttachment: CosmeticAttachment =
-              item.attachment === 'head' ||
-              item.attachment === 'face' ||
-              item.attachment === 'body' ||
-              item.attachment === 'back' ||
-              item.attachment === 'rightShoulder' ||
-              item.attachment === 'leftShoulder' ||
-              item.attachment === 'world'
-                ? item.attachment
-                : slot === 'glasses'
-                  ? 'face'
-                  : slot === 'hats'
-                    ? 'head'
-                    : 'back';
-            const syncedItem: CosmeticItem = {
-              id: itemId,
-              name: item.name || itemId,
-              category: slot,
-              description: 'Synced from KOMA Store',
-              geometryKey: fmt === 'mcjson' ? 'custom_mcjson' : 'custom_glb',
-              attachment: validAttachment,
-              primaryColor: item.primaryColor || '#7C3AED',
-              secondaryColor: item.secondaryColor || '#1E1B2E',
-              accentColor: item.accentColor || '#A855F7',
-              supportsColor: true,
-              animated: item.animated,
-              custom: false,
-              privateAsset: false,
-              modelUrl: item.modelUrl,
-              modelFormat: fmt,
-              modelTextures: item.modelTextures,
-              defaultTransform: { ...DEFAULT_TRANSFORM },
-              tags: ['store', 'synced'],
-              addedAt: new Date().toISOString().slice(0, 10),
-            };
-            upsertSyncedCosmetic(syncedItem);
-            catalogItem = syncedItem;
-          }
-          equipCosmetic(catalogItem);
+          const prev = findCosmeticById(itemId, cosmeticProfile.customAssets);
+          const fmt =
+            item.modelFormat === 'mcjson' || item.modelFormat === 'gltf' || item.modelFormat === 'glb'
+              ? item.modelFormat
+              : prev?.modelFormat;
+          const validAttachment: CosmeticAttachment =
+            item.attachment === 'head' ||
+            item.attachment === 'face' ||
+            item.attachment === 'body' ||
+            item.attachment === 'back' ||
+            item.attachment === 'rightShoulder' ||
+            item.attachment === 'leftShoulder' ||
+            item.attachment === 'world'
+              ? item.attachment
+              : prev?.attachment || (slot === 'glasses' ? 'face' : slot === 'hats' ? 'head' : 'back');
+          const syncedItem: CosmeticItem = {
+            ...(prev || {}),
+            id: itemId,
+            name: item.name || prev?.name || itemId,
+            category: slot,
+            description: prev?.description || 'Synced from KOMA Store',
+            geometryKey: fmt === 'mcjson' ? 'custom_mcjson' : prev?.geometryKey || 'custom_glb',
+            attachment: validAttachment,
+            primaryColor: item.primaryColor || prev?.primaryColor || '#7C3AED',
+            secondaryColor: item.secondaryColor || prev?.secondaryColor || '#1E1B2E',
+            accentColor: item.accentColor || prev?.accentColor || '#A855F7',
+            supportsColor: true,
+            animated: item.animated ?? prev?.animated,
+            custom: false,
+            privateAsset: false,
+            modelUrl: item.modelUrl || prev?.modelUrl,
+            modelDataUrl: localDataUrl || prev?.modelDataUrl,
+            modelFormat: fmt,
+            modelTextures: item.modelTextures || prev?.modelTextures,
+            defaultTransform: prev?.defaultTransform || { ...DEFAULT_TRANSFORM },
+            tags: ['store', 'synced'],
+            addedAt: prev?.addedAt || new Date().toISOString().slice(0, 10),
+          };
+          upsertSyncedCosmetic(syncedItem);
+          equipCosmetic(syncedItem);
           applied++;
         }
       }
+      const cacheNoteFa = cacheSummary
+        ? ` (دانلود جدید: ${cacheSummary.downloaded}، کش محلی: ${cacheSummary.skipped}${cacheSummary.removed > 0 ? `، حذف‌شده: ${cacheSummary.removed}` : ''})`
+        : '';
+      const cacheNoteEn = cacheSummary
+        ? ` (downloaded: ${cacheSummary.downloaded}, cached: ${cacheSummary.skipped}${cacheSummary.removed > 0 ? `, removed: ${cacheSummary.removed}` : ''})`
+        : '';
       notify(
         res.source === 'appwrite-profile' ? 'Appwrite Profile Synced' : 'Store Inventory Synced',
         res.source === 'appwrite-profile'
           ? isFa
-            ? `${applied} آیتم تجهیزشده از جدول cosmetics_profiles در Appwrite دریافت شد.`
-            : `Synced ${applied} equipped items from your Appwrite cloud profile.`
+            ? `${applied} آیتم از جدول cosmetics_profiles در Appwrite همگام‌سازی شد${cacheNoteFa}.`
+            : `Synced ${applied} items from Appwrite cloud profile${cacheNoteEn}.`
           : isFa
-            ? `${res.data.ownedProductIds.length} آیتم تأییدشده دریافت شد (${applied} آیتم تجهیز شد).`
-            : `Synced ${res.data.ownedProductIds.length} verified items (${applied} equipped).`,
+            ? `${res.data.ownedProductIds.length} آیتم تأییدشده دریافت شد (${applied} آیتم تجهیز شد)${cacheNoteFa}.`
+            : `Synced ${res.data.ownedProductIds.length} verified items (${applied} equipped)${cacheNoteEn}.`,
         'success'
       );
     } finally {

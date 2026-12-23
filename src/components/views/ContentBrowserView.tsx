@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Download, Trash2, Upload, FileDown, Loader2, RefreshCw } from 'lucide-react';
 import { useLauncher } from '../../context/LauncherContext';
 import { formatDownloads, searchModrinthProjects } from '../../services/apis';
@@ -12,8 +12,75 @@ interface ContentBrowserViewProps {
   acceptExt: string;
 }
 
+/**
+ * Renders Modrinth project icons reliably inside JavaFX WebView:
+ * JavaFX WebView cannot decode `.webp` thumbnails returned by Modrinth search
+ * (e.g. `..._96.webp`), so we try Modrinth's canonical PNG URL first, then the
+ * original `iconUrl`, and fall back to a clean monogram badge instead of a blank box.
+ */
+function ModrinthIcon({
+  projectId,
+  iconUrl,
+  title,
+  color,
+  sizeClass = 'w-12 h-12',
+}: {
+  projectId?: string;
+  iconUrl?: string;
+  title: string;
+  color: string;
+  sizeClass?: string;
+}) {
+  const candidates = useMemo(() => {
+    const list: string[] = [];
+    const raw = (iconUrl || '').trim();
+    const isWebp = /\.webp(\?|$)/i.test(raw);
+    if (isWebp && projectId && /^[a-zA-Z0-9]+$/.test(projectId)) {
+      list.push(`https://cdn.modrinth.com/data/${projectId}/icon.png`);
+    }
+    if (raw) {
+      list.push(raw);
+    }
+    return list;
+  }, [projectId, iconUrl]);
+
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => {
+    setIdx(0);
+  }, [projectId, iconUrl]);
+
+  const src = candidates[idx];
+  if (!src) {
+    return (
+      <div
+        className={`${sizeClass} rounded-lg shrink-0 flex items-center justify-center font-display font-bold text-white`}
+        style={{ backgroundColor: color }}
+      >
+        {title.slice(0, 1).toUpperCase()}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={title}
+      referrerPolicy="no-referrer"
+      onError={() => setIdx((n) => n + 1)}
+      onLoad={(e) => {
+        if (e.currentTarget.naturalWidth === 0) {
+          setIdx((n) => n + 1);
+        }
+      }}
+      className={`${sizeClass} rounded-lg object-cover bg-black/20 shrink-0`}
+    />
+  );
+}
+
 export function ContentBrowserView({ kind, title, subtitle, acceptExt }: ContentBrowserViewProps) {
   const {
+    installations,
     getContentByKind,
     refreshContent,
     toggleContentEnabled,
@@ -21,10 +88,14 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
     addContentItem,
     installModrinthProject,
     selectedInstallation,
+    setSelectedInstallationId,
+    setActiveSection,
+    launchGame,
     settings,
     notify,
   } = useLauncher();
 
+  const isModpack = kind === 'modpack';
   const [tab, setTab] = useState<'installed' | 'discover'>('installed');
   const [installedQuery, setInstalledQuery] = useState('');
   const [discoverQuery, setDiscoverQuery] = useState('');
@@ -32,6 +103,7 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
   const [results, setResults] = useState<DiscoveredProject[]>([]);
   const [source, setSource] = useState<'live' | 'cached'>('live');
   const [loading, setLoading] = useState(false);
+  const searchReqIdRef = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const installedItems = getContentByKind(kind).filter((item) => {
@@ -44,31 +116,75 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
     );
   });
 
+  // Modpacks are standalone Installations, not files inside another installation's mods folder
+  const modpackInstallations = useMemo(() => {
+    if (!isModpack) return [];
+    const q = installedQuery.trim().toLowerCase();
+    return installations.filter((inst) => {
+      const looksLikeModpack =
+        inst.id.startsWith('mp-') ||
+        inst.description.toLowerCase().includes('modpack');
+      if (!looksLikeModpack) return false;
+      if (!q) return true;
+      return (
+        inst.name.toLowerCase().includes(q) ||
+        inst.description.toLowerCase().includes(q) ||
+        inst.minecraftVersion.toLowerCase().includes(q)
+      );
+    });
+  }, [isModpack, installations, installedQuery]);
+
   const runSearch = async (searchText = discoverQuery, sortBy = sort) => {
+    const reqId = ++searchReqIdRef.current;
     setLoading(true);
-    const res = await searchModrinthProjects(kind, searchText, sortBy);
-    setResults(res.items);
-    setSource(res.source);
-    setLoading(false);
+    try {
+      const res = await searchModrinthProjects(kind, searchText, sortBy);
+      if (reqId !== searchReqIdRef.current) return;
+      setResults(res.items);
+      setSource(res.source);
+    } finally {
+      if (reqId === searchReqIdRef.current) {
+        setLoading(false);
+      }
+    }
   };
 
   useEffect(() => {
     setTab('installed');
     setDiscoverQuery('');
     setResults([]);
+    setSource('live');
+    setLoading(false);
+    searchReqIdRef.current++;
     refreshContent(kind);
   }, [kind, selectedInstallation?.id, refreshContent]);
 
   useEffect(() => {
     if (tab === 'installed') {
       refreshContent(kind);
-    } else if (tab === 'discover' && results.length === 0) {
-      runSearch('', sort);
+    } else if (tab === 'discover' && (results.length === 0 || source === 'cached')) {
+      void runSearch(discoverQuery, sort);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, kind]);
 
+  // Automatically re-fetch live Modrinth results when connectivity returns
+  useEffect(() => {
+    const onOnline = () => {
+      if (tab === 'discover') {
+        void runSearch(discoverQuery, sort);
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, kind, discoverQuery, sort]);
+
   const handleInstall = (project: DiscoveredProject) => {
+    if (isModpack) {
+      void installModrinthProject(project, 'modpack');
+      return;
+    }
     if (!selectedInstallation) {
       notify('No Installation Selected', 'Create an installation profile before installing content.', 'warning');
       return;
@@ -130,6 +246,8 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
     notify('List Exported', `Saved koma-${kind}-list.json.`, 'success');
   };
 
+  const installedCount = isModpack ? modpackInstallations.length : getContentByKind(kind).length;
+
   return (
     <div className="h-full overflow-y-auto koma-scrollbar p-6 lg:p-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -139,9 +257,11 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {subtitle}
-            {selectedInstallation
-              ? ` · Active: ${selectedInstallation.name} (${selectedInstallation.loader} ${selectedInstallation.minecraftVersion})`
-              : ' · No active profile selected'}
+            {isModpack
+              ? ' · Each installed modpack creates its own isolated Installation'
+              : selectedInstallation
+                ? ` · Active: ${selectedInstallation.name} (${selectedInstallation.loader} ${selectedInstallation.minecraftVersion})`
+                : ' · No active profile selected'}
           </p>
         </div>
 
@@ -155,11 +275,17 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
           />
           <button
             type="button"
-            onClick={() => refreshContent(kind)}
-            title="Rescan folder"
+            onClick={() => {
+              if (tab === 'discover') {
+                void runSearch(discoverQuery, sort);
+              } else {
+                refreshContent(kind);
+              }
+            }}
+            title={tab === 'discover' ? 'Reload live Modrinth results' : 'Rescan folder'}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-black/5 dark:bg-white/[0.08] text-slate-900 dark:text-white hover:bg-black/10 dark:hover:bg-white/[0.14] cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
           <button
@@ -193,7 +319,7 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Installed ({getContentByKind(kind).length})
+            Installed ({installedCount})
           </button>
           <button
             type="button"
@@ -222,7 +348,7 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              runSearch(discoverQuery, sort);
+              void runSearch(discoverQuery, sort);
             }}
             className="flex flex-wrap items-center gap-2"
           >
@@ -240,7 +366,7 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
               onChange={(e) => {
                 const next = e.target.value as typeof sort;
                 setSort(next);
-                runSearch(discoverQuery, next);
+                void runSearch(discoverQuery, next);
               }}
               className="px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#12121B] border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
             >
@@ -263,7 +389,79 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
       </div>
 
       {/* Installed List */}
-      {tab === 'installed' && (
+      {tab === 'installed' && isModpack && (
+        <div className="bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl divide-y divide-black/5 dark:divide-white/[0.06]">
+          {modpackInstallations.length === 0 ? (
+            <div className="p-10 text-center space-y-2">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                No modpack installations created yet.
+              </p>
+              <button
+                type="button"
+                onClick={() => setTab('discover')}
+                className="text-xs font-semibold hover:underline cursor-pointer"
+                style={{ color: settings.accentColor }}
+              >
+                Browse Modrinth modpacks
+              </button>
+            </div>
+          ) : (
+            modpackInstallations.map((inst) => (
+              <div
+                key={inst.id}
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div
+                    className="w-11 h-11 rounded-lg shrink-0 flex items-center justify-center font-display font-bold text-white"
+                    style={{ backgroundColor: inst.iconColor || '#10B981' }}
+                  >
+                    {inst.name.slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                      {inst.name}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      Installation · {inst.loader} · <span className="font-mono">{inst.minecraftVersion}</span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-1">
+                      {inst.description}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedInstallationId(inst.id);
+                      setActiveSection('installations');
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium bg-black/5 dark:bg-white/[0.08] text-slate-900 dark:text-white hover:bg-black/10 dark:hover:bg-white/[0.14] cursor-pointer"
+                  >
+                    Open Instance
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedInstallationId(inst.id);
+                      launchGame(inst.id);
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                    style={{
+                      background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})`,
+                    }}
+                  >
+                    Play
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'installed' && !isModpack && (
         <div className="bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl divide-y divide-black/5 dark:divide-white/[0.06]">
           {installedItems.length === 0 ? (
             <div className="p-10 text-center space-y-2">
@@ -286,21 +484,12 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
                 className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="flex items-start gap-3.5 min-w-0">
-                  {item.iconUrl ? (
-                    <img
-                      src={item.iconUrl}
-                      alt={item.name}
-                      referrerPolicy="no-referrer"
-                      className="w-11 h-11 rounded-lg object-cover bg-black/20 shrink-0"
-                    />
-                  ) : (
-                    <div
-                      className="w-11 h-11 rounded-lg shrink-0 flex items-center justify-center font-display font-bold text-white"
-                      style={{ backgroundColor: settings.secondaryColor }}
-                    >
-                      {item.name.slice(0, 1).toUpperCase()}
-                    </div>
-                  )}
+                  <ModrinthIcon
+                    iconUrl={item.iconUrl}
+                    title={item.name}
+                    color={settings.secondaryColor}
+                    sizeClass="w-11 h-11"
+                  />
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                       <span className={!item.enabled ? 'line-through opacity-50' : ''}>
@@ -346,8 +535,20 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
       {/* Discover List */}
       {tab === 'discover' && (
         <div className="space-y-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            Showing {results.length} results · Source: {source === 'live' ? 'Live Modrinth API v2' : 'Offline catalog'}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span>
+              Showing {results.length} results · Source: {source === 'live' ? 'Live Modrinth API v2' : 'Offline catalog'}
+            </span>
+            {source === 'cached' && (
+              <button
+                type="button"
+                onClick={() => void runSearch(discoverQuery, sort)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+                Retry Live Connection
+              </button>
+            )}
           </div>
 
           {loading ? (
@@ -363,21 +564,13 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
                   className="bg-white/85 dark:bg-[#12121B]/85 backdrop-blur-md border border-black/10 dark:border-white/[0.08] rounded-xl p-4 flex flex-col justify-between gap-4"
                 >
                   <div className="flex items-start gap-3">
-                    {proj.iconUrl ? (
-                      <img
-                        src={proj.iconUrl}
-                        alt={proj.title}
-                        referrerPolicy="no-referrer"
-                        className="w-12 h-12 rounded-lg object-cover bg-black/20 shrink-0"
-                      />
-                    ) : (
-                      <div
-                        className="w-12 h-12 rounded-lg shrink-0 flex items-center justify-center font-display font-bold text-white"
-                        style={{ backgroundColor: settings.secondaryColor }}
-                      >
-                        {proj.title.slice(0, 1).toUpperCase()}
-                      </div>
-                    )}
+                    <ModrinthIcon
+                      projectId={proj.id}
+                      iconUrl={proj.iconUrl}
+                      title={proj.title}
+                      color={settings.secondaryColor}
+                      sizeClass="w-12 h-12"
+                    />
                     <div className="min-w-0">
                       <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                         {proj.title}
@@ -404,7 +597,7 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
                       }}
                     >
                       <Download className="w-3.5 h-3.5" />
-                      Install
+                      {isModpack ? 'Install Instance' : 'Install'}
                     </button>
                   </div>
                 </div>

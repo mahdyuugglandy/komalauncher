@@ -53,6 +53,9 @@ interface KomaNativeBridge {
   getCosmeticProfile?(playerUuid: string): string;
   saveCosmeticProfile?(playerUuid: string, json: string): boolean;
   getCosmeticsDirectory?(): string;
+  listCachedCosmeticAssets?(): string;
+  readCachedCosmeticAsset?(productId: string): string;
+  syncCosmeticInventoryCache?(itemsJson: string): string;
   getDownloads(): string;
   getLaunchState(): string;
   startDownload(title: string, category: string, source: string, sizeMb: number): boolean;
@@ -424,6 +427,65 @@ export function saveDesktopCosmeticProfile(profile: CosmeticProfile): boolean {
 export function getDesktopCosmeticsDirectory(): string | null {
   try {
     return getDesktopBridge()?.getCosmeticsDirectory?.() || null;
+  } catch {
+    return null;
+  }
+}
+
+export interface DesktopCosmeticAssetMeta {
+  productId: string;
+  fileName: string;
+  ext: string;
+  sourceUrl: string;
+  sizeBytes: number;
+  updatedAt: string;
+}
+
+export interface DesktopCosmeticCacheSyncResult {
+  ok: boolean;
+  dir?: string;
+  downloaded: number;
+  skipped: number;
+  removed: number;
+  failed: number;
+  error?: string;
+  assets?: Record<string, DesktopCosmeticAssetMeta>;
+}
+
+export function isDesktopCosmeticCacheAvailable(): boolean {
+  const bridge = getDesktopBridge();
+  return Boolean(bridge?.syncCosmeticInventoryCache && bridge?.readCachedCosmeticAsset);
+}
+
+export function listDesktopCosmeticAssets(): Record<string, DesktopCosmeticAssetMeta> {
+  try {
+    const raw = getDesktopBridge()?.listCachedCosmeticAssets?.();
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, DesktopCosmeticAssetMeta>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function readDesktopCosmeticAsset(productId: string): string | null {
+  try {
+    const dataUrl = getDesktopBridge()?.readCachedCosmeticAsset?.(productId);
+    return dataUrl && dataUrl.startsWith('data:') ? dataUrl : null;
+  } catch {
+    return null;
+  }
+}
+
+export function syncDesktopCosmeticAssets(
+  items: Array<{ productId: string; url?: string; ext?: string }>
+): DesktopCosmeticCacheSyncResult | null {
+  try {
+    const bridge = getDesktopBridge();
+    if (!bridge?.syncCosmeticInventoryCache) return null;
+    const raw = bridge.syncCosmeticInventoryCache(JSON.stringify(items));
+    if (!raw) return null;
+    return JSON.parse(raw) as DesktopCosmeticCacheSyncResult;
   } catch {
     return null;
   }

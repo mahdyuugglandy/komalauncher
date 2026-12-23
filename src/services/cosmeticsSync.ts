@@ -250,41 +250,124 @@ export interface ServerCosmeticsSyncResponse {
   updatedAt?: string;
 }
 
+const PUBLIC_SITE_BASE = 'https://mahdyuugglandy.github.io/komalauncher';
+
+export interface PublicCatalogEntry {
+  id: string;
+  name?: string;
+  category?: string;
+  geometryKey?: string;
+  modelUrl?: string;
+  modelFormat?: string;
+  modelTextures?: Partial<Record<'primary' | 'secondary' | 'metal' | 'glow' | 'lens', string>>;
+  imageUrl?: string;
+  attachment?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  accentColor?: string;
+  animated?: boolean;
+}
+
+let publicCatalogCache: { map: Map<string, PublicCatalogEntry>; expiresAt: number } | null = null;
+
+export function resolveCatalogAssetUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:')) return trimmed;
+  if (trimmed.startsWith('./')) return `${PUBLIC_SITE_BASE}/${trimmed.slice(2)}`;
+  if (trimmed.startsWith('/')) return `${PUBLIC_SITE_BASE}${trimmed}`;
+  return `${PUBLIC_SITE_BASE}/${trimmed}`;
+}
+
+export async function fetchPublicStoreCatalog(): Promise<Map<string, PublicCatalogEntry>> {
+  if (publicCatalogCache && publicCatalogCache.expiresAt > Date.now()) {
+    return publicCatalogCache.map;
+  }
+  const map = new Map<string, PublicCatalogEntry>();
+  const urls = [`${PUBLIC_SITE_BASE}/data/store-products.json`];
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+  ) {
+    urls.unshift('./data/store-products.json');
+  }
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      const ct = res.headers.get('content-type') || '';
+      if (!res.ok || !ct.includes('json')) continue;
+      const list = (await res.json()) as unknown;
+      if (!Array.isArray(list)) continue;
+      for (const entry of list) {
+        if (!entry || typeof entry !== 'object') continue;
+        const p = entry as PublicCatalogEntry;
+        if (typeof p.id === 'string' && p.id.trim()) {
+          map.set(p.id.trim(), p);
+        }
+      }
+      if (map.size > 0) break;
+    } catch {
+      // try next source
+    }
+  }
+  publicCatalogCache = { map, expiresAt: Date.now() + 5 * 60 * 1000 };
+  return map;
+}
+
 function mapCloudProfileToSyncResponse(
   playerUuid: string,
-  profile: CosmeticProfile | undefined
+  profile: CosmeticProfile | undefined,
+  catalogMap: Map<string, PublicCatalogEntry>
 ): ServerCosmeticsSyncResponse {
   const equipped: ServerCosmeticsSyncResponse['equipped'] = {};
   const ownedProductIds: string[] = [];
 
   if (profile?.capeId) {
+    const meta = catalogMap.get(profile.capeId);
     ownedProductIds.push(profile.capeId);
     equipped.capes = {
       itemId: profile.capeId,
       productId: profile.capeId,
-      name: profile.capeId,
+      name: meta?.name || profile.capeId,
       category: 'capes',
-      geometryKey: 'cape_plain',
+      geometryKey: meta?.geometryKey || 'cape_plain',
+      modelUrl: resolveCatalogAssetUrl(meta?.modelUrl || meta?.imageUrl),
+      modelFormat: meta?.modelFormat || 'texture',
       attachment: 'back',
-      primaryColor: profile.capeColor || '#7C3AED',
-      secondaryColor: '#0A2540',
-      accentColor: '#A855F7',
+      primaryColor: profile.capeColor || meta?.primaryColor || '#7C3AED',
+      secondaryColor: meta?.secondaryColor || '#0A2540',
+      accentColor: meta?.accentColor || '#A855F7',
+      animated: meta?.animated,
     };
   }
 
   for (const [slot, item] of Object.entries(profile?.equipped || {})) {
     if (!item || !item.itemId) continue;
+    const meta = catalogMap.get(item.itemId);
     if (!ownedProductIds.includes(item.itemId)) ownedProductIds.push(item.itemId);
+    const resolvedTextures = meta?.modelTextures
+      ? Object.fromEntries(
+          Object.entries(meta.modelTextures)
+            .map(([k, v]) => [k, resolveCatalogAssetUrl(v)])
+            .filter(([, v]) => Boolean(v))
+        )
+      : undefined;
     equipped[slot] = {
       itemId: item.itemId,
       productId: item.itemId,
-      name: item.itemId,
-      category: item.category || slot,
-      geometryKey: 'custom_glb',
-      attachment: item.attachment || (slot === 'glasses' ? 'face' : slot === 'hats' ? 'head' : 'back'),
-      primaryColor: item.primaryColor || '#7C3AED',
-      secondaryColor: item.secondaryColor || '#1E1B2E',
-      accentColor: item.accentColor || '#A855F7',
+      name: meta?.name || item.itemId,
+      category: item.category || meta?.category || slot,
+      geometryKey: meta?.geometryKey || (meta?.modelFormat === 'mcjson' ? 'custom_mcjson' : 'custom_glb'),
+      modelUrl: resolveCatalogAssetUrl(meta?.modelUrl),
+      modelFormat: meta?.modelFormat,
+      ...(resolvedTextures && Object.keys(resolvedTextures).length > 0 ? { modelTextures: resolvedTextures } : {}),
+      attachment:
+        item.attachment || meta?.attachment || (slot === 'glasses' ? 'face' : slot === 'hats' ? 'head' : 'back'),
+      primaryColor: item.primaryColor || meta?.primaryColor || '#7C3AED',
+      secondaryColor: item.secondaryColor || meta?.secondaryColor || '#1E1B2E',
+      accentColor: item.accentColor || meta?.accentColor || '#A855F7',
+      animated: meta?.animated,
     };
   }
 
@@ -302,7 +385,7 @@ function mapCloudProfileToSyncResponse(
 /**
  * Retrieves authoritative equipped cosmetics for a player UUID from the KOMA backend
  * (/api/launcher/cosmetics/:uuid), and gracefully falls back to Appwrite `cosmetics_profiles`
- * when VITE_API_BASE_URL is not configured or the Store API server is unreachable (e.g. desktop build).
+ * enriched with the live public Store catalog when VITE_API_BASE_URL is unset or unreachable.
  */
 export async function fetchServerCosmeticsByUuid(
   playerUuid: string
@@ -339,14 +422,17 @@ export async function fetchServerCosmeticsByUuid(
     }
   }
 
-  // Fallback directly to Appwrite `cosmetics_profiles` (already used by Cloud Synced!)
+  // Fallback directly to Appwrite `cosmetics_profiles` enriched with public catalog assets
   if (isAppwriteConfigured()) {
-    const cloud = await fetchCloudCosmeticProfile(playerUuid);
+    const [cloud, catalogMap] = await Promise.all([
+      fetchCloudCosmeticProfile(playerUuid),
+      fetchPublicStoreCatalog(),
+    ]);
     if (cloud.ok) {
       return {
         ok: true,
         source: 'appwrite-profile',
-        data: mapCloudProfileToSyncResponse(playerUuid, cloud.profile),
+        data: mapCloudProfileToSyncResponse(playerUuid, cloud.profile, catalogMap),
       };
     }
     return {

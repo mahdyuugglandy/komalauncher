@@ -210,6 +210,7 @@ interface LauncherContextValue {
   setCustomCapeTexture: (dataUrl: string | null) => void;
   addCustomCosmeticAsset: (asset: Omit<CosmeticItem, 'id' | 'addedAt'>) => CosmeticItem;
   upsertSyncedCosmetic: (item: CosmeticItem) => void;
+  pruneSyncedCosmetics: (keepProductIds: string[]) => void;
   removeCustomCosmeticAsset: (id: string) => void;
   saveCosmeticProfileChanges: () => Promise<void>;
 
@@ -666,14 +667,29 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
           }
           return [incoming, ...prev];
         });
+      } else if (eventName === 'installation-created') {
+        const created = payload.installation as unknown as Installation | undefined;
+        if (created && created.id) {
+          setInstallations((prev) => {
+            const filtered = prev.filter((x) => x.id !== created.id);
+            return [created, ...filtered];
+          });
+          setSelectedInstallationId(created.id);
+          addLog('INFO', 'Modpack', `Created isolated modpack installation: ${created.name} (${created.loader} ${created.minecraftVersion})`);
+          notify('Modpack Installation Created', `${created.name} is ready as its own installation.`, 'success');
+          refreshDiskUsage();
+        }
       } else if (eventName === 'download-completed') {
         const title = String(payload.title || 'File');
         const sha1 = String(payload.sha1 || '');
         const kind = payload.kind ? (String(payload.kind) as ContentKind) : undefined;
+        const isModpackInstance = Boolean(payload.isModpackInstance);
         addLog('INFO', 'Downloads', `Verified & completed: ${title}${sha1 ? ` (SHA-1 ${sha1.slice(0, 8)}…)` : ''}`);
         notify('Download Complete', `${title} verified and saved.`, 'success');
         refreshDiskUsage();
-        if (kind === 'modpack') {
+        if (isModpackInstance) {
+          refreshContent();
+        } else if (kind === 'modpack') {
           refreshContent();
         } else {
           refreshContent(kind);
@@ -819,23 +835,41 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
 
   const installModrinthProject = useCallback(
     async (project: DiscoveredProject, kind: ContentKind) => {
+      const isModpack = kind === 'modpack';
       const inst = installations.find((i) => i.id === selectedInstallationId) || installations[0];
-      if (!inst) {
+      if (!isModpack && !inst) {
         notify('No Installation Selected', 'Create an installation profile first before installing content.', 'warning');
         setActiveSection('installations');
         return;
       }
       if (isDesktopHost()) {
-        const started = installDesktopModrinthProject(project.id, kind, inst.id);
+        const started = installDesktopModrinthProject(project.id, kind, isModpack ? '' : (inst?.id || ''));
         if (started) {
-          addLog('INFO', 'Modrinth', `Resolving & downloading ${project.title} for ${inst.loader} ${inst.minecraftVersion}…`);
-          notify('Download Started', `Fetching ${project.title} from Modrinth…`, 'info');
+          addLog(
+            'INFO',
+            'Modrinth',
+            isModpack
+              ? `Downloading modpack ${project.title} as a new isolated installation…`
+              : `Resolving & downloading ${project.title} for ${inst.loader} ${inst.minecraftVersion}…`
+          );
+          notify(
+            isModpack ? 'Installing Modpack' : 'Download Started',
+            isModpack
+              ? `Creating a new installation for ${project.title}…`
+              : `Fetching ${project.title} from Modrinth…`,
+            'info'
+          );
           return;
         }
       }
 
       // Real Modrinth API v2 file resolution in web preview
-      const resolved = await resolveModrinthVersion(project.id, kind, inst.minecraftVersion, inst.loader);
+      const resolved = await resolveModrinthVersion(
+        project.id,
+        kind,
+        isModpack ? '' : (inst?.minecraftVersion || ''),
+        isModpack ? '' : (inst?.loader || '')
+      );
       if (!resolved) {
         notify('Modrinth Unavailable', `Could not resolve a downloadable file for ${project.title}.`, 'error');
         addLog('ERROR', 'Modrinth', `Failed to resolve downloadable version for ${project.title}.`);
@@ -858,6 +892,45 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
         hash: resolved.sha1 || resolved.sha512,
         downloadUrl: resolved.url,
         onComplete: () => {
+          if (isModpack) {
+            const rawLoader = (resolved.loaders[0] || 'fabric').toLowerCase();
+            const loader: LoaderType =
+              rawLoader === 'fabric'
+                ? 'Fabric'
+                : rawLoader === 'forge'
+                ? 'Forge'
+                : rawLoader === 'neoforge'
+                ? 'NeoForge'
+                : rawLoader === 'quilt'
+                ? 'Quilt'
+                : 'Vanilla';
+            const slug = project.slug || project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'modpack';
+            const newInst: Installation = {
+              id: `mp-${Date.now()}`,
+              name: project.title,
+              description: project.description || `Modpack ${project.title} (${resolved.versionNumber})`,
+              minecraftVersion: resolved.gameVersions[0] || '1.21.4',
+              loader,
+              loaderVersion: resolved.versionNumber || 'Latest',
+              gameDir: settings.defaultMcDir ? `${settings.defaultMcDir}\\instances\\${slug}` : `instances/${slug}`,
+              javaId: javaRuntimes[0]?.id || '',
+              minRamMb: settings.defaultMinRamMb,
+              maxRamMb: Math.max(4096, settings.defaultRamMb),
+              jvmArgs: '-XX:+UseG1GC',
+              gameArgs: '',
+              resolutionW: 1920,
+              resolutionH: 1080,
+              fullscreen: false,
+              iconColor: '#10B981',
+              lastPlayed: 'Never',
+              playTimeHours: 0,
+            };
+            setInstallations((prev) => [newInst, ...prev]);
+            setSelectedInstallationId(newInst.id);
+            notify('Modpack Installation Created', `${newInst.name} was added as its own installation.`, 'success');
+            return;
+          }
+          if (!inst) return;
           setContent((prev) => [
             {
               id: `cnt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -900,7 +973,7 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
         'success'
       );
     },
-    [installations, selectedInstallationId, addLog, notify, queueDownload]
+    [installations, selectedInstallationId, javaRuntimes, settings.defaultMcDir, settings.defaultMinRamMb, settings.defaultRamMb, addLog, notify, queueDownload]
   );
 
   const pauseDownload = useCallback((id: string) => {
@@ -1722,6 +1795,46 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const pruneSyncedCosmetics = useCallback((keepProductIds: string[]) => {
+    const keepSet = new Set(keepProductIds.filter(Boolean));
+    setCosmeticProfile((prev) => {
+      const nextAssets = prev.customAssets.filter(
+        (a) => a.privateAsset === true || a.custom === true || keepSet.has(a.id)
+      );
+      const nextCapeId =
+        prev.capeId &&
+        prev.customAssets.some((a) => a.id === prev.capeId && a.privateAsset !== true && a.custom !== true) &&
+        !keepSet.has(prev.capeId)
+          ? null
+          : prev.capeId;
+      const nextEquipped = { ...prev.equipped };
+      for (const [slot, eq] of Object.entries(nextEquipped)) {
+        if (!eq) continue;
+        const wasSyncedStore = prev.customAssets.some(
+          (a) => a.id === eq.itemId && a.privateAsset !== true && a.custom !== true
+        );
+        if (wasSyncedStore && !keepSet.has(eq.itemId)) {
+          delete nextEquipped[slot as keyof typeof nextEquipped];
+        }
+      }
+      if (
+        nextAssets.length === prev.customAssets.length &&
+        nextCapeId === prev.capeId &&
+        Object.keys(nextEquipped).length === Object.keys(prev.equipped).length
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        capeId: nextCapeId,
+        capeTextureDataUrl: nextCapeId ? prev.capeTextureDataUrl : undefined,
+        equipped: nextEquipped,
+        customAssets: nextAssets,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
+
   const removeCustomCosmeticAsset = useCallback(
     (id: string) => {
       setCosmeticProfile((prev) => {
@@ -1962,6 +2075,7 @@ export function LauncherProvider({ children }: { children: React.ReactNode }) {
     setCustomCapeTexture,
     addCustomCosmeticAsset,
     upsertSyncedCosmetic,
+    pruneSyncedCosmetics,
     removeCustomCosmeticAsset,
     saveCosmeticProfileChanges,
     logs,

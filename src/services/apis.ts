@@ -202,7 +202,10 @@ export async function searchModrinthProjects(
 ): Promise<{
   items: DiscoveredProject[];
   source: 'live' | 'cached';
+  error?: string;
 }> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8500);
   try {
     const facets = JSON.stringify([[`project_type:${kind}`]]);
     const url = new URL('https://api.modrinth.com/v2/search');
@@ -211,14 +214,14 @@ export async function searchModrinthProjects(
     url.searchParams.set('index', sort);
     url.searchParams.set('limit', '18');
 
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 5500);
-    const res = await fetch(url.toString(), { signal: controller.signal });
-    window.clearTimeout(timer);
+    const res = await fetch(url.toString(), {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as ModrinthSearchResponse;
 
-    const items: DiscoveredProject[] = data.hits.map((hit) => ({
+    const items: DiscoveredProject[] = (data.hits || []).map((hit) => ({
       id: hit.project_id,
       slug: hit.slug,
       title: hit.title,
@@ -237,7 +240,7 @@ export async function searchModrinthProjects(
     }));
 
     return { items, source: 'live' };
-  } catch {
+  } catch (err) {
     const base = FALLBACK_DISCOVERY[kind];
     const q = query.trim().toLowerCase();
     const filtered = q
@@ -248,7 +251,13 @@ export async function searchModrinthProjects(
             item.author.toLowerCase().includes(q)
         )
       : base;
-    return { items: filtered, source: 'cached' };
+    return {
+      items: filtered,
+      source: 'cached',
+      error: err instanceof Error ? err.message : 'Network error',
+    };
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 

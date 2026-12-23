@@ -441,28 +441,139 @@ public final class KomaWebBridge {
 
     public boolean installModrinthProject(String projectId, String kind, String installationId) {
         if (projectId == null || projectId.isBlank()) return false;
+        final String safeKind = sanitizeShort(kind, "mod");
+        final boolean isModpack = "modpack".equalsIgnoreCase(safeKind);
+
         LauncherData.Installation inst = findInstallation(installationId);
         if (inst == null) inst = launcherService.getSelectedInstallation();
-        if (inst == null) {
+        if (!isModpack && inst == null) {
             emitEvent("download-failed", Map.of("title", projectId, "error", "Create an installation profile first."));
             return false;
         }
         final LauncherData.Installation targetInst = inst;
-        final String safeKind = sanitizeShort(kind, "mod");
 
         Thread.ofVirtual().name("koma-modrinth-" + projectId).start(() -> {
             try {
+                // For modpacks, always resolve the pack's own latest compatible release (not locked to an unrelated profile)
                 LauncherData.ModrinthFile mf = launcherService.getApiClient().resolveBestModrinthFile(
-                    projectId.trim(), safeKind, targetInst.minecraftVersion, targetInst.loader
+                    projectId.trim(),
+                    safeKind,
+                    isModpack ? "" : targetInst.minecraftVersion,
+                    isModpack ? "" : targetInst.loader
                 );
+                String hashAlg = (mf.sha512 != null && !mf.sha512.isBlank()) ? "SHA-512" : "SHA-1";
+                String expectedHash = (mf.sha512 != null && !mf.sha512.isBlank()) ? mf.sha512 : mf.sha1;
+                String dlId = "mr-" + mf.versionId + "-" + System.currentTimeMillis();
+
+                if (isModpack && mf.fileName.toLowerCase().endsWith(".mrpack")) {
+                    Path instancesRoot = context.getAppPaths().getInstancesDirectory().toAbsolutePath().normalize();
+                    Path cacheDir = instancesRoot.resolve(".mrpack-cache");
+                    Files.createDirectories(cacheDir);
+                    Path mrpackFile = FileUtils.resolveSafe(cacheDir, mf.fileName);
+
+                    launcherService.getDownloadManager().enqueue(
+                        new RealDownloadManager.DownloadSpec(
+                            dlId,
+                            mf.fileName,
+                            "Modpack",
+                            "Modrinth API v2",
+                            mf.url,
+                            mrpackFile,
+                            mf.sizeBytes,
+                            hashAlg,
+                            expectedHash
+                        ),
+                        () -> {
+                            try {
+                                MojangAndModrinthClient.MrpackMetadata meta =
+                                    launcherService.getApiClient().readMrpackMetadata(mrpackFile);
+
+                                String slug = meta.name.toLowerCase()
+                                    .replaceAll("[^a-z0-9]+", "-")
+                                    .replaceAll("^-+|-+$", "");
+                                if (slug.isEmpty()) slug = "modpack";
+                                Path newInstanceDir = FileUtils.resolveSafe(instancesRoot, slug);
+                                int suffix = 2;
+                                while (Files.exists(newInstanceDir)) {
+                                    newInstanceDir = FileUtils.resolveSafe(instancesRoot, slug + "-" + suffix++);
+                                }
+                                Files.createDirectories(newInstanceDir);
+
+                                launcherService.getApiClient().installMrpack(
+                                    mrpackFile,
+                                    newInstanceDir,
+                                    launcherService.getDownloadManager(),
+                                    (msg, pct) -> emitEvent("download-updated", Map.of(
+                                        "id", dlId + "-extract", "title", meta.name + " · " + msg, "category", "Modpack",
+                                        "source", "Modrinth .mrpack", "progress", pct,
+                                        "status", pct >= 100 ? "Completed" : "Downloading",
+                                        "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", mf.sha1
+                                    )),
+                                    new AtomicBoolean(false)
+                                );
+
+                                String javaId = launcherService.getData().javaRuntimes.isEmpty()
+                                    ? ""
+                                    : launcherService.getData().javaRuntimes.get(0).id;
+                                LauncherSettings appSettings = context.getSettingsManager().getSettings();
+                                int minRam = appSettings.getDefaultMinMemoryMb();
+                                int maxRam = Math.max(4096, appSettings.getDefaultMaxMemoryMb());
+                                String desc = meta.summary.isBlank()
+                                    ? ("Modpack " + meta.name + (meta.versionId.isBlank() ? "" : " (" + meta.versionId + ")"))
+                                    : meta.summary;
+                                LauncherData.Installation newInst = new LauncherData.Installation(
+                                    "mp-" + System.currentTimeMillis(),
+                                    meta.name,
+                                    desc,
+                                    meta.minecraftVersion,
+                                    meta.loader,
+                                    meta.loaderVersion,
+                                    newInstanceDir.toString(),
+                                    javaId,
+                                    minRam,
+                                    maxRam,
+                                    "-XX:+UseG1GC",
+                                    "#10B981",
+                                    "Never",
+                                    0.0
+                                );
+                                launcherService.getData().installations.add(0, newInst);
+                                launcherService.getData().selectedInstallationId = newInst.id;
+                                launcherService.save();
+
+                                try { Files.deleteIfExists(mrpackFile); } catch (IOException ignored) {}
+
+                                emitEvent("installation-created", Map.of("installation", newInst));
+                                emitEvent("download-completed", Map.of(
+                                    "title", meta.name,
+                                    "fileName", mf.fileName,
+                                    "kind", "modpack",
+                                    "isModpackInstance", true,
+                                    "installationId", newInst.id,
+                                    "category", "Modpack",
+                                    "sha1", mf.sha1,
+                                    "versionNumber", mf.versionNumber,
+                                    "sizeBytes", mf.sizeBytes
+                                ));
+                            } catch (Exception ex) {
+                                context.getLogManager().warn("Modpack", "Failed installing .mrpack instance: " + ex.getMessage());
+                                emitEvent("download-failed", Map.of("id", dlId, "title", mf.fileName, "error", String.valueOf(ex.getMessage())));
+                            }
+                        },
+                        err -> emitEvent("download-failed", Map.of("id", dlId, "title", mf.fileName, "error", err))
+                    );
+                    return;
+                }
+
+                if (targetInst == null) {
+                    emitEvent("download-failed", Map.of("id", dlId, "title", mf.fileName, "error", "Expected a .mrpack modpack file or an active installation profile."));
+                    return;
+                }
                 Path gameDir = Path.of(targetInst.gameDir).toAbsolutePath().normalize();
                 Path destFolder = MojangAndModrinthClient.resolveContentFolder(gameDir, safeKind);
                 Files.createDirectories(destFolder);
                 Path targetFile = FileUtils.resolveSafe(destFolder, mf.fileName);
-                String hashAlg = (mf.sha512 != null && !mf.sha512.isBlank()) ? "SHA-512" : "SHA-1";
-                String expectedHash = (mf.sha512 != null && !mf.sha512.isBlank()) ? mf.sha512 : mf.sha1;
 
-                String dlId = "mr-" + mf.versionId + "-" + System.currentTimeMillis();
                 launcherService.getDownloadManager().enqueue(
                     new RealDownloadManager.DownloadSpec(
                         dlId,
@@ -475,31 +586,11 @@ public final class KomaWebBridge {
                         hashAlg,
                         expectedHash
                     ),
-                    () -> {
-                        if ("modpack".equalsIgnoreCase(safeKind) && mf.fileName.toLowerCase().endsWith(".mrpack")) {
-                            try {
-                                launcherService.getApiClient().installMrpack(
-                                    targetFile,
-                                    gameDir,
-                                    launcherService.getDownloadManager(),
-                                    (msg, pct) -> emitEvent("download-updated", Map.of(
-                                        "id", dlId + "-extract", "title", msg, "category", "Modpack",
-                                        "source", "Modrinth .mrpack", "progress", pct,
-                                        "status", pct >= 100 ? "Completed" : "Downloading",
-                                        "sizeMb", 0.0, "downloadedMb", 0.0, "speedMbps", 0.0, "sha1", mf.sha1
-                                    )),
-                                    new AtomicBoolean(false)
-                                );
-                            } catch (Exception ex) {
-                                context.getLogManager().warn("Modpack", "Failed extracting .mrpack: " + ex.getMessage());
-                            }
-                        }
-                        emitEvent("download-completed", Map.of(
-                            "title", mf.fileName, "fileName", mf.fileName, "kind", safeKind,
-                            "installationId", targetInst.id, "category", mapCategory(safeKind),
-                            "sha1", mf.sha1, "versionNumber", mf.versionNumber, "sizeBytes", mf.sizeBytes
-                        ));
-                    },
+                    () -> emitEvent("download-completed", Map.of(
+                        "title", mf.fileName, "fileName", mf.fileName, "kind", safeKind,
+                        "installationId", targetInst.id, "category", mapCategory(safeKind),
+                        "sha1", mf.sha1, "versionNumber", mf.versionNumber, "sizeBytes", mf.sizeBytes
+                    )),
                     err -> emitEvent("download-failed", Map.of("id", dlId, "title", mf.fileName, "error", err))
                 );
             } catch (Exception ex) {
@@ -843,6 +934,315 @@ public final class KomaWebBridge {
             context.getLogManager().warn("WebBridge", "Failed to save cosmetic profile: " + e.getMessage());
             return false;
         }
+    }
+
+    // --- Local Once-Only Cosmetic Asset Cache (koma-cosmetics/assets) ---
+
+    private static final long MAX_COSMETIC_ASSET_BYTES = 8L * 1024L * 1024L;
+
+    private Path getCosmeticAssetsDirectory() throws IOException {
+        Path dir = context.getAppPaths().getDataRoot()
+            .resolve("koma-cosmetics")
+            .resolve("assets")
+            .toAbsolutePath()
+            .normalize();
+        Files.createDirectories(dir);
+        return dir;
+    }
+
+    private String sanitizeAssetId(String raw) {
+        if (raw == null) return "";
+        String cleaned = raw.trim().replaceAll("[^a-zA-Z0-9_-]", "_");
+        if (cleaned.length() > 96) cleaned = cleaned.substring(0, 96);
+        return cleaned;
+    }
+
+    private String sanitizeAssetExt(String rawExt, String url) {
+        String candidate = rawExt == null ? "" : rawExt.trim().toLowerCase().replace(".", "");
+        if (candidate.isEmpty() && url != null) {
+            String path = url;
+            int qIdx = path.indexOf('?');
+            if (qIdx >= 0) path = path.substring(0, qIdx);
+            int dotIdx = path.lastIndexOf('.');
+            if (dotIdx >= 0 && dotIdx < path.length() - 1) {
+                candidate = path.substring(dotIdx + 1).toLowerCase();
+            }
+        }
+        return switch (candidate) {
+            case "webp", "png", "jpg", "jpeg", "glb", "gltf", "json" -> candidate;
+            default -> "png";
+        };
+    }
+
+    private String mimeForAssetExt(String ext) {
+        return switch (ext == null ? "" : ext.toLowerCase()) {
+            case "webp" -> "image/webp";
+            case "png" -> "image/png";
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "glb" -> "model/gltf-binary";
+            case "gltf" -> "model/gltf+json";
+            case "json" -> "application/json";
+            default -> "application/octet-stream";
+        };
+    }
+
+    private boolean isAllowedCosmeticAssetUrl(String url) {
+        if (url == null || url.isBlank()) return false;
+        try {
+            java.net.URI uri = java.net.URI.create(url.trim());
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+            if (host.isEmpty()) return false;
+            if ("http".equals(scheme)) {
+                return "localhost".equals(host) || "127.0.0.1".equals(host);
+            }
+            if (!"https".equals(scheme)) return false;
+            return host.equals("mahdyuugglandy.github.io")
+                || host.endsWith(".github.io")
+                || host.endsWith(".githubusercontent.com")
+                || host.endsWith(".appwrite.run")
+                || host.endsWith(".appwrite.io");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private Path resolveSafeAssetFile(Path assetsDir, String fileName) {
+        Path resolved = assetsDir.resolve(fileName).toAbsolutePath().normalize();
+        if (!resolved.startsWith(assetsDir)) return null;
+        return resolved;
+    }
+
+    private Map<String, Map<String, Object>> readCosmeticAssetManifest(Path assetsDir) {
+        Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+        Path manifestFile = assetsDir.resolve("manifest.json");
+        if (!Files.isRegularFile(manifestFile)) return out;
+        try {
+            String raw = Files.readString(manifestFile);
+            JsonNode root = JsonUtils.mapper().readTree(raw);
+            if (root != null && root.isObject()) {
+                var fields = root.fields();
+                while (fields.hasNext()) {
+                    var entry = fields.next();
+                    String pid = sanitizeAssetId(entry.getKey());
+                    JsonNode val = entry.getValue();
+                    if (pid.isEmpty() || val == null || !val.isObject()) continue;
+                    Map<String, Object> meta = new LinkedHashMap<>();
+                    meta.put("productId", pid);
+                    meta.put("fileName", val.path("fileName").asText(""));
+                    meta.put("ext", val.path("ext").asText("png"));
+                    meta.put("sourceUrl", val.path("sourceUrl").asText(""));
+                    meta.put("sizeBytes", val.path("sizeBytes").asLong(0L));
+                    meta.put("updatedAt", val.path("updatedAt").asText(""));
+                    out.put(pid, meta);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private void writeCosmeticAssetManifest(Path assetsDir, Map<String, Map<String, Object>> manifest) throws IOException {
+        Path target = assetsDir.resolve("manifest.json");
+        Path tmp = assetsDir.resolve("manifest.json.tmp");
+        Files.writeString(tmp, JsonUtils.toJson(manifest));
+        try {
+            Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException atomicFallback) {
+            Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    public String listCachedCosmeticAssets() {
+        try {
+            Path assetsDir = getCosmeticAssetsDirectory();
+            Map<String, Map<String, Object>> manifest = readCosmeticAssetManifest(assetsDir);
+            Map<String, Map<String, Object>> existing = new LinkedHashMap<>();
+            for (var entry : manifest.entrySet()) {
+                String fileName = String.valueOf(entry.getValue().getOrDefault("fileName", ""));
+                Path file = fileName.isEmpty() ? null : resolveSafeAssetFile(assetsDir, fileName);
+                if (file != null && Files.isRegularFile(file)) {
+                    existing.put(entry.getKey(), entry.getValue());
+                }
+            }
+            return JsonUtils.toJson(existing);
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    public String readCachedCosmeticAsset(String productId) {
+        String safeId = sanitizeAssetId(productId);
+        if (safeId.isEmpty()) return "";
+        try {
+            Path assetsDir = getCosmeticAssetsDirectory();
+            Map<String, Map<String, Object>> manifest = readCosmeticAssetManifest(assetsDir);
+            Map<String, Object> meta = manifest.get(safeId);
+            if (meta == null) return "";
+            String fileName = String.valueOf(meta.getOrDefault("fileName", ""));
+            String ext = String.valueOf(meta.getOrDefault("ext", "png"));
+            Path file = resolveSafeAssetFile(assetsDir, fileName);
+            if (file == null || !Files.isRegularFile(file)) return "";
+            long size = Files.size(file);
+            if (size <= 0 || size > MAX_COSMETIC_ASSET_BYTES) return "";
+            byte[] bytes = Files.readAllBytes(file);
+            String b64 = java.util.Base64.getEncoder().encodeToString(bytes);
+            return "data:" + mimeForAssetExt(ext) + ";base64," + b64;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * Synchronizes local cosmetic asset files against the player's current owned inventory:
+     * - Downloads each owned asset ONCE (skips if already present locally with matching sourceUrl).
+     * - Deletes any previously cached asset file whose productId is no longer owned.
+     */
+    public String syncCosmeticInventoryCache(String itemsJson) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        int downloaded = 0;
+        int skipped = 0;
+        int removed = 0;
+        int failed = 0;
+
+        try {
+            Path assetsDir = getCosmeticAssetsDirectory();
+            Map<String, Map<String, Object>> manifest = readCosmeticAssetManifest(assetsDir);
+            java.util.Set<String> keepIds = new java.util.HashSet<>();
+
+            JsonNode listNode = JsonUtils.mapper().readTree(itemsJson == null || itemsJson.isBlank() ? "[]" : itemsJson);
+            java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(10))
+                .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+                .build();
+
+            if (listNode != null && listNode.isArray()) {
+                for (JsonNode item : listNode) {
+                    String safeId = sanitizeAssetId(item.path("productId").asText(""));
+                    if (safeId.isEmpty()) continue;
+                    keepIds.add(safeId);
+
+                    String url = item.path("url").asText("").trim();
+                    if (url.isEmpty()) continue;
+
+                    String ext = sanitizeAssetExt(item.path("ext").asText(""), url);
+                    String fileName = safeId + "." + ext;
+                    Path target = resolveSafeAssetFile(assetsDir, fileName);
+                    if (target == null) {
+                        failed++;
+                        continue;
+                    }
+
+                    Map<String, Object> prev = manifest.get(safeId);
+                    boolean alreadyCached = prev != null
+                        && url.equals(String.valueOf(prev.getOrDefault("sourceUrl", "")))
+                        && fileName.equals(String.valueOf(prev.getOrDefault("fileName", "")))
+                        && Files.isRegularFile(target)
+                        && Files.size(target) > 0;
+                    if (alreadyCached) {
+                        skipped++;
+                        continue;
+                    }
+
+                    if (!isAllowedCosmeticAssetUrl(url)) {
+                        failed++;
+                        continue;
+                    }
+
+                    try {
+                        java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
+                            .uri(java.net.URI.create(url))
+                            .timeout(java.time.Duration.ofSeconds(20))
+                            .header("User-Agent", "KOMA-Launcher/1.0")
+                            .GET()
+                            .build();
+                        java.net.http.HttpResponse<byte[]> resp = http.send(req, java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+                        byte[] body = resp.body();
+                        if (resp.statusCode() < 200 || resp.statusCode() >= 300 || body == null || body.length == 0 || body.length > MAX_COSMETIC_ASSET_BYTES) {
+                            failed++;
+                            continue;
+                        }
+                        // Remove old file if extension changed
+                        if (prev != null) {
+                            String oldFileName = String.valueOf(prev.getOrDefault("fileName", ""));
+                            if (!oldFileName.isEmpty() && !oldFileName.equals(fileName)) {
+                                Path oldPath = resolveSafeAssetFile(assetsDir, oldFileName);
+                                if (oldPath != null) Files.deleteIfExists(oldPath);
+                            }
+                        }
+                        Path tmp = resolveSafeAssetFile(assetsDir, fileName + ".tmp");
+                        if (tmp == null) {
+                            failed++;
+                            continue;
+                        }
+                        Files.write(tmp, body);
+                        try {
+                            Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                        } catch (IOException atomicFallback) {
+                            Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        }
+
+                        Map<String, Object> meta = new LinkedHashMap<>();
+                        meta.put("productId", safeId);
+                        meta.put("fileName", fileName);
+                        meta.put("ext", ext);
+                        meta.put("sourceUrl", url);
+                        meta.put("sizeBytes", (long) body.length);
+                        meta.put("updatedAt", java.time.Instant.now().toString());
+                        manifest.put(safeId, meta);
+                        downloaded++;
+                    } catch (Exception dlErr) {
+                        failed++;
+                        context.getLogManager().warn("WebBridge", "Failed to cache cosmetic " + safeId + ": " + dlErr.getMessage());
+                    }
+                }
+            }
+
+            // Delete any cached asset whose productId was removed from inventory
+            java.util.List<String> toRemove = new java.util.ArrayList<>();
+            for (var entry : manifest.entrySet()) {
+                if (!keepIds.contains(entry.getKey())) {
+                    String oldFileName = String.valueOf(entry.getValue().getOrDefault("fileName", ""));
+                    Path oldPath = oldFileName.isEmpty() ? null : resolveSafeAssetFile(assetsDir, oldFileName);
+                    if (oldPath != null && Files.deleteIfExists(oldPath)) {
+                        removed++;
+                    }
+                    toRemove.add(entry.getKey());
+                }
+            }
+            for (String id : toRemove) manifest.remove(id);
+
+            // Also prune any orphan files not referenced by manifest.json
+            java.util.Set<String> validFiles = new java.util.HashSet<>();
+            validFiles.add("manifest.json");
+            for (var entry : manifest.values()) {
+                validFiles.add(String.valueOf(entry.getOrDefault("fileName", "")));
+            }
+            try (var stream = Files.list(assetsDir)) {
+                for (Path p : stream.toList()) {
+                    if (Files.isRegularFile(p) && !validFiles.contains(p.getFileName().toString())) {
+                        if (Files.deleteIfExists(p)) removed++;
+                    }
+                }
+            }
+
+            writeCosmeticAssetManifest(assetsDir, manifest);
+            result.put("ok", true);
+            result.put("dir", assetsDir.toString());
+            result.put("downloaded", downloaded);
+            result.put("skipped", skipped);
+            result.put("removed", removed);
+            result.put("failed", failed);
+            result.put("assets", manifest);
+        } catch (Exception e) {
+            result.put("ok", false);
+            result.put("error", e.getMessage() != null ? e.getMessage() : "Cache sync failed");
+            result.put("downloaded", downloaded);
+            result.put("skipped", skipped);
+            result.put("removed", removed);
+            result.put("failed", failed);
+        }
+        return JsonUtils.toJson(result);
     }
 
     private String sanitizeUuidFileName(String uuid) {

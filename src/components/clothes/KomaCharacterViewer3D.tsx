@@ -19,6 +19,7 @@ import type {
   SkinEntry,
 } from '../../types/launcher';
 import { findCosmeticById } from '../../data/cosmeticsCatalog';
+import { readDesktopCosmeticAsset } from '../../services/desktopBridge';
 import {
   buildProceduralCapeCanvas,
   extractPixelBuffer,
@@ -233,11 +234,32 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
     };
   }, [skin]);
 
-  // Resolve cape canvas (custom PNG or procedural)
+  // Resolve cape canvas (local disk cache -> custom URL -> procedural)
   const [capeCanvas, setCapeCanvas] = useState<HTMLCanvasElement | null>(null);
   useEffect(() => {
     let alive = true;
-    const customUrl = previewCapeDataUrl || profile.capeTextureDataUrl;
+    const cachedDiskCape = profile.capeId ? readDesktopCosmeticAsset(profile.capeId) : null;
+    const customUrl =
+      previewCapeDataUrl ||
+      cachedDiskCape ||
+      profile.capeTextureDataUrl ||
+      activeCapeItem?.textureDataUrl ||
+      (activeCapeItem?.category === 'capes' ? activeCapeItem.modelUrl : undefined);
+    const renderFallbackCape = () => {
+      if (activeCapeItem || profile.capeId) {
+        setCapeCanvas(
+          buildProceduralCapeCanvas(
+            profile.capeColor || activeCapeItem?.primaryColor || '#7C3AED',
+            activeCapeItem?.secondaryColor || '#0A2540',
+            activeCapeItem?.accentColor || '#A855F7',
+            activeCapeItem?.animated,
+            0
+          )
+        );
+      } else {
+        setCapeCanvas(null);
+      }
+    };
     if (customUrl) {
       loadImageAsync(customUrl)
         .then((img) => {
@@ -253,28 +275,18 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
           setCapeCanvas(c);
         })
         .catch(() => {
-          if (alive) setCapeCanvas(null);
+          if (!alive) return;
+          renderFallbackCape();
         });
       return () => {
         alive = false;
       };
     }
-    if (activeCapeItem) {
-      const c = buildProceduralCapeCanvas(
-        profile.capeColor || activeCapeItem.primaryColor,
-        activeCapeItem.secondaryColor,
-        activeCapeItem.accentColor,
-        activeCapeItem.animated,
-        0
-      );
-      setCapeCanvas(c);
-    } else {
-      setCapeCanvas(null);
-    }
+    renderFallbackCape();
     return () => {
       alive = false;
     };
-  }, [activeCapeItem, profile.capeColor, profile.capeTextureDataUrl, previewCapeDataUrl]);
+  }, [activeCapeItem, profile.capeId, profile.capeColor, profile.capeTextureDataUrl, previewCapeDataUrl]);
 
   // =========================================================================
   // THREE.JS WEBGL ENGINE

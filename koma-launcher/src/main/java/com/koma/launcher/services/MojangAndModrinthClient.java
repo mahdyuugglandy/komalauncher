@@ -270,6 +270,57 @@ public final class MojangAndModrinthClient {
         return out;
     }
 
+    public static final class MrpackMetadata {
+        public String name = "Modpack";
+        public String versionId = "";
+        public String summary = "";
+        public String minecraftVersion = "1.21.4";
+        public String loader = "Vanilla";
+        public String loaderVersion = "Official";
+    }
+
+    /**
+     * Reads modrinth.index.json inside a .mrpack archive safely to determine
+     * the modpack's exact name, Minecraft version, and mod loader.
+     */
+    public MrpackMetadata readMrpackMetadata(Path mrpackFile) throws IOException {
+        MrpackMetadata meta = new MrpackMetadata();
+        Path tempDir = Files.createTempDirectory("koma-mrpack-meta-");
+        try {
+            FileUtils.safeExtractZip(mrpackFile, tempDir, null, null);
+            Path indexPath = tempDir.resolve("modrinth.index.json");
+            if (!Files.isRegularFile(indexPath)) {
+                throw new IOException("Invalid .mrpack archive: missing modrinth.index.json");
+            }
+            JsonNode index = JsonUtils.mapper().readTree(Files.readString(indexPath));
+            String n = index.path("name").asText("").trim();
+            if (!n.isEmpty()) meta.name = n;
+            meta.versionId = index.path("versionId").asText("").trim();
+            meta.summary = index.path("summary").asText("").trim();
+
+            JsonNode deps = index.path("dependencies");
+            if (deps.hasNonNull("minecraft")) {
+                meta.minecraftVersion = deps.path("minecraft").asText(meta.minecraftVersion).trim();
+            }
+            if (deps.hasNonNull("fabric-loader")) {
+                meta.loader = "Fabric";
+                meta.loaderVersion = deps.path("fabric-loader").asText("Latest").trim();
+            } else if (deps.hasNonNull("quilt-loader")) {
+                meta.loader = "Quilt";
+                meta.loaderVersion = deps.path("quilt-loader").asText("Latest").trim();
+            } else if (deps.hasNonNull("neoforge")) {
+                meta.loader = "NeoForge";
+                meta.loaderVersion = deps.path("neoforge").asText("Latest").trim();
+            } else if (deps.hasNonNull("forge")) {
+                meta.loader = "Forge";
+                meta.loaderVersion = deps.path("forge").asText("Latest").trim();
+            }
+            return meta;
+        } finally {
+            FileUtils.deleteRecursively(tempDir);
+        }
+    }
+
     /**
      * Extracts and installs a Modrinth .mrpack modpack into an instance directory:
      * verifies every listed file via SHA-512/SHA-1 and extracts overrides safely.

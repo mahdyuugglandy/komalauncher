@@ -60,20 +60,22 @@ export function InstallationsView() {
   }, [versions, versionTypeFilter]);
 
   const openCreate = () => {
-    const topVersion = versions[0];
-    const isCustom = Boolean(topVersion?.custom || topVersion?.type === 'custom');
+    const latestRelease =
+      versions.find((v) => v.type === 'release' && !v.custom) ||
+      versions.find((v) => !v.custom && v.type !== 'custom') ||
+      versions[0];
+    const defaultMc = latestRelease?.id || '1.21.4';
+    const instSlug = `inst-${Date.now().toString().slice(-5)}`;
     setVersionTypeFilter('all');
     setForm({
-      name: isCustom ? KOMA_CLIENT_VERSION_ID : '',
-      description: isCustom
-        ? 'کلاینت اختصاصی KOMA — Forge 1.8.9 (11.15.1.2318-1.8.9) با پوشه مود اختصاصی'
-        : '',
-      minecraftVersion: isCustom ? KOMA_CLIENT_VERSION_ID : topVersion?.id || '1.21.4',
-      loader: isCustom ? 'Forge' : 'Vanilla',
-      loaderVersion: isCustom ? KOMA_CLIENT_FORGE_VERSION : 'Official',
+      name: '',
+      description: '',
+      minecraftVersion: defaultMc,
+      loader: 'Vanilla',
+      loaderVersion: 'Official',
       gameDir: settings.defaultMcDir
-        ? `${settings.defaultMcDir}\\instances\\${isCustom ? 'koma-client-1.8.9' : `inst-${Date.now().toString().slice(-4)}`}`
-        : '',
+        ? `${settings.defaultMcDir}\\instances\\${instSlug}`
+        : `instances/${instSlug}`,
       javaId: javaRuntimes[0]?.id || '',
       minRamMb: settings.defaultMinRamMb,
       maxRamMb: settings.defaultRamMb,
@@ -350,9 +352,25 @@ export function InstallationsView() {
                         loader: 'Forge',
                         loaderVersion: KOMA_CLIENT_FORGE_VERSION,
                         name: form.name.trim() ? form.name : KOMA_CLIENT_VERSION_ID,
+                        gameDir:
+                          editing === 'new' && settings.defaultMcDir
+                            ? `${settings.defaultMcDir}\\instances\\koma-client-1.8.9`
+                            : form.gameDir,
                       });
                     } else {
-                      setForm({ ...form, minecraftVersion: nextVal });
+                      const nextDir =
+                        editing === 'new' && form.gameDir.toLowerCase().endsWith('koma-client-1.8.9')
+                          ? settings.defaultMcDir
+                            ? `${settings.defaultMcDir}\\instances\\inst-${Date.now().toString().slice(-5)}`
+                            : `instances/inst-${Date.now().toString().slice(-5)}`
+                          : form.gameDir;
+                      setForm({
+                        ...form,
+                        minecraftVersion: nextVal,
+                        loader: form.minecraftVersion === KOMA_CLIENT_VERSION_ID ? 'Vanilla' : form.loader,
+                        loaderVersion: form.minecraftVersion === KOMA_CLIENT_VERSION_ID ? 'Official' : form.loaderVersion,
+                        gameDir: nextDir,
+                      });
                     }
                   }}
                   className="w-full px-3 py-2 rounded-lg bg-black/5 dark:bg-[#0B0B12] border border-black/10 dark:border-white/10 text-slate-900 dark:text-white font-mono"
