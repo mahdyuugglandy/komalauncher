@@ -231,12 +231,12 @@ export function JavaManagerView() {
             Java Manager
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Manage Java 8, 17, and 21 runtimes. Recommended: Java 8 (≤1.16.5), Java 17 (1.17–1.20.4), Java 21 (1.20.5+).
+            Manage Java 8, 17, 21, and 25 runtimes. Recommended: Java 8 (≤1.16.5), Java 17 (1.17–1.20.4), Java 21 (1.20.5+), Java 25 (26.x+).
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {[8, 17, 21].map((major) => (
+        <div className="flex flex-wrap items-center gap-2">
+          {[8, 17, 21, 25].map((major) => (
             <button
               key={major}
               type="button"
@@ -294,7 +294,7 @@ export function JavaManagerView() {
             No Java runtimes registered
           </p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Download Eclipse Temurin 8, 17, or 21 above, register a custom path, or run inside the Windows desktop app to auto-detect local JDK/JRE installs.
+            Download Eclipse Temurin 8, 17, 21, or 25 above, register a custom path, or run inside the Windows desktop app to auto-detect local JDK/JRE installs.
           </p>
         </div>
       ) : (

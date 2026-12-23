@@ -1154,6 +1154,40 @@ public final class KomaWebBridge {
         }
     }
 
+    private Path ensurePngForWebp(Path assetsDir, String safeId, Path webpFile) {
+        if (webpFile == null || !Files.isRegularFile(webpFile)) return null;
+        Path pngFile = resolveSafeAssetFile(assetsDir, safeId + ".png");
+        if (pngFile == null) return null;
+        try {
+            if (Files.isRegularFile(pngFile)
+                && Files.size(pngFile) > 0
+                && Files.getLastModifiedTime(pngFile).compareTo(Files.getLastModifiedTime(webpFile)) >= 0) {
+                return pngFile;
+            }
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(webpFile.toFile());
+            if (img == null) {
+                context.getLogManager().warn("WebBridge", "No ImageIO WebP decoder returned an image for " + webpFile.getFileName());
+                return null;
+            }
+            Path tmpPng = resolveSafeAssetFile(assetsDir, safeId + ".png.tmp");
+            if (tmpPng == null) return null;
+            boolean written = javax.imageio.ImageIO.write(img, "png", tmpPng.toFile());
+            if (!written || !Files.isRegularFile(tmpPng) || Files.size(tmpPng) == 0) {
+                Files.deleteIfExists(tmpPng);
+                return null;
+            }
+            try {
+                Files.move(tmpPng, pngFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException atomicFallback) {
+                Files.move(tmpPng, pngFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            return pngFile;
+        } catch (Throwable err) {
+            context.getLogManager().warn("WebBridge", "Failed to convert WebP to PNG for " + safeId + ": " + err.getMessage());
+            return null;
+        }
+    }
+
     public String readCachedCosmeticAsset(String productId) {
         String safeId = sanitizeAssetId(productId);
         if (safeId.isEmpty()) return "";
@@ -1166,6 +1200,14 @@ public final class KomaWebBridge {
             String ext = String.valueOf(meta.getOrDefault("ext", "png"));
             Path file = resolveSafeAssetFile(assetsDir, fileName);
             if (file == null || !Files.isRegularFile(file)) return "";
+            // JavaFX WebView cannot decode image/webp data URLs; serve a cached decoded PNG companion instead.
+            if ("webp".equalsIgnoreCase(ext)) {
+                Path convertedPng = ensurePngForWebp(assetsDir, safeId, file);
+                if (convertedPng != null && Files.isRegularFile(convertedPng)) {
+                    file = convertedPng;
+                    ext = "png";
+                }
+            }
             long size = Files.size(file);
             if (size <= 0 || size > MAX_COSMETIC_ASSET_BYTES) return "";
             byte[] bytes = Files.readAllBytes(file);
@@ -1223,6 +1265,9 @@ public final class KomaWebBridge {
                         && Files.isRegularFile(target)
                         && Files.size(target) > 0;
                     if (alreadyCached) {
+                        if ("webp".equalsIgnoreCase(ext)) {
+                            ensurePngForWebp(assetsDir, safeId, target);
+                        }
                         skipped++;
                         continue;
                     }
@@ -1265,6 +1310,10 @@ public final class KomaWebBridge {
                             Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                         }
 
+                        if ("webp".equalsIgnoreCase(ext)) {
+                            ensurePngForWebp(assetsDir, safeId, target);
+                        }
+
                         Map<String, Object> meta = new LinkedHashMap<>();
                         meta.put("productId", safeId);
                         meta.put("fileName", fileName);
@@ -1290,16 +1339,24 @@ public final class KomaWebBridge {
                     if (oldPath != null && Files.deleteIfExists(oldPath)) {
                         removed++;
                     }
+                    Path oldCompanionPng = resolveSafeAssetFile(assetsDir, entry.getKey() + ".png");
+                    if (oldCompanionPng != null && !oldCompanionPng.equals(oldPath)) {
+                        Files.deleteIfExists(oldCompanionPng);
+                    }
                     toRemove.add(entry.getKey());
                 }
             }
             for (String id : toRemove) manifest.remove(id);
 
-            // Also prune any orphan files not referenced by manifest.json
+            // Also prune any orphan files not referenced by manifest.json (keep companion .png for .webp assets)
             java.util.Set<String> validFiles = new java.util.HashSet<>();
             validFiles.add("manifest.json");
             for (var entry : manifest.values()) {
                 validFiles.add(String.valueOf(entry.getOrDefault("fileName", "")));
+                String entryExt = String.valueOf(entry.getOrDefault("ext", ""));
+                if ("webp".equalsIgnoreCase(entryExt)) {
+                    validFiles.add(entry.getKey() + ".png");
+                }
             }
             try (var stream = Files.list(assetsDir)) {
                 for (Path p : stream.toList()) {
@@ -1385,7 +1442,7 @@ public final class KomaWebBridge {
         }
         LauncherData.JavaRuntime java = launcherService.getJavaFor(target);
         if (java == null) {
-            emitEvent("launch-failed", Map.of("reason", "No Java runtime found. Install Java 8, 17, or 21 in Java Manager."));
+            emitEvent("launch-failed", Map.of("reason", "No Java runtime found. Install Java 8, 17, 21, or 25 in Java Manager."));
             return "";
         }
         LauncherData.AccountProfile acc = launcherService.getActiveAccount();
@@ -1399,6 +1456,7 @@ public final class KomaWebBridge {
         launcherService.getProcessRunner().launchAsync(
             target,
             java,
+            launcherService.getData().javaRuntimes,
             acc,
             accessToken,
             settings,

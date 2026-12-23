@@ -5,6 +5,7 @@ import {
   getSoftwareCosmeticBoxes,
   resolveSoftwareColor,
 } from './proceduralCosmetics';
+import { normalizeMcJsonTexSlot, type MinecraftJsonModel } from '../../utils/mcJsonModel';
 
 const PX = 0.1; // 1 Minecraft pixel = 0.1 world units (character height = 3.2 units)
 
@@ -235,6 +236,7 @@ export interface SoftwareRenderParams {
   skinModel: 'Classic' | 'Slim';
   showOverlay: boolean;
   equippedList: Array<{ item: CosmeticItem; eq: EquippedCosmetic }>;
+  mcJsonModels?: Map<string, MinecraftJsonModel>;
   yaw: number;
   pitch: number;
   distance: number;
@@ -787,12 +789,11 @@ export function renderSoftwareZBufferFrame(
     );
   }
 
-  // 4. Procedural 3D Voxel Cosmetics
+  // 4. Procedural & custom_mcjson 3D Voxel Cosmetics
   const degToRad = Math.PI / 180;
   for (let ei = 0; ei < params.equippedList.length; ei++) {
     const { item, eq } = params.equippedList[ei];
     if (item.category === 'capes' || item.geometryKey === 'custom_glb') continue;
-    const boxes = getSoftwareCosmeticBoxes(item.geometryKey);
     const att = eq.attachment || item.attachment;
     const anchor = ATTACHMENT_ANCHORS[att];
     const t = eq.transform;
@@ -810,6 +811,145 @@ export function renderSoftwareZBufferFrame(
       secondary: eq.secondaryColor || item.secondaryColor,
       accent: eq.accentColor || item.accentColor,
     };
+
+    const isMcJson =
+      item.geometryKey === 'custom_mcjson' ||
+      item.modelFormat === 'mcjson' ||
+      Boolean(params.mcJsonModels?.has(item.id));
+    const mcModel = isMcJson ? params.mcJsonModels?.get(item.id) : undefined;
+    if (isMcJson) {
+      if (!mcModel || !Array.isArray(mcModel.elements) || mcModel.elements.length === 0) continue;
+      // Compute bounding box of model elements (normalized 16-unit MC space) so scaling matches WebGL viewer
+      let bMinX = Infinity, bMinY = Infinity, bMinZ = Infinity;
+      let bMaxX = -Infinity, bMaxY = -Infinity, bMaxZ = -Infinity;
+      for (let i = 0; i < mcModel.elements.length; i++) {
+        const el = mcModel.elements[i];
+        if (!Array.isArray(el.from) || !Array.isArray(el.to)) continue;
+        const mnX = Math.min(el.from[0], el.to[0]) / 16 - 0.5;
+        const mxX = Math.max(el.from[0], el.to[0]) / 16 - 0.5;
+        const mnY = Math.min(el.from[1], el.to[1]) / 16 - 0.5;
+        const mxY = Math.max(el.from[1], el.to[1]) / 16 - 0.5;
+        const mnZ = Math.min(el.from[2], el.to[2]) / 16 - 0.5;
+        const mxZ = Math.max(el.from[2], el.to[2]) / 16 - 0.5;
+        if (mnX < bMinX) bMinX = mnX;
+        if (mxX > bMaxX) bMaxX = mxX;
+        if (mnY < bMinY) bMinY = mnY;
+        if (mxY > bMaxY) bMaxY = mxY;
+        if (mnZ < bMinZ) bMinZ = mnZ;
+        if (mxZ > bMaxZ) bMaxZ = mxZ;
+      }
+      if (!Number.isFinite(bMinX)) continue;
+      const maxDim = Math.max(bMaxX - bMinX, bMaxY - bMinY, bMaxZ - bMinZ, 0.001);
+      const normScale = ((att === 'back' ? 1.85 : 0.95) / maxDim) * tScale;
+      const midX = (bMinX + bMaxX) * 0.5;
+      const midY = (bMinY + bMaxY) * 0.5;
+      const midZ = (bMinZ + bMaxZ) * 0.5;
+      const animBob = item.animated ? Math.sin(params.timeSec * 2.2) * 0.045 : 0;
+      const wingFlap = item.animated && att === 'back'
+        ? Math.sin(params.timeSec * 2.5) * (params.walking ? 0.16 : 0.08)
+        : 0;
+
+      for (let i = 0; i < mcModel.elements.length; i++) {
+        const el = mcModel.elements[i];
+        if (!Array.isArray(el.from) || !Array.isArray(el.to)) continue;
+        const mnX = Math.min(el.from[0], el.to[0]);
+        const mxX = Math.max(el.from[0], el.to[0]);
+        const mnY = Math.min(el.from[1], el.to[1]);
+        const mxY = Math.max(el.from[1], el.to[1]);
+        const mnZ = Math.min(el.from[2], el.to[2]);
+        const mxZ = Math.max(el.from[2], el.to[2]);
+
+        const sx = Math.max(0.012, ((mxX - mnX) / 16) * normScale);
+        const sy = Math.max(0.012, ((mxY - mnY) / 16) * normScale);
+        const sz = Math.max(0.012, ((mxZ - mnZ) / 16) * normScale);
+
+        let lx = ((mnX + mxX) / 32 - 0.5 - midX) * normScale;
+        let ly = ((mnY + mxY) / 32 - 0.5 - midY) * normScale;
+        let lz = ((mnZ + mxZ) / 32 - 0.5 - midZ) * normScale;
+
+        // Element-local MC rotation around el.rotation.origin
+        let elRx = 0, elRy = 0, elRz = 0;
+        if (el.rotation && Array.isArray(el.rotation.origin)) {
+          const ox = (el.rotation.origin[0] / 16 - 0.5 - midX) * normScale;
+          const oy = (el.rotation.origin[1] / 16 - 0.5 - midY) * normScale;
+          const oz = (el.rotation.origin[2] / 16 - 0.5 - midZ) * normScale;
+          const rad = (el.rotation.angle || 0) * degToRad;
+          const dx = lx - ox, dy = ly - oy, dz = lz - oz;
+          const c = Math.cos(rad), s = Math.sin(rad);
+          if (el.rotation.axis === 'x') {
+            elRx = rad;
+            ly = oy + dy * c - dz * s;
+            lz = oz + dy * s + dz * c;
+          } else if (el.rotation.axis === 'y') {
+            elRy = rad;
+            lx = ox + dx * c + dz * s;
+            lz = oz - dx * s + dz * c;
+          } else if (el.rotation.axis === 'z') {
+            elRz = rad;
+            lx = ox + dx * c - dy * s;
+            ly = oy + dx * s + dy * c;
+          }
+        }
+
+        // Subtle wing breathing flap for animated back cosmetics
+        if (wingFlap !== 0) {
+          const sideSign = lx >= 0 ? 1 : -1;
+          const yawAng = sideSign * wingFlap;
+          const cw = Math.cos(yawAng), sw = Math.sin(yawAng);
+          const nx = lx * cw + lz * sw;
+          lz = -lx * sw + lz * cw;
+          lx = nx;
+          elRy += yawAng;
+        }
+
+        // Determine dominant face texture slot
+        const faces = el.faces || {};
+        const firstFaceTex =
+          faces.south?.texture ||
+          faces.north?.texture ||
+          faces.east?.texture ||
+          faces.west?.texture ||
+          faces.up?.texture ||
+          faces.down?.texture;
+        const slot = normalizeMcJsonTexSlot(firstFaceTex);
+        const colHex =
+          slot === 'glow' || slot === 'lens'
+            ? colors.accent
+            : slot === 'metal'
+              ? '#94A3B8'
+              : slot === 'secondary'
+                ? colors.secondary
+                : colors.primary;
+        const isGlow = slot === 'glow';
+        const op = slot === 'lens' ? 0.62 : 1;
+
+        pushBox(
+          baseAx + lx,
+          baseAy + animBob + ly,
+          baseAz + lz,
+          sx,
+          sy,
+          sz,
+          elRx + trx,
+          elRy + try_,
+          elRz + trz,
+          isHead ? headPivot : null,
+          isHead ? headPitch : 0,
+          isHead ? headYaw : 0,
+          0,
+          colHex,
+          op,
+          isGlow,
+          null,
+          null,
+          null,
+          op < 0.98
+        );
+      }
+      continue;
+    }
+
+    const boxes = getSoftwareCosmeticBoxes(item.geometryKey);
 
     for (let bi = 0; bi < boxes.length; bi++) {
       const b = boxes[bi];

@@ -164,8 +164,14 @@ public final class LauncherService {
             || clean.startsWith("1.16") || clean.startsWith("b1.") || clean.startsWith("a1.")) {
             return 8;
         }
+        // Modern year-based Minecraft releases (26.x+) require Java 25 (class file 69.0)
+        java.util.regex.Matcher yearMatch = java.util.regex.Pattern.compile("^(\\d{2,})\\.").matcher(clean);
+        if (yearMatch.find()) {
+            int majorNum = Integer.parseInt(yearMatch.group(1));
+            if (majorNum >= 26) return 25;
+        }
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^1\\.(\\d+)(?:\\.(\\d+))?").matcher(clean);
-        if (!m.find()) return 21;
+        if (!m.find()) return 25;
         int minor = Integer.parseInt(m.group(1));
         int patch = m.group(2) != null ? Integer.parseInt(m.group(2)) : 0;
         if (minor > 20 || (minor == 20 && patch >= 5)) return 21;
@@ -179,7 +185,12 @@ public final class LauncherService {
             .filter(j -> j.major == desiredMajor)
             .map(j -> j.id)
             .findFirst()
-            .orElse(runtimes.get(0).id);
+            .orElseGet(() -> runtimes.stream()
+                .filter(j -> j.major > desiredMajor)
+                .sorted(java.util.Comparator.comparingInt(j -> j.major))
+                .map(j -> j.id)
+                .findFirst()
+                .orElse(runtimes.get(0).id));
     }
 
     public LauncherData getData() {
@@ -270,18 +281,29 @@ public final class LauncherService {
             data.javaRuntimes.addAll(JavaDetector.detectInstalledRuntimes(appPaths.getRuntimesDirectory()));
         }
         if (data.javaRuntimes.isEmpty()) return null;
-        String targetJavaId = inst != null ? inst.javaId : null;
-        if (targetJavaId != null && !targetJavaId.isBlank()) {
-            Optional<LauncherData.JavaRuntime> exact = data.javaRuntimes.stream()
-                .filter(j -> j.id.equals(targetJavaId))
-                .findFirst();
-            if (exact.isPresent()) return exact.get();
-        }
         int desiredMajor = recommendedJavaMajor(inst != null ? inst.minecraftVersion : "");
-        return data.javaRuntimes.stream()
+        String targetJavaId = inst != null ? inst.javaId : null;
+        LauncherData.JavaRuntime exactMatch = null;
+        if (targetJavaId != null && !targetJavaId.isBlank()) {
+            exactMatch = data.javaRuntimes.stream()
+                .filter(j -> j.id.equals(targetJavaId))
+                .findFirst()
+                .orElse(null);
+            // Only honor saved Java if it meets the minimum major version required by this Minecraft version
+            if (exactMatch != null && exactMatch.major >= desiredMajor) {
+                return exactMatch;
+            }
+        }
+        Optional<LauncherData.JavaRuntime> best = data.javaRuntimes.stream()
             .filter(j -> j.major == desiredMajor)
-            .findFirst()
-            .orElse(data.javaRuntimes.get(0));
+            .findFirst();
+        if (best.isPresent()) return best.get();
+        Optional<LauncherData.JavaRuntime> newer = data.javaRuntimes.stream()
+            .filter(j -> j.major > desiredMajor)
+            .sorted(java.util.Comparator.comparingInt(j -> j.major))
+            .findFirst();
+        if (newer.isPresent()) return newer.get();
+        return exactMatch != null ? exactMatch : data.javaRuntimes.get(0);
     }
 
     public String buildLaunchCommand(LauncherData.Installation inst) {

@@ -1,5 +1,6 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { LauncherProvider, useLauncher } from './context/LauncherContext';
+import { useLauncherI18n } from './i18n/useLauncherI18n';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 import { BackgroundDrawer } from './components/BackgroundDrawer';
@@ -24,6 +25,9 @@ import {
 
 function LauncherShell() {
   const { activeSection, resolvedBackgroundUrl, settings } = useLauncher();
+  const isFa = settings.language === 'fa';
+  const shellRef = useRef<HTMLDivElement>(null);
+  useLauncherI18n(isFa, shellRef);
   const [bootDone, setBootDone] = useState(false);
   const handleBootComplete = useCallback(() => setBootDone(true), []);
 
@@ -97,7 +101,10 @@ function LauncherShell() {
   };
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-[#09090D] text-slate-900 dark:text-slate-100 relative">
+    <div
+      ref={shellRef}
+      className="h-screen w-screen flex flex-col overflow-hidden bg-slate-100 dark:bg-[#09090D] text-slate-900 dark:text-slate-100 relative"
+    >
       {/* Lightweight GPU-friendly Ambient Background (no continuous full-screen blur filter) */}
       <img
         src={resolvedBackgroundUrl}

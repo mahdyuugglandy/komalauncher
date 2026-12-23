@@ -264,7 +264,7 @@ export async function searchModrinthProjects(
 export function recommendJavaForVersion(mcVersion: string): { major: number; label: string } {
   const clean = (mcVersion || '').trim().toLowerCase();
   if (
-    clean.includes('koma-client') && clean.includes('1.8.9') ||
+    (clean.includes('koma-client') && clean.includes('1.8.9')) ||
     clean.startsWith('a1.') ||
     clean.startsWith('b1.') ||
     clean.startsWith('c0.') ||
@@ -274,8 +274,12 @@ export function recommendJavaForVersion(mcVersion: string): { major: number; lab
   ) {
     return { major: 8, label: 'Java 8' };
   }
+  const yearMatch = clean.match(/^(\d{2,})\./);
+  if (yearMatch && Number(yearMatch[1]) >= 26) {
+    return { major: 25, label: 'Java 25' };
+  }
   const match = clean.match(/^1\.(\d+)(?:\.(\d+))?/);
-  if (!match) return { major: 21, label: 'Java 21 LTS' };
+  if (!match) return { major: 25, label: 'Java 25' };
   const minor = Number(match[1]);
   const patch = Number(match[2] || 0);
   if (minor > 20 || (minor === 20 && patch >= 5)) {

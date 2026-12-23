@@ -50,7 +50,7 @@ const BOX_FACE_ORDER: Array<'east' | 'west' | 'up' | 'down' | 'south' | 'north'>
   'north',
 ];
 
-function normalizeTexSlot(rawTex?: string): McJsonTextureSlot {
+export function normalizeMcJsonTexSlot(rawTex?: string): McJsonTextureSlot {
   if (!rawTex) return 'primary';
   const clean = rawTex.replace(/^#/, '').toLowerCase();
   if (clean.includes('lens') || clean.includes('glass')) return 'lens';
@@ -59,6 +59,8 @@ function normalizeTexSlot(rawTex?: string): McJsonTextureSlot {
   if (clean.includes('secondary')) return 'secondary';
   return 'primary';
 }
+
+const normalizeTexSlot = normalizeMcJsonTexSlot;
 
 function inferTexturesBaseUrl(modelUrl: string): string | null {
   const marker = '/assets/minecraft/models/';
@@ -97,14 +99,7 @@ function loadPixelTexture(url: string): Promise<THREE.Texture | null> {
   });
 }
 
-/**
- * Fetches a Minecraft Java Edition JSON 3D item/cosmetic model (or parses a data URL)
- * and constructs a crisp pixelated Three.js Group with arbitrary element bounds and pivot rotations.
- */
-export async function buildMcJsonModelGroup(
-  modelUrl: string,
-  options: McJsonTextureOptions = {}
-): Promise<THREE.Group> {
+export async function fetchParsedMcJsonModel(modelUrl: string): Promise<MinecraftJsonModel> {
   let model: MinecraftJsonModel;
   if (modelUrl.startsWith('data:')) {
     const commaIdx = modelUrl.indexOf(',');
@@ -122,6 +117,18 @@ export async function buildMcJsonModelGroup(
   if (!model || !Array.isArray(model.elements) || model.elements.length === 0) {
     throw new Error('Invalid Minecraft JSON model: missing elements');
   }
+  return model;
+}
+
+/**
+ * Fetches a Minecraft Java Edition JSON 3D item/cosmetic model (or parses a data URL)
+ * and constructs a crisp pixelated Three.js Group with arbitrary element bounds and pivot rotations.
+ */
+export async function buildMcJsonModelGroup(
+  modelUrl: string,
+  options: McJsonTextureOptions = {}
+): Promise<THREE.Group> {
+  const model = await fetchParsedMcJsonModel(modelUrl);
 
   const slotUrls: Partial<Record<McJsonTextureSlot, string>> = { ...(options.modelTextures || {}) };
   const baseTexturesUrl = options.texturesBaseUrl || inferTexturesBaseUrl(modelUrl);

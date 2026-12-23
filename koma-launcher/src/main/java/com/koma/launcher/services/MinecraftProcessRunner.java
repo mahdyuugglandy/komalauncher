@@ -88,6 +88,18 @@ public final class MinecraftProcessRunner {
         LauncherSettings settings,
         LaunchEvents events
     ) {
+        launchAsync(inst, javaRuntime, javaRuntime == null ? List.of() : List.of(javaRuntime), account, accessToken, settings, events);
+    }
+
+    public void launchAsync(
+        LauncherData.Installation inst,
+        LauncherData.JavaRuntime javaRuntime,
+        List<LauncherData.JavaRuntime> availableRuntimes,
+        LauncherData.AccountProfile account,
+        String accessToken,
+        LauncherSettings settings,
+        LaunchEvents events
+    ) {
         if (launching || isRunning()) {
             events.onFailed("A Minecraft session is already starting or running.");
             return;
@@ -149,6 +161,51 @@ public final class MinecraftProcessRunner {
                         events.onStage(stage, Math.min(95, pct));
                     }
                 );
+
+                // 3b. Verify exact Java major version required by version.json (prevents UnsupportedClassVersionError!)
+                int requiredMajor = plan.versionJson != null
+                    ? plan.versionJson.path("javaVersion").path("majorVersion").asInt(0)
+                    : 0;
+                if (requiredMajor > 0 && probe.major() < requiredMajor) {
+                    events.onStage("Checking installed Java runtimes for Java " + requiredMajor + "…", 95);
+                    List<LauncherData.JavaRuntime> candidates = new ArrayList<>();
+                    if (availableRuntimes != null) candidates.addAll(availableRuntimes);
+                    try {
+                        candidates.addAll(JavaDetector.detectInstalledRuntimes(appPaths.getRuntimesDirectory()));
+                    } catch (Exception ignored) {
+                    }
+                    LauncherData.JavaRuntime switched = null;
+                    JavaDetector.JavaProbeResult switchedProbe = null;
+                    for (LauncherData.JavaRuntime rt : candidates) {
+                        if (rt == null || rt.path == null || rt.path.isBlank()) continue;
+                        if (rt.major < requiredMajor) continue;
+                        Path candidateExe = Path.of(rt.path);
+                        if (!Files.isRegularFile(candidateExe)) continue;
+                        JavaDetector.JavaProbeResult cp = JavaDetector.probeRuntime(rt.path);
+                        if (cp.ok() && cp.major() >= requiredMajor) {
+                            if (switched == null || cp.major() < switchedProbe.major()) {
+                                switched = rt;
+                                switchedProbe = cp;
+                                if (cp.major() == requiredMajor) break;
+                            }
+                        }
+                    }
+                    if (switched != null && switchedProbe != null) {
+                        javaExe = Path.of(switched.path);
+                        probe = switchedProbe;
+                        inst.javaId = switched.id;
+                        logManager.info("Java", "Auto-switched Minecraft " + inst.minecraftVersion
+                            + " from older Java to Java " + probe.version() + " (" + switched.path + ")");
+                        events.onStage("Auto-switched to Java " + probe.version() + " (required: Java " + requiredMajor + ")", 96);
+                    } else {
+                        throw new IOException(
+                            "Minecraft " + inst.minecraftVersion + " requires Java " + requiredMajor
+                                + " (class file version " + (44 + requiredMajor) + ".0), but only Java "
+                                + probe.major() + " is selected/installed. Open Java Manager and download Java "
+                                + requiredMajor + "."
+                        );
+                    }
+                }
 
                 // 4. Resolve safe player identity
                 boolean isMicrosoft = "Microsoft".equalsIgnoreCase(account.type) && accessToken != null && !accessToken.isBlank();

@@ -35,7 +35,11 @@ import {
   renderSoftwareZBufferFrame,
   SoftwareZBuffer,
 } from './softwareRenderer3D';
-import { buildMcJsonModelGroup } from '../../utils/mcJsonModel';
+import {
+  buildMcJsonModelGroup,
+  fetchParsedMcJsonModel,
+  type MinecraftJsonModel,
+} from '../../utils/mcJsonModel';
 
 export type CameraPreset = 'front' | 'back' | 'left' | 'right' | 'reset';
 
@@ -216,6 +220,56 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
     }
     return out;
   }, [profile.equipped, profile.customAssets, previewAsset, previewTransform]);
+
+  // Parse custom_mcjson models once so BOTH WebGL and Software 3D can render all 700 store cosmetics
+  const [mcJsonModels, setMcJsonModels] = useState<Map<string, MinecraftJsonModel>>(() => new Map());
+  useEffect(() => {
+    let alive = true;
+    const pending = equippedList.filter(({ item }) => {
+      const isMcJson =
+        (item.geometryKey === 'custom_mcjson' ||
+          item.modelFormat === 'mcjson' ||
+          (item.modelUrl || '').toLowerCase().endsWith('.json')) &&
+        Boolean(item.modelDataUrl || item.modelUrl);
+      return isMcJson;
+    });
+    if (pending.length === 0) return;
+
+    Promise.all(
+      pending.map(async ({ item }) => {
+        const disk = readDesktopCosmeticAsset(item.id);
+        const candidates = [disk, item.modelDataUrl, item.modelUrl].filter(
+          (u): u is string => Boolean(u && u.trim())
+        );
+        for (const src of candidates) {
+          try {
+            const parsed = await fetchParsedMcJsonModel(src);
+            return { id: item.id, model: parsed };
+          } catch {
+            // Try next fallback source (e.g. remote URL if cached blob was not JSON)
+          }
+        }
+        return null;
+      })
+    ).then((results) => {
+      if (!alive) return;
+      let changed = false;
+      setMcJsonModels((prev) => {
+        const next = new Map(prev);
+        for (const r of results) {
+          if (r && next.get(r.id) !== r.model) {
+            next.set(r.id, r.model);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    });
+
+    return () => {
+      alive = false;
+    };
+  }, [equippedList]);
 
   // Decode skin texture asynchronously whenever skin changes
   useEffect(() => {
@@ -955,6 +1009,7 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
         skinModel: profile.skinModel || skin?.model || 'Classic',
         showOverlay: showOverlayRef.current,
         equippedList,
+        mcJsonModels,
         yaw: s.yaw,
         pitch: s.pitch,
         distance: s.distance,
@@ -968,7 +1023,7 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
       cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, [engineMode, skinAtlas, capeCanvas, profile.skinModel, profile.capeColor, activeCapeItem?.primaryColor, skin?.model, equippedList]);
+  }, [engineMode, skinAtlas, capeCanvas, profile.skinModel, profile.capeColor, activeCapeItem?.primaryColor, skin?.model, equippedList, mcJsonModels]);
 
   const handleSwPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const s = swStateRef.current;
@@ -995,9 +1050,7 @@ export const KomaCharacterViewer3D = React.memo(function KomaCharacterViewer3D({
     zoomActionRef.current?.(e.deltaY > 0 ? 0.5 : -0.5);
   };
 
-  const hasCustomGlbEquipped = equippedList.some(
-    ({ item }) => item.geometryKey === 'custom_glb' || item.geometryKey === 'custom_mcjson'
-  );
+  const hasCustomGlbEquipped = equippedList.some(({ item }) => item.geometryKey === 'custom_glb');
 
   return (
     <div

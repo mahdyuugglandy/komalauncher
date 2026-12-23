@@ -91,6 +91,9 @@ dependencies {
     // UI Controls
     implementation("org.controlsfx:controlsfx:$controlsfxVersion")
 
+    // Native WebP decoding (converts .webp capes to PNG for JavaFX WebView & in-game mods)
+    implementation("com.github.usefulness:webp-imageio:0.10.0")
+
     // Testing
     testImplementation(platform("org.junit:junit-bom:$junitVersion"))
     testImplementation("org.junit.jupiter:junit-jupiter")
