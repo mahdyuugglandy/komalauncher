@@ -12,6 +12,9 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
+// Enable Forge Jar-in-Jar so TwelveMonkeys pure-Java WebP decoder ships inside the mod JAR
+jarJar.enable()
+
 minecraft {
     mappings channel: 'official', version: '1.20.1'
     copyIdeResources = true
@@ -30,27 +33,72 @@ minecraft {
     }
 }
 
+repositories {
+    mavenCentral()
+}
+
+def twelvemonkeysVersion = '3.13.1'
+
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
+
+    // Pure-Java WebP decoder (supports VP8, VP8L & lossless alpha) bundled via Jar-in-Jar
+    implementation(jarJar("com.twelvemonkeys.imageio:imageio-webp:${twelvemonkeysVersion}")) {
+        jarJar.pin(it, twelvemonkeysVersion)
+    }
+    implementation(jarJar("com.twelvemonkeys.imageio:imageio-core:${twelvemonkeysVersion}")) {
+        jarJar.pin(it, twelvemonkeysVersion)
+    }
+    implementation(jarJar("com.twelvemonkeys.imageio:imageio-metadata:${twelvemonkeysVersion}")) {
+        jarJar.pin(it, twelvemonkeysVersion)
+    }
+    implementation(jarJar("com.twelvemonkeys.common:common-lang:${twelvemonkeysVersion}")) {
+        jarJar.pin(it, twelvemonkeysVersion)
+    }
+    implementation(jarJar("com.twelvemonkeys.common:common-io:${twelvemonkeysVersion}")) {
+        jarJar.pin(it, twelvemonkeysVersion)
+    }
+    implementation(jarJar("com.twelvemonkeys.common:common-image:${twelvemonkeysVersion}")) {
+        jarJar.pin(it, twelvemonkeysVersion)
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+def jarManifestAttrs = [
+    'Specification-Title'     : 'KOMA Cosmetics',
+    'Specification-Vendor'    : 'KOMA Launcher',
+    'Specification-Version'   : '1',
+    'Implementation-Title'    : project.name,
+    'Implementation-Version'  : project.version,
+    'Implementation-Vendor'   : 'KOMA Launcher'
+]
+
 jar {
+    archiveClassifier = 'slim'
     manifest {
-        attributes([
-            'Specification-Title'     : 'KOMA Cosmetics',
-            'Specification-Vendor'    : 'KOMA Launcher',
-            'Specification-Version'   : '1',
-            'Implementation-Title'    : project.name,
-            'Implementation-Version'  : project.version,
-            'Implementation-Vendor'   : 'KOMA Launcher'
-        ])
+        attributes(jarManifestAttrs)
     }
+}
+
+reobf {
+    jarJar {}
+}
+
+tasks.named('jarJar').configure {
+    archiveClassifier = ''
+    manifest {
+        attributes(jarManifestAttrs)
+    }
+    finalizedBy 'reobfJarJar'
 }
 
 tasks.named('jar', Jar).configure {
     finalizedBy 'reobfJar'
+}
+
+tasks.named('assemble').configure {
+    dependsOn 'reobfJarJar'
 }

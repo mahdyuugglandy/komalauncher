@@ -90,7 +90,7 @@ jobs:
           gradle build --no-daemon
           $dest = "..\koma-launcher\src\main\resources\koma-client\mods\1.20.1-forge"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          Get-ChildItem "build\libs\*.jar" | Where-Object { $_.Name -notmatch "-(sources|dev|javadoc)\.jar$" } | ForEach-Object {
+          Get-ChildItem "build\libs\*.jar" | Where-Object { $_.Name -notmatch "-(sources|dev|javadoc|slim)\.jar$" } | ForEach-Object {
             Copy-Item -Force $_.FullName (Join-Path $dest $_.Name)
           }
 

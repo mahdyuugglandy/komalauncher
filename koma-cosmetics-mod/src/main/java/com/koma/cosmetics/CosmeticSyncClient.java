@@ -9,6 +9,8 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.util.ResourceLocation;
 
 import javax.imageio.ImageIO;
+import javax.imageio.spi.IIORegistry;
+import javax.imageio.spi.ImageReaderSpi;
 import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.File;
@@ -385,6 +387,37 @@ public class CosmeticSyncClient {
         return v != null && v.booleanValue();
     }
 
+    private static volatile boolean webpSpiChecked = false;
+
+    private static void ensureWebpSpiRegistered() {
+        if (webpSpiChecked) return;
+        webpSpiChecked = true;
+        try {
+            Class<?> spiClass = Class.forName("com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi");
+            Object spi = spiClass.getDeclaredConstructor().newInstance();
+            if (spi instanceof ImageReaderSpi) {
+                IIORegistry.getDefaultInstance().registerServiceProvider((ImageReaderSpi) spi);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private File decodeWebpCapeToPng(File webpFile, File pngOut) {
+        try {
+            ensureWebpSpiRegistered();
+            BufferedImage img = ImageIO.read(webpFile);
+            if (img == null) return null;
+            File tmp = new File(pngOut.getParentFile(), pngOut.getName() + ".tmp");
+            if (ImageIO.write(img, "png", tmp) && tmp.isFile() && tmp.length() > 0L) {
+                if (pngOut.exists()) pngOut.delete();
+                if (tmp.renameTo(pngOut)) return pngOut;
+            }
+            if (tmp.exists()) tmp.delete();
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     private File findCapePngFile(String rawId) {
         String c1 = sanitizeLauncherAssetId(rawId);
         String c2 = sanitizeLegacyId(rawId);
@@ -404,11 +437,24 @@ public class CosmeticSyncClient {
             if (lower.endsWith(".webp")) {
                 File sibling = new File(launcherAssetsDir, name.substring(0, name.length() - 5) + ".png");
                 if (sibling.isFile() && sibling.length() > 0L) return sibling;
+                File webp = new File(launcherAssetsDir, name);
+                if (webp.isFile() && webp.length() > 0L) {
+                    File decoded = decodeWebpCapeToPng(webp, sibling);
+                    if (decoded != null) return decoded;
+                }
                 continue;
             }
             if (!lower.endsWith(".png")) continue;
             File f = new File(launcherAssetsDir, name);
             if (f.isFile() && f.length() > 0L) return f;
+        }
+        String[] webpCandidates = new String[]{c1 + ".webp", c2 + ".webp", rawId + ".webp"};
+        for (int i = 0; i < webpCandidates.length; i++) {
+            File wf = new File(launcherAssetsDir, webpCandidates[i]);
+            if (wf.isFile() && wf.length() > 0L) {
+                File decoded = decodeWebpCapeToPng(wf, new File(launcherAssetsDir, c1 + ".png"));
+                if (decoded != null) return decoded;
+            }
         }
         return null;
     }

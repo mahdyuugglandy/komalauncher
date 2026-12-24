@@ -9,6 +9,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 
+import javax.imageio.ImageIO;
+import javax.imageio.spi.IIORegistry;
+import javax.imageio.spi.ImageReaderSpi;
+import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -110,6 +114,7 @@ public class CosmeticAssetCache {
 
     private final File cosmeticsRoot;
     private final File assetsDir;
+    private final File modelTexDir;
     private final String appwriteEndpoint;
     private final String appwriteProject;
     private final String appwriteDatabase;
@@ -138,19 +143,99 @@ public class CosmeticAssetCache {
     private volatile long manifestLastModified = -1L;
     private volatile String lastSyncStatus = "Ready";
 
+    private static volatile boolean webpSpiRegistered = false;
+
     public CosmeticAssetCache() {
         File dataRoot = resolveKomaDataRoot();
         this.cosmeticsRoot = new File(dataRoot, "koma-cosmetics");
         this.assetsDir = new File(this.cosmeticsRoot, "assets");
+        this.modelTexDir = new File(this.assetsDir, "model-tex");
         this.cosmeticsRoot.mkdirs();
         this.assetsDir.mkdirs();
+        this.modelTexDir.mkdirs();
 
         this.appwriteEndpoint = propOrDefault("koma.appwrite.endpoint", DEFAULT_APPWRITE_ENDPOINT).replaceAll("/+$", "");
         this.appwriteProject = propOrDefault("koma.appwrite.project", DEFAULT_APPWRITE_PROJECT);
         this.appwriteDatabase = propOrDefault("koma.appwrite.database", DEFAULT_APPWRITE_DB);
 
+        ensureWebpSpiRegistered();
         reloadManifestIfNeeded(true);
         ensureCatalogLoadedAsync();
+    }
+
+    private static void ensureWebpSpiRegistered() {
+        if (webpSpiRegistered) return;
+        webpSpiRegistered = true;
+        try {
+            Class<?> spiClass = Class.forName("com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi");
+            Object spi = spiClass.getDeclaredConstructor().newInstance();
+            if (spi instanceof ImageReaderSpi readerSpi) {
+                IIORegistry.getDefaultInstance().registerServiceProvider(readerSpi);
+            }
+        } catch (Throwable ignored) {
+            // Fall back to any ImageIO WebP SPI already discovered on the classpath
+        }
+    }
+
+    private static boolean decodeWebpToPng(File webpFile, File pngOut) {
+        if (webpFile == null || !webpFile.isFile() || webpFile.length() == 0L || pngOut == null) {
+            return false;
+        }
+        try {
+            ensureWebpSpiRegistered();
+            BufferedImage img = ImageIO.read(webpFile);
+            if (img == null) {
+                System.err.println("[KOMA Cosmetics] WebP decoder returned null for " + webpFile.getName());
+                return false;
+            }
+            File parent = pngOut.getParentFile();
+            if (parent != null) parent.mkdirs();
+            File tmp = new File(parent != null ? parent : webpFile.getParentFile(), pngOut.getName() + ".tmp");
+            if (!ImageIO.write(img, "png", tmp) || !tmp.isFile() || tmp.length() == 0L) {
+                if (tmp.exists()) tmp.delete();
+                return false;
+            }
+            try {
+                Files.move(tmp.toPath(), pngOut.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (Exception fallback) {
+                Files.move(tmp.toPath(), pngOut.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            return true;
+        } catch (Throwable e) {
+            System.err.println("[KOMA Cosmetics] Failed converting WebP " + webpFile.getName() + " to PNG: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static String stripQueryAndFragment(String url) {
+        if (url == null) return "";
+        String clean = url;
+        int q = clean.indexOf('?');
+        if (q >= 0) clean = clean.substring(0, q);
+        int h = clean.indexOf('#');
+        if (h >= 0) clean = clean.substring(0, h);
+        return clean;
+    }
+
+    public void refreshInventoryAndCatalog() {
+        missingCapeRetryAt.clear();
+        missingModelRetryAt.clear();
+        missingModelTexRetryAt.clear();
+        capeTextureCache.clear();
+        capeIsAtlasMap.clear();
+        modelTextureCache.clear();
+        reloadManifestIfNeeded(true);
+        catalogFetchStarted = false;
+        ensureCatalogLoadedAsync();
+        UUID localUuid = resolveLocalPlayerUuid();
+        String key = localUuid.toString().toLowerCase(Locale.ROOT);
+        CachedProfile cp = profileCache.get(key);
+        if (cp != null) {
+            cp.loadedAt = 0L;
+            cp.lastModified = -1L;
+        }
+        getProfile(localUuid);
+        lastSyncStatus = "Refreshing…";
     }
 
     private static String propOrDefault(String key, String fallback) {
@@ -359,6 +444,31 @@ public class CosmeticAssetCache {
                     byId.put(eq.resolveId(), describeItem(eq.resolveId(), normSlot, eq));
                 }
             }
+            if (profile.customAssets != null) {
+                for (CosmeticProfile.CustomAsset asset : profile.customAssets) {
+                    if (asset == null || asset.id == null || asset.id.isBlank()) continue;
+                    String aSlot = CosmeticProfile.normalizeSlot(asset.category);
+                    if (!normSlot.equals(aSlot)) continue;
+                    String niceName = (asset.name != null && !asset.name.isBlank()) ? asset.name : prettifyId(asset.id);
+                    String modelOrTex = (asset.modelUrl != null && !asset.modelUrl.isBlank())
+                        ? asset.modelUrl
+                        : (asset.textureDataUrl != null && asset.textureDataUrl.startsWith("http") ? asset.textureDataUrl : "");
+                    byId.putIfAbsent(asset.id, new CatalogItem(
+                        asset.id,
+                        niceName,
+                        normSlot,
+                        (asset.attachment != null && !asset.attachment.isBlank()) ? asset.attachment : CosmeticProfile.defaultAttachmentForSlot(normSlot),
+                        asset.primaryColor != null ? asset.primaryColor : "#7C3AED",
+                        asset.secondaryColor != null ? asset.secondaryColor : "#1E1B2E",
+                        asset.accentColor != null ? asset.accentColor : "#A855F7",
+                        modelOrTex,
+                        "",
+                        (asset.modelFormat != null && !asset.modelFormat.isBlank()) ? asset.modelFormat : ("capes".equals(normSlot) ? "texture" : "mcjson"),
+                        asset.animated,
+                        asset.modelTextures != null ? asset.modelTextures : new HashMap<>()
+                    ));
+                }
+            }
         }
 
         reloadManifestIfNeeded(false);
@@ -413,7 +523,8 @@ public class CosmeticAssetCache {
             eq != null && eq.modelUrl != null ? eq.modelUrl : "",
             "",
             eq != null && eq.modelFormat != null ? eq.modelFormat : ("capes".equals(slot) ? "texture" : "mcjson"),
-            eq != null && eq.animated
+            eq != null && eq.animated,
+            eq != null && eq.modelTextures != null ? new HashMap<>(eq.modelTextures) : new HashMap<>()
         );
     }
 
@@ -499,7 +610,8 @@ public class CosmeticAssetCache {
             return null;
         }
 
-        File texFile = new File(assetsDir, "tex_" + cacheKey + ".png");
+        modelTexDir.mkdirs();
+        File texFile = new File(modelTexDir, "tex_" + cacheKey + ".png");
         if (!texFile.isFile() || texFile.length() == 0L) {
             missingModelTexRetryAt.put(cacheKey, now + MISSING_ASSET_RETRY_MS);
             downloadModelTextureAsync(cacheKey, resolvedUrl, texFile);
@@ -584,8 +696,9 @@ public class CosmeticAssetCache {
 
     private void downloadModelTextureAsync(String cacheKey, String resolvedUrl, File dest) {
         if (!isAllowedUrl(resolvedUrl)) return;
-        String lower = resolvedUrl.toLowerCase(Locale.ROOT);
-        if (!lower.endsWith(".png")) return;
+        String cleanPath = stripQueryAndFragment(resolvedUrl).toLowerCase(Locale.ROOT);
+        boolean isWebp = cleanPath.endsWith(".webp");
+        if (!cleanPath.endsWith(".png") && !isWebp) return;
         String flightKey = "mtex|" + cacheKey;
         if (!assetDownloadsInFlight.add(flightKey)) return;
 
@@ -593,11 +706,13 @@ public class CosmeticAssetCache {
             HttpURLConnection conn = null;
             try {
                 if (dest.isFile() && dest.length() > 0L) return;
+                modelTexDir.mkdirs();
                 conn = (HttpURLConnection) new URL(resolvedUrl).openConnection();
                 conn.setConnectTimeout(5000);
                 conn.setReadTimeout(8000);
                 if (conn.getResponseCode() == 200) {
-                    File tmp = new File(assetsDir, dest.getName() + ".tmp");
+                    File downloadTarget = isWebp ? new File(modelTexDir, "tex_" + cacheKey + ".webp") : dest;
+                    File tmp = new File(modelTexDir, downloadTarget.getName() + ".tmp");
                     try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                         byte[] buf = new byte[8192];
                         int r;
@@ -608,7 +723,10 @@ public class CosmeticAssetCache {
                             out.write(buf, 0, r);
                         }
                     }
-                    Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    Files.move(tmp.toPath(), downloadTarget.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    if (isWebp) {
+                        decodeWebpToPng(downloadTarget, dest);
+                    }
                     missingModelTexRetryAt.remove(cacheKey);
                 }
             } catch (Exception e) {
@@ -669,12 +787,26 @@ public class CosmeticAssetCache {
             if (name == null || name.isBlank()) continue;
             if (".png".equals(ext) && name.toLowerCase(Locale.ROOT).endsWith(".webp")) {
                 File sibling = new File(assetsDir, name.substring(0, name.length() - 5) + ".png");
-                if (sibling.isFile()) return sibling;
+                if (sibling.isFile() && sibling.length() > 0L) return sibling;
+                File webp = new File(assetsDir, name);
+                if (webp.isFile() && webp.length() > 0L && decodeWebpToPng(webp, sibling)) {
+                    return sibling;
+                }
                 continue;
             }
             if (!name.toLowerCase(Locale.ROOT).endsWith(ext)) continue;
             File f = new File(assetsDir, name);
-            if (f.isFile()) return f;
+            if (f.isFile() && f.length() > 0L) return f;
+        }
+        if (".png".equals(ext)) {
+            String[] webpNames = new String[]{c1 + ".webp", c2 + ".webp", rawId + ".webp"};
+            for (String wn : webpNames) {
+                File wf = new File(assetsDir, wn);
+                if (wf.isFile() && wf.length() > 0L) {
+                    File outPng = new File(assetsDir, c1 + ".png");
+                    if (decodeWebpToPng(wf, outPng)) return outPng;
+                }
+            }
         }
         return null;
     }
@@ -693,8 +825,11 @@ public class CosmeticAssetCache {
         if (rawUrl == null || rawUrl.isBlank()) return;
         String resolvedUrl = resolveAssetUrl(rawUrl);
         if (!isAllowedUrl(resolvedUrl)) return;
-        String lower = resolvedUrl.toLowerCase(Locale.ROOT);
-        if (!lower.endsWith(".png") && !lower.endsWith(".json")) return;
+        String cleanPath = stripQueryAndFragment(resolvedUrl).toLowerCase(Locale.ROOT);
+        boolean isJson = cleanPath.endsWith(".json");
+        boolean isWebp = cleanPath.endsWith(".webp");
+        boolean isPng = cleanPath.endsWith(".png");
+        if (!isPng && !isWebp && !isJson) return;
         String key = itemId + "|" + resolvedUrl;
         if (!assetDownloadsInFlight.add(key)) return;
 
@@ -702,9 +837,17 @@ public class CosmeticAssetCache {
             HttpURLConnection conn = null;
             try {
                 String safeId = sanitizeLauncherAssetId(itemId);
-                String ext = lower.endsWith(".json") ? ".json" : ".png";
+                String ext = isJson ? ".json" : (isWebp ? ".webp" : ".png");
                 File dest = new File(assetsDir, safeId + ext);
-                if (dest.isFile() && dest.length() > 0L) return;
+                File pngOut = isWebp ? new File(assetsDir, safeId + ".png") : dest;
+                if (pngOut.isFile() && pngOut.length() > 0L) return;
+                if (isWebp && dest.isFile() && dest.length() > 0L) {
+                    if (decodeWebpToPng(dest, pngOut)) {
+                        capeTextureCache.remove(safeId);
+                        missingCapeRetryAt.remove(safeId);
+                    }
+                    return;
+                }
                 conn = (HttpURLConnection) new URL(resolvedUrl).openConnection();
                 conn.setConnectTimeout(5000);
                 conn.setReadTimeout(8000);
@@ -721,6 +864,9 @@ public class CosmeticAssetCache {
                         }
                     }
                     Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    if (isWebp) {
+                        decodeWebpToPng(dest, pngOut);
+                    }
                     modelCache.remove(safeId);
                     capeTextureCache.remove(safeId);
                     missingCapeRetryAt.remove(safeId);

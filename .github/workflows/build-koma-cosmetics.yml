@@ -80,6 +80,7 @@ jobs:
           name: koma-cosmetics-1.20.1-forge
           path: |
             koma-cosmetics-mod-1.20.1/build/libs/koma-cosmetics-1.20.1-*.jar
+            !koma-cosmetics-mod-1.20.1/build/libs/*-slim.jar
             !koma-cosmetics-mod-1.20.1/build/libs/*-dev.jar
             !koma-cosmetics-mod-1.20.1/build/libs/*-sources.jar
             !koma-cosmetics-mod-1.20.1/build/libs/*-javadoc.jar

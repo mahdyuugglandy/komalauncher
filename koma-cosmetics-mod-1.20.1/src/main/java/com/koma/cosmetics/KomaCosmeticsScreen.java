@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 
@@ -146,13 +147,19 @@ public class KomaCosmeticsScreen extends Screen {
             }).bounds(rightX, sy, rightW, 20).build());
         }
 
+        this.addRenderableWidget(Button.builder(Component.literal("Refresh"), b -> {
+            cache.refreshInventoryAndCatalog();
+            this.itemPage = 0;
+            this.init();
+        }).bounds(width / 2 - 90, height - 28, 76, 20).build());
+
         this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> {
             if (dirty) {
                 dirty = false;
                 cache.saveAndSyncLocalProfileAsync(profile);
             }
             if (this.minecraft != null) this.minecraft.setScreen(parent);
-        }).bounds(width / 2 - 48, height - 28, 96, 20).build());
+        }).bounds(width / 2 - 6, height - 28, 96, 20).build());
     }
 
     private interface FloatConsumer {
@@ -201,9 +208,23 @@ public class KomaCosmeticsScreen extends Screen {
     }
 
     private void equipItem(CosmeticAssetCache.CatalogItem item) {
+        if (profile.equipped == null) profile.equipped = new HashMap<>();
         if ("capes".equals(activeSlot)) {
             profile.capeId = item.id;
             profile.capeColor = item.primaryColor;
+            CosmeticProfile.EquippedSlot capeSlot = new CosmeticProfile.EquippedSlot();
+            capeSlot.itemId = item.id;
+            capeSlot.productId = item.id;
+            capeSlot.name = item.name;
+            capeSlot.category = "capes";
+            capeSlot.attachment = "back";
+            capeSlot.primaryColor = item.primaryColor;
+            capeSlot.secondaryColor = item.secondaryColor;
+            capeSlot.accentColor = item.accentColor;
+            capeSlot.modelUrl = item.modelUrl;
+            capeSlot.modelFormat = "texture";
+            capeSlot.animated = item.animated;
+            profile.equipped.put("capes", capeSlot);
         } else {
             CosmeticProfile.EquippedSlot slot = new CosmeticProfile.EquippedSlot();
             slot.itemId = item.id;
@@ -217,6 +238,7 @@ public class KomaCosmeticsScreen extends Screen {
             slot.modelUrl = item.modelUrl;
             slot.modelFormat = item.modelFormat;
             slot.animated = item.animated;
+            slot.modelTextures = item.modelTextures != null ? new HashMap<>(item.modelTextures) : new HashMap<>();
             profile.equipped.put(activeSlot, slot);
         }
         dirty = false;

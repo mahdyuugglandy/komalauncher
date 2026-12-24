@@ -93,8 +93,8 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         }
         GlStateManager.translate(0f, 0.02f, 0.145f);
         float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f);
-        // Negative X rotation swings the bottom of the cape backward (+Z) behind the player
-        GlStateManager.rotate(-sway, 1f, 0f, 0f);
+        // Positive X rotation swings the bottom of the cape (y > 0) backward (+Z) behind the player
+        GlStateManager.rotate(sway, 1f, 0f, 0f);
 
         GlStateManager.enableTexture2D();
         GlStateManager.color(1f, 1f, 1f, 1f);
@@ -114,16 +114,16 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         Tessellator tess = Tessellator.getInstance();
         WorldRenderer wr = tess.getWorldRenderer();
         wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
-        // Outer face (+Z)
-        wr.pos(-hw, 0f, 0.015f).tex(ou1, ov1).endVertex();
-        wr.pos(hw, 0f, 0.015f).tex(ou2, ov1).endVertex();
-        wr.pos(hw, h, 0.015f).tex(ou2, ov2).endVertex();
-        wr.pos(-hw, h, 0.015f).tex(ou1, ov2).endVertex();
-        // Inner face (-Z)
-        wr.pos(hw, 0f, 0.014f).tex(iu2, iv1).endVertex();
+        // Outer face (+Z, rotated 180 deg around Y: viewed from behind player, left is +X and right is -X)
+        wr.pos(hw, 0f, 0.015f).tex(ou1, ov1).endVertex();
+        wr.pos(-hw, 0f, 0.015f).tex(ou2, ov1).endVertex();
+        wr.pos(-hw, h, 0.015f).tex(ou2, ov2).endVertex();
+        wr.pos(hw, h, 0.015f).tex(ou1, ov2).endVertex();
+        // Inner face (-Z, rotated 180 deg around Y)
         wr.pos(-hw, 0f, 0.014f).tex(iu1, iv1).endVertex();
-        wr.pos(-hw, h, 0.014f).tex(iu1, iv2).endVertex();
+        wr.pos(hw, 0f, 0.014f).tex(iu2, iv1).endVertex();
         wr.pos(hw, h, 0.014f).tex(iu2, iv2).endVertex();
+        wr.pos(-hw, h, 0.014f).tex(iu1, iv2).endVertex();
         tess.draw();
 
         GlStateManager.popMatrix();
@@ -137,7 +137,7 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         }
         GlStateManager.translate(0f, 0.02f, 0.145f);
         float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f);
-        GlStateManager.rotate(-sway, 1f, 0f, 0f);
+        GlStateManager.rotate(sway, 1f, 0f, 0f);
         float[] primary = parseHex(primaryHex, new float[]{0.12f, 0.06f, 0.2f});
         float[] accent = parseHex(accentHex, new float[]{0.75f, 0.52f, 0.99f});
         drawBox(0f, 0.5f, 0.02f, 0.625f, 1.0f, 0.04f, primary[0], primary[1], primary[2], 1f);

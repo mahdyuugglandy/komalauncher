@@ -1,7 +1,9 @@
 package com.koma.cosmetics;
 
 import com.google.gson.Gson;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -16,7 +18,23 @@ public class CosmeticProfile {
     public String capeColor = "#1E1033";
     public int profileVersion = 1;
     public Map<String, EquippedSlot> equipped = new HashMap<>();
+    public List<CustomAsset> customAssets = new ArrayList<>();
     public String updatedAt = "";
+
+    public static class CustomAsset {
+        public String id = "";
+        public String name = "";
+        public String category = "other";
+        public String attachment = "";
+        public String primaryColor = "#7C3AED";
+        public String secondaryColor = "#1E1B2E";
+        public String accentColor = "#A855F7";
+        public String modelUrl = "";
+        public String textureDataUrl = "";
+        public String modelFormat = "";
+        public boolean animated = false;
+        public Map<String, String> modelTextures = new HashMap<>();
+    }
 
     public static class EquippedSlot {
         public String itemId = "";

@@ -101,8 +101,8 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer,
         getParentModel().body.translateAndRotate(poseStack);
         poseStack.translate(0.0f, 0.02f, 0.145f);
         float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f) + (player.isCrouching() ? 12f : 0f);
-        // Negative X rotation swings the bottom of the cape backward (+Z) behind the player
-        poseStack.mulPose(Axis.XP.rotationDegrees(-sway));
+        // Positive X rotation swings the bottom of the cape (y > 0) backward (+Z) behind the player
+        poseStack.mulPose(Axis.XP.rotationDegrees(sway));
 
         float hw = 0.3125f; // 10/32 blocks
         float h = 1.0f;     // 16/16 blocks
@@ -117,21 +117,21 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer,
 
         Matrix4f m = poseStack.last().pose();
         Matrix3f nm = poseStack.last().normal();
-        // Outer face (+Z)
+        // Outer face (+Z, rotated 180 deg around Y: viewed from behind player, left is +X and right is -X)
         quadUv(vc, m, nm, light,
-            -hw, 0f, 0.015f,
              hw, 0f, 0.015f,
-             hw, h,  0.015f,
+            -hw, 0f, 0.015f,
             -hw, h,  0.015f,
+             hw, h,  0.015f,
             ou1, ov1, ou2, ov1, ou2, ov2, ou1, ov2,
             255, 255, 255, 255, 0f, 0f, 1f);
-        // Inner face (-Z)
+        // Inner face (-Z, rotated 180 deg around Y)
         quadUv(vc, m, nm, light,
-             hw, 0f, 0.014f,
             -hw, 0f, 0.014f,
-            -hw, h,  0.014f,
+             hw, 0f, 0.014f,
              hw, h,  0.014f,
-            iu2, iv1, iu1, iv1, iu1, iv2, iu2, iv2,
+            -hw, h,  0.014f,
+            iu1, iv1, iu2, iv1, iu2, iv2, iu1, iv2,
             230, 230, 230, 255, 0f, 0f, -1f);
         poseStack.popPose();
     }
@@ -143,7 +143,7 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer,
         getParentModel().body.translateAndRotate(poseStack);
         poseStack.translate(0.0f, 0.02f, 0.145f);
         float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f) + (player.isCrouching() ? 12f : 0f);
-        poseStack.mulPose(Axis.XP.rotationDegrees(-sway));
+        poseStack.mulPose(Axis.XP.rotationDegrees(sway));
         drawShadedBox(poseStack, vc, light, 0f, 0.5f, 0.02f, 0.625f, 1.0f, 0.04f, primary[0], primary[1], primary[2], 255, false);
         drawShadedBox(poseStack, vc, light, 0f, 0.5f, 0.042f, 0.14f, 0.14f, 0.012f, accent[0], accent[1], accent[2], 255, false);
         drawShadedBox(poseStack, vc, light, 0f, 0.98f, 0.041f, 0.625f, 0.04f, 0.01f, accent[0], accent[1], accent[2], 255, false);
