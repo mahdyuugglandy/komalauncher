@@ -35,6 +35,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 CloseApplicationsFilter=KOMA Launcher.exe
 RestartApplications=no
+SetupIconFile=koma-icon.ico
 UninstallDisplayIcon={app}\KOMA Launcher.exe
 UninstallDisplayName=KOMA Launcher
 

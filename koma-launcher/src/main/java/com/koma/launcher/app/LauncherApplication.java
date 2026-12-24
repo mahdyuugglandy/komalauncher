@@ -44,6 +44,12 @@ public final class LauncherApplication extends Application {
 
         primaryStage.initStyle(StageStyle.UNDECORATED);
         primaryStage.setTitle("KOMA Launcher");
+        try (java.io.InputStream iconStream = getClass().getResourceAsStream("/icons/koma-icon.png")) {
+            if (iconStream != null) {
+                primaryStage.getIcons().add(new javafx.scene.image.Image(iconStream));
+            }
+        } catch (Exception ignored) {
+        }
         primaryStage.setMinWidth(960);
         primaryStage.setMinHeight(620);
         primaryStage.setScene(scene);

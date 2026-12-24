@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="koma_boombox"
+version="1.0.0"
+displayName="KOMA Boombox"
+authors="KOMA Launcher"
+description='''
+Portable and placeable 3D Boombox with streaming MP3/OGG/WAV audio, 3D positional sound, black-and-purple KOMA music GUI, and optional WebSocket relay sync that works even on ordinary vanilla and plugin-based multiplayer servers.
+'''
+
+[[dependencies.koma_boombox]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47.2,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.koma_boombox]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="CLIENT"

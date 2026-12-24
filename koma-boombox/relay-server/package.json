@@ -1,0 +1,13 @@
+{
+  "name": "koma-boombox-relay",
+  "version": "1.0.0",
+  "description": "Lightweight WebSocket relay server for KOMA Boombox multiplayer music sync (no Minecraft server plugin required).",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

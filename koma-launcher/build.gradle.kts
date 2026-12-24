@@ -164,6 +164,7 @@ tasks.register<Exec>("packageWindowsAppImage") {
 
     val outputDir = layout.buildDirectory.dir("jpackage/app-image").get().asFile
     val inputDir = layout.buildDirectory.dir("jpackage/input").get().asFile
+    val iconFile = layout.projectDirectory.file("installer/koma-icon.ico").asFile
     val jarName = tasks.jar.get().archiveFileName.get()
 
     doFirst {
@@ -180,6 +181,7 @@ tasks.register<Exec>("packageWindowsAppImage") {
         "--app-version", jpackageAppVersion,
         "--vendor", "KOMA Launcher",
         "--description", "KOMA Minecraft Launcher",
+        "--icon", iconFile.absolutePath,
         "--input", inputDir.absolutePath,
         "--dest", outputDir.absolutePath,
         "--main-jar", jarName,
@@ -202,6 +204,7 @@ tasks.register<Exec>("packageWindowsExe") {
 
     val outputDir = layout.buildDirectory.dir("jpackage/output").get().asFile
     val inputDir = layout.buildDirectory.dir("jpackage/input").get().asFile
+    val iconFile = layout.projectDirectory.file("installer/koma-icon.ico").asFile
     val jarName = tasks.jar.get().archiveFileName.get()
 
     doFirst {
@@ -218,6 +221,7 @@ tasks.register<Exec>("packageWindowsExe") {
         "--app-version", jpackageAppVersion,
         "--vendor", "KOMA Launcher",
         "--description", "KOMA Minecraft Launcher",
+        "--icon", iconFile.absolutePath,
         "--input", inputDir.absolutePath,
         "--dest", outputDir.absolutePath,
         "--main-jar", jarName,

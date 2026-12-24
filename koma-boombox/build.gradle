@@ -1,0 +1,76 @@
+plugins {
+    id 'eclipse'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+version = '1.0.0'
+group = 'com.koma.boombox'
+
+base {
+    archivesName = 'koma_boombox-1.20.1'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    embed {
+        transitive = false
+    }
+    implementation.extendsFrom embed
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    copyIdeResources = true
+
+    runs {
+        client {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+            mods {
+                koma_boombox {
+                    source sourceSets.main
+                }
+            }
+        }
+    }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
+
+    // Pure-Java streaming decoders bundled directly inside the mod JAR (MP3 + OGG Vorbis + WAV)
+    embed 'javazoom:jlayer:1.0.1'
+    embed 'com.googlecode.soundlibs:vorbisspi:1.0.3.3'
+    embed 'com.googlecode.soundlibs:tritonus-share:0.3.7.4'
+    embed 'com.googlecode.soundlibs:jorbis:0.0.17.4'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from({
+        configurations.embed.collect { it.isDirectory() ? it : zipTree(it) }
+    }) {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF', 'META-INF/LICENSE*', 'META-INF/NOTICE*'
+    }
+    manifest {
+        attributes([
+            'Specification-Title'    : 'KOMA Boombox',
+            'Specification-Vendor'   : 'KOMA Launcher',
+            'Specification-Version'  : '1',
+            'Implementation-Title'   : project.name,
+            'Implementation-Version' : project.version,
+            'Implementation-Vendor'  : 'KOMA Launcher'
+        ])
+    }
+    finalizedBy 'reobfJar'
+}
