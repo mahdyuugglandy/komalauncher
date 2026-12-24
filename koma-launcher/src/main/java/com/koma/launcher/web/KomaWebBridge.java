@@ -717,6 +717,41 @@ public final class KomaWebBridge {
         }
     }
 
+    public String listKomaMods(String installationId) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null) return "[]";
+        return JsonUtils.toJson(launcherService.getInstaller().listKomaModsForInstance(
+            Path.of(inst.gameDir), inst.minecraftVersion, inst.loader
+        ));
+    }
+
+    public boolean installKomaMod(String installationId, String modId) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null || modId == null || modId.isBlank()) return false;
+        boolean ok = launcherService.getInstaller().installBundledKomaMod(
+            Path.of(inst.gameDir), inst.minecraftVersion, inst.loader, modId.trim()
+        );
+        if (ok) {
+            emitEvent("content-changed", Map.of("installationId", inst.id, "kind", "mod"));
+        }
+        return ok;
+    }
+
+    public boolean uninstallKomaMod(String installationId, String modId) {
+        LauncherData.Installation inst = findInstallation(installationId);
+        if (inst == null) inst = launcherService.getSelectedInstallation();
+        if (inst == null || modId == null || modId.isBlank()) return false;
+        boolean ok = launcherService.getInstaller().uninstallBundledKomaMod(
+            Path.of(inst.gameDir), modId.trim()
+        );
+        if (ok) {
+            emitEvent("content-changed", Map.of("installationId", inst.id, "kind", "mod"));
+        }
+        return ok;
+    }
+
     // --- Real Download Queue Controls ---
 
     public String getDownloads() {

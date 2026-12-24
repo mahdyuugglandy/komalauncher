@@ -16,17 +16,29 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Persistent JSON configuration, playlist, and recently played history for KOMA Boombox.
+ * Persistent JSON configuration, relay connection settings, playlist, and recently played history.
  * Stored in <mcDir>/config/koma_boombox.json.
  */
 public class BoomboxConfig {
+    public static final String DEFAULT_RELAY_URL = "wss://YOUR-RENDER-SERVICE.onrender.com";
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final int MAX_RECENT = 20;
     private static final int MAX_PLAYLIST = 100;
 
-    public String relayUrl = "";
+    // Relay & connection management settings
+    public boolean relayEnabled = true;
+    public String relayUrl = DEFAULT_RELAY_URL;
+    public int heartbeatIntervalSec = 45;
+    public boolean reconnectEnabled = true;
+    public int maxReconnectDelaySec = 60;
+    public int connectionTimeoutSec = 10;
+    public boolean debugLogging = false;
+
+    // Audio & UI settings
     public double maxAudioDistance = 32.0;
     public float defaultVolume = 0.7f;
     public boolean enable3DAudio = true;
@@ -56,17 +68,33 @@ public class BoomboxConfig {
         cfg.configFile = file;
         cfg.sanitize();
         cfg.save();
+        BoomboxLogger.setDebugEnabled(cfg.debugLogging);
         return cfg;
     }
 
+    public static boolean isPlaceholderUrl(String url) {
+        if (url == null || url.isBlank()) return false;
+        return url.toLowerCase(Locale.ROOT).contains("your-render-service.onrender.com");
+    }
+
     public void sanitize() {
-        relayUrl = SecurityValidator.validateRelayUrl(relayUrl);
+        if (relayUrl == null) {
+            relayUrl = DEFAULT_RELAY_URL;
+        } else {
+            String validated = SecurityValidator.validateRelayUrl(relayUrl);
+            relayUrl = validated.isEmpty() ? "" : validated;
+        }
+        heartbeatIntervalSec = Math.max(30, Math.min(60, heartbeatIntervalSec));
+        maxReconnectDelaySec = Math.max(5, Math.min(60, maxReconnectDelaySec));
+        connectionTimeoutSec = Math.max(3, Math.min(30, connectionTimeoutSec));
+
         maxAudioDistance = Math.max(4.0, Math.min(96.0, maxAudioDistance));
         defaultVolume = Math.max(0f, Math.min(1f, defaultVolume));
         maxSimultaneousBoomboxes = Math.max(1, Math.min(12, maxSimultaneousBoomboxes));
         maxArtworkCacheItems = Math.max(0, Math.min(200, maxArtworkCacheItems));
         if (playlist == null) playlist = new ArrayList<>();
         if (recentlyPlayed == null) recentlyPlayed = new ArrayList<>();
+        BoomboxLogger.setDebugEnabled(debugLogging);
     }
 
     public synchronized void addToPlaylist(TrackInfo track) {

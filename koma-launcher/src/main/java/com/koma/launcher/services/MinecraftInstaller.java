@@ -22,10 +22,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -752,17 +755,19 @@ public final class MinecraftInstaller {
         } catch (IOException ignored) {
         }
 
-        // Clean up any mismatched koma-cosmetics-*.jar meant for a different loader/version
+        // Clean up any mismatched koma-cosmetics-*.jar or koma-boombox*.jar meant for a different loader/version
         try (var stream = Files.list(modsDir)) {
             for (Path existing : stream.filter(Files::isRegularFile).toList()) {
                 String lower = existing.getFileName().toString().toLowerCase(Locale.ROOT);
-                if (!lower.startsWith("koma-cosmetics-") || !lower.endsWith(".jar")) continue;
+                boolean isCosmetics = lower.startsWith("koma-cosmetics-") && lower.endsWith(".jar");
+                boolean isBoombox = (lower.startsWith("koma-boombox-") || lower.startsWith("koma_boombox-")) && lower.endsWith(".jar");
+                if (!isCosmetics && !isBoombox) continue;
                 boolean matches =
                     ("fabric".equals(cleanLoader) && lower.contains("fabric") && lower.contains(cleanMc))
                     || ("forge".equals(cleanLoader) && !lower.contains("fabric") && lower.contains(cleanMc));
                 if (!matches) {
                     Files.deleteIfExists(existing);
-                    logManager.info("KomaClient", "Removed mismatched cosmetics mod " + existing.getFileName() + " for " + targetBucket);
+                    logManager.info("KomaClient", "Removed mismatched KOMA mod " + existing.getFileName() + " for " + targetBucket);
                 }
             }
         } catch (Exception ignored) {
@@ -788,6 +793,8 @@ public final class MinecraftInstaller {
                                 matchedFileName = name.substring("koma-client/mods/".length());
                             }
                             if (matchedFileName == null || matchedFileName.isBlank() || matchedFileName.contains("/")) continue;
+                            // Skip optional mods if user explicitly opted out via uninstall marker
+                            if (isKomaModOptedOut(gameDir, matchedFileName)) continue;
                             String fileName = FileUtils.sanitizeFilename(matchedFileName);
                             Path dest = FileUtils.resolveSafe(modsDir, fileName);
                             if (!Files.isRegularFile(dest) || Files.size(dest) != ze.getSize()) {
@@ -799,9 +806,9 @@ public final class MinecraftInstaller {
                         }
                     }
                 } else if (Files.isDirectory(location)) {
-                    copyModJarsFromDir(location.resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir);
+                    copyModJarsFromDir(location.resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir, gameDir);
                     if (isLegacy189Forge) {
-                        copyModJarsFromDir(location.resolve("koma-client").resolve("mods"), modsDir);
+                        copyModJarsFromDir(location.resolve("koma-client").resolve("mods"), modsDir, gameDir);
                     }
                 }
             }
@@ -810,20 +817,38 @@ public final class MinecraftInstaller {
         }
 
         // 2. Copy from external drop-in folders for this exact version-loader bucket
-        copyModJarsFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir);
-        copyModJarsFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir);
+        copyModJarsFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir, gameDir);
+        copyModJarsFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir, gameDir);
         if (isLegacy189Forge) {
-            copyModJarsFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods"), modsDir);
-            copyModJarsFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods"), modsDir);
+            copyModJarsFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods"), modsDir, gameDir);
+            copyModJarsFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods"), modsDir, gameDir);
         }
     }
 
-    private void copyModJarsFromDir(Path sourceDir, Path modsDir) {
+    private String resolveKomaModId(String fileName) {
+        String lower = fileName == null ? "" : fileName.toLowerCase(Locale.ROOT);
+        if (lower.contains("boombox")) return "koma-boombox";
+        if (lower.contains("cosmetics")) return "koma-cosmetics";
+        return "";
+    }
+
+    private Path getKomaOptOutFile(Path gameDir, String modId) {
+        return gameDir.resolve(".koma-disabled-" + FileUtils.sanitizeFilename(modId));
+    }
+
+    private boolean isKomaModOptedOut(Path gameDir, String fileName) {
+        String modId = resolveKomaModId(fileName);
+        if (modId.isEmpty() || gameDir == null) return false;
+        return Files.isRegularFile(getKomaOptOutFile(gameDir, modId));
+    }
+
+    private void copyModJarsFromDir(Path sourceDir, Path modsDir, Path gameDir) {
         if (!Files.isDirectory(sourceDir)) return;
         try (var stream = Files.list(sourceDir)) {
             for (Path src : stream.filter(Files::isRegularFile).toList()) {
                 String name = src.getFileName().toString();
                 if (!name.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
+                if (isKomaModOptedOut(gameDir, name)) continue;
                 Path dest = FileUtils.resolveSafe(modsDir, FileUtils.sanitizeFilename(name));
                 if (!Files.isRegularFile(dest) || Files.size(dest) != Files.size(src)) {
                     Files.copy(src, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -833,6 +858,211 @@ public final class MinecraftInstaller {
         } catch (Exception ex) {
             logManager.warn("KomaClient", "Failed copying mods from " + sourceDir + ": " + ex.getMessage());
         }
+    }
+
+    public List<Map<String, Object>> listKomaModsForInstance(Path gameDir, String mcVersion, String loader) {
+        String cleanLoader = loader == null ? "vanilla" : loader.trim().toLowerCase(Locale.ROOT);
+        String cleanMc = mcVersion == null ? "" : mcVersion.trim().toLowerCase(Locale.ROOT);
+        if (KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(cleanMc)) {
+            cleanMc = KOMA_CLIENT_BASE_MC;
+            cleanLoader = "forge";
+        }
+        String targetBucket = cleanMc + "-" + cleanLoader;
+        Path modsDir = gameDir != null ? gameDir.resolve("mods") : null;
+
+        List<String> availableModIds = findBundledKomaModIds(cleanMc, cleanLoader);
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (String modId : List.of("koma-cosmetics", "koma-boombox")) {
+            boolean compatible = "koma-cosmetics".equals(modId)
+                ? ("1.20.1-fabric".equals(targetBucket) || "1.20.1-forge".equals(targetBucket) || "1.8.9-forge".equals(targetBucket))
+                : ("1.20.1-forge".equals(targetBucket) || "1.20.1-fabric".equals(targetBucket));
+            String installedFile = "";
+            boolean enabled = false;
+            if (modsDir != null && Files.isDirectory(modsDir)) {
+                try (var stream = Files.list(modsDir)) {
+                    for (Path p : stream.filter(Files::isRegularFile).toList()) {
+                        String fn = p.getFileName().toString();
+                        String lower = fn.toLowerCase(Locale.ROOT);
+                        if (!lower.endsWith(".jar") && !lower.endsWith(".jar.disabled")) continue;
+                        if (modId.equals(resolveKomaModId(lower))) {
+                            installedFile = fn;
+                            enabled = lower.endsWith(".jar");
+                            break;
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", modId);
+            row.put("mcVersion", cleanMc);
+            row.put("loader", cleanLoader);
+            row.put("compatible", compatible);
+            row.put("bundledAvailable", availableModIds.contains(modId));
+            row.put("installed", !installedFile.isEmpty());
+            row.put("enabled", enabled);
+            row.put("fileName", installedFile);
+            result.add(row);
+        }
+        return result;
+    }
+
+    private List<String> findBundledKomaModIds(String cleanMc, String cleanLoader) {
+        Set<String> found = new HashSet<>();
+        String targetBucket = cleanMc + "-" + cleanLoader;
+        String resourcePrefix = "koma-client/mods/" + targetBucket + "/";
+        boolean isLegacy189Forge = KOMA_CLIENT_BASE_MC.equals(cleanMc) && "forge".equals(cleanLoader);
+        try {
+            java.net.URL codeSource = getClass().getProtectionDomain().getCodeSource().getLocation();
+            if (codeSource != null) {
+                Path location = Path.of(codeSource.toURI());
+                if (Files.isRegularFile(location) && location.toString().toLowerCase(Locale.ROOT).endsWith(".jar")) {
+                    try (java.util.zip.ZipFile jar = new java.util.zip.ZipFile(location.toFile())) {
+                        var entries = jar.entries();
+                        while (entries.hasMoreElements()) {
+                            String name = entries.nextElement().getName();
+                            if (!name.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
+                            String matched = null;
+                            if (name.startsWith(resourcePrefix)) {
+                                matched = name.substring(resourcePrefix.length());
+                            } else if (isLegacy189Forge && name.startsWith("koma-client/mods/")
+                                && name.substring("koma-client/mods/".length()).indexOf('/') < 0) {
+                                matched = name.substring("koma-client/mods/".length());
+                            }
+                            if (matched != null && !matched.contains("/")) {
+                                String id = resolveKomaModId(matched);
+                                if (!id.isEmpty()) found.add(id);
+                            }
+                        }
+                    }
+                } else if (Files.isDirectory(location)) {
+                    scanDirForKomaModIds(location.resolve("koma-client").resolve("mods").resolve(targetBucket), found);
+                    if (isLegacy189Forge) scanDirForKomaModIds(location.resolve("koma-client").resolve("mods"), found);
+                }
+            }
+        } catch (Exception ignored) {}
+        scanDirForKomaModIds(appPaths.getDataRoot().resolve("koma-client").resolve("mods").resolve(targetBucket), found);
+        scanDirForKomaModIds(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods").resolve(targetBucket), found);
+        if (isLegacy189Forge) {
+            scanDirForKomaModIds(appPaths.getDataRoot().resolve("koma-client").resolve("mods"), found);
+            scanDirForKomaModIds(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods"), found);
+        }
+        return new ArrayList<>(found);
+    }
+
+    private void scanDirForKomaModIds(Path dir, Set<String> out) {
+        if (!Files.isDirectory(dir)) return;
+        try (var stream = Files.list(dir)) {
+            for (Path p : stream.filter(Files::isRegularFile).toList()) {
+                String name = p.getFileName().toString();
+                if (!name.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
+                String id = resolveKomaModId(name);
+                if (!id.isEmpty()) out.add(id);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public boolean installBundledKomaMod(Path gameDir, String mcVersion, String loader, String modId) {
+        if (gameDir == null || modId == null || modId.isBlank()) return false;
+        String cleanLoader = loader == null ? "vanilla" : loader.trim().toLowerCase(Locale.ROOT);
+        String cleanMc = mcVersion == null ? "" : mcVersion.trim().toLowerCase(Locale.ROOT);
+        if (KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(cleanMc)) {
+            cleanMc = KOMA_CLIENT_BASE_MC;
+            cleanLoader = "forge";
+        }
+        String targetBucket = cleanMc + "-" + cleanLoader;
+        String resourcePrefix = "koma-client/mods/" + targetBucket + "/";
+        boolean isLegacy189Forge = KOMA_CLIENT_BASE_MC.equals(cleanMc) && "forge".equals(cleanLoader);
+        Path modsDir = gameDir.resolve("mods");
+        try {
+            Files.createDirectories(modsDir);
+            Files.deleteIfExists(getKomaOptOutFile(gameDir, modId));
+        } catch (IOException ignored) {}
+
+        // 1. Copy from JAR classpath resources
+        try {
+            java.net.URL codeSource = getClass().getProtectionDomain().getCodeSource().getLocation();
+            if (codeSource != null) {
+                Path location = Path.of(codeSource.toURI());
+                if (Files.isRegularFile(location) && location.toString().toLowerCase(Locale.ROOT).endsWith(".jar")) {
+                    try (java.util.zip.ZipFile jar = new java.util.zip.ZipFile(location.toFile())) {
+                        var entries = jar.entries();
+                        while (entries.hasMoreElements()) {
+                            java.util.zip.ZipEntry ze = entries.nextElement();
+                            String name = ze.getName();
+                            if (ze.isDirectory() || !name.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
+                            String matched = null;
+                            if (name.startsWith(resourcePrefix)) {
+                                matched = name.substring(resourcePrefix.length());
+                            } else if (isLegacy189Forge && name.startsWith("koma-client/mods/")
+                                && name.substring("koma-client/mods/".length()).indexOf('/') < 0) {
+                                matched = name.substring("koma-client/mods/".length());
+                            }
+                            if (matched != null && !matched.contains("/") && modId.equals(resolveKomaModId(matched))) {
+                                Path dest = FileUtils.resolveSafe(modsDir, FileUtils.sanitizeFilename(matched));
+                                try (var in = jar.getInputStream(ze)) {
+                                    Files.copy(in, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                                }
+                                logManager.info("KomaMods", "Installed " + modId + " (" + targetBucket + "): " + matched);
+                                return true;
+                            }
+                        }
+                    }
+                } else if (Files.isDirectory(location)) {
+                    if (copySingleKomaModFromDir(location.resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir, modId)) return true;
+                    if (isLegacy189Forge && copySingleKomaModFromDir(location.resolve("koma-client").resolve("mods"), modsDir, modId)) return true;
+                }
+            }
+        } catch (Exception ex) {
+            logManager.warn("KomaMods", "Failed installing " + modId + " from bundle: " + ex.getMessage());
+        }
+
+        // 2. Fallback to drop-in folders
+        if (copySingleKomaModFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir, modId)) return true;
+        if (copySingleKomaModFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir, modId)) return true;
+        if (isLegacy189Forge) {
+            if (copySingleKomaModFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods"), modsDir, modId)) return true;
+            if (copySingleKomaModFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods"), modsDir, modId)) return true;
+        }
+        return false;
+    }
+
+    private boolean copySingleKomaModFromDir(Path sourceDir, Path modsDir, String modId) {
+        if (!Files.isDirectory(sourceDir)) return false;
+        try (var stream = Files.list(sourceDir)) {
+            for (Path src : stream.filter(Files::isRegularFile).toList()) {
+                String name = src.getFileName().toString();
+                if (!name.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
+                if (modId.equals(resolveKomaModId(name))) {
+                    Path dest = FileUtils.resolveSafe(modsDir, FileUtils.sanitizeFilename(name));
+                    Files.copy(src, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    logManager.info("KomaMods", "Installed " + modId + " from drop-in folder: " + name);
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    public boolean uninstallBundledKomaMod(Path gameDir, String modId) {
+        if (gameDir == null || modId == null || modId.isBlank()) return false;
+        Path modsDir = gameDir.resolve("mods");
+        boolean removedAny = false;
+        try {
+            Files.createDirectories(gameDir);
+            Files.writeString(getKomaOptOutFile(gameDir, modId), "disabled");
+        } catch (IOException ignored) {}
+        if (!Files.isDirectory(modsDir)) return false;
+        try (var stream = Files.list(modsDir)) {
+            for (Path p : stream.filter(Files::isRegularFile).toList()) {
+                String lower = p.getFileName().toString().toLowerCase(Locale.ROOT);
+                if ((lower.endsWith(".jar") || lower.endsWith(".jar.disabled")) && modId.equals(resolveKomaModId(lower))) {
+                    Files.deleteIfExists(p);
+                    removedAny = true;
+                    logManager.info("KomaMods", "Uninstalled " + modId + ": " + p.getFileName());
+                }
+            }
+        } catch (Exception ignored) {}
+        return removedAny;
     }
 
     private JsonNode mergeVersionProfiles(JsonNode base, JsonNode overlay) {

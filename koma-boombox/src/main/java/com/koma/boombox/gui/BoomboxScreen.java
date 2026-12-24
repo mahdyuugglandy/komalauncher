@@ -3,6 +3,7 @@ package com.koma.boombox.gui;
 import com.koma.boombox.KomaBoombox;
 import com.koma.boombox.audio.PlaybackState;
 import com.koma.boombox.audio.TrackInfo;
+import com.koma.boombox.relay.RelayConnectionState;
 import com.koma.boombox.synchronization.BoomboxInstanceState;
 import com.koma.boombox.utils.SecurityValidator;
 import net.minecraft.client.gui.GuiGraphics;
@@ -262,9 +263,16 @@ public class BoomboxScreen extends Screen {
         g.fill(px + 12, py + 13, px + 20, py + 21, ledColor);
         g.drawString(font, "KOMA BOOMBOX", px + 26, py + 13, TEXT_PRIMARY, true);
 
-        // Relay status pill text
-        String relay = KomaBoombox.SYNC_MANAGER.getRelayStatus();
-        g.drawString(font, relay, px + 116, py + 13, KomaBoombox.SYNC_MANAGER.isRelayConnected() ? 0xFF34D399 : TEXT_MUTED, false);
+        // Relay connection status text (explicit state colors)
+        RelayConnectionState connState = KomaBoombox.SYNC_MANAGER.getConnectionState();
+        int relayColor = switch (connState) {
+            case CONNECTED -> 0xFF34D399;
+            case CONNECTING, RECONNECTING -> 0xFFF59E0B;
+            case CONNECTION_FAILED -> 0xFFF87171;
+            default -> TEXT_MUTED;
+        };
+        String relay = shorten(KomaBoombox.SYNC_MANAGER.getRelayStatus(), 28);
+        g.drawString(font, relay, px + 114, py + 13, relayColor, false);
 
         // Now Playing card
         int cardY = py + 80;

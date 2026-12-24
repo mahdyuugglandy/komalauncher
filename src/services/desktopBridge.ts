@@ -32,6 +32,9 @@ interface KomaNativeBridge {
   scanInstalledContent(installationId: string, kind: string): string;
   toggleContentFile(installationId: string, kind: string, fileName: string, enabled: boolean): boolean;
   deleteContentFile(installationId: string, kind: string, fileName: string): boolean;
+  listKomaMods?(installationId: string): string;
+  installKomaMod?(installationId: string, modId: string): boolean;
+  uninstallKomaMod?(installationId: string, modId: string): boolean;
   getAccounts(): string;
   createOfflineAccount(username: string): string;
   startMicrosoftLogin(optionalClientId: string): boolean;
@@ -314,6 +317,44 @@ export function toggleDesktopContentFile(installationId: string, kind: ContentKi
 export function deleteDesktopContentFile(installationId: string, kind: ContentKind, fileName: string): boolean {
   try {
     return Boolean(getDesktopBridge()?.deleteContentFile(installationId, kind, fileName));
+  } catch {
+    return false;
+  }
+}
+
+export interface KomaModStatus {
+  id: string;
+  mcVersion: string;
+  loader: string;
+  compatible: boolean;
+  bundledAvailable: boolean;
+  installed: boolean;
+  enabled: boolean;
+  fileName: string;
+}
+
+export function listDesktopKomaMods(installationId: string): KomaModStatus[] | null {
+  try {
+    const raw = getDesktopBridge()?.listKomaMods?.(installationId);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as KomaModStatus[];
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function installDesktopKomaMod(installationId: string, modId: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.installKomaMod?.(installationId, modId));
+  } catch {
+    return false;
+  }
+}
+
+export function uninstallDesktopKomaMod(installationId: string, modId: string): boolean {
+  try {
+    return Boolean(getDesktopBridge()?.uninstallKomaMod?.(installationId, modId));
   } catch {
     return false;
   }

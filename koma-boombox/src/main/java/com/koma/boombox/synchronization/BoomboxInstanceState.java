@@ -20,6 +20,7 @@ public class BoomboxInstanceState {
     public long startTimeEpochMs = 0L;
     public long pausedPositionMs = 0L;
     public long updatedAtMs = 0L;
+    public long serverSeq = 0L;
 
     public BoomboxInstanceState() {}
 
@@ -46,6 +47,7 @@ public class BoomboxInstanceState {
         c.startTimeEpochMs = startTimeEpochMs;
         c.pausedPositionMs = pausedPositionMs;
         c.updatedAtMs = updatedAtMs;
+        c.serverSeq = serverSeq;
         return c;
     }
 }

@@ -5,6 +5,8 @@ import com.koma.boombox.audio.PlaybackState;
 import com.koma.boombox.audio.TrackInfo;
 import com.koma.boombox.config.BoomboxConfig;
 import com.koma.boombox.relay.BoomboxRelayClient;
+import com.koma.boombox.relay.RelayConnectionState;
+import com.koma.boombox.utils.BoomboxLogger;
 import com.koma.boombox.utils.SecurityValidator;
 
 import java.util.ArrayList;
@@ -13,61 +15,111 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * Central state coordinator for all local and remote Boomboxes.
- * Ensures singleplayer works completely offline while multiplayer servers automatically
- * sync playback state, track info, start timestamps, and positions via WebSocket relay.
+ * Ensures:
+ * - Singleplayer works fully offline when relay is disabled or unconfigured.
+ * - Multiplayer servers sync playback state, track info, timestamps, and positions via WebSocket relay.
+ * - All relay callbacks execute safely on the Minecraft client thread via drainMainThreadTasks().
+ * - Updates are ordered by monotonic serverSeq so client clock skew never drops remote Boomboxes.
+ * - Active local Boomboxes are automatically restored after a WebSocket reconnect.
  */
 public final class BoomboxSyncManager implements BoomboxRelayClient.RelayListener {
     private final BoomboxConfig config;
     private final BoomboxAudioManager audioManager;
     private final BoomboxRelayClient relayClient;
     private final Map<String, BoomboxInstanceState> states = new ConcurrentHashMap<>();
+    private final ConcurrentLinkedQueue<Runnable> mainThreadQueue = new ConcurrentLinkedQueue<>();
 
     private volatile String currentSessionKey = "";
     private volatile String localClientId = UUID.randomUUID().toString();
-    private volatile String relayStatus = "Offline";
+    private volatile String relayStatus = "DISCONNECTED";
+    private volatile RelayConnectionState connectionState = RelayConnectionState.DISCONNECTED;
     private volatile boolean relayConnected = false;
+    private volatile int peerCount = 0;
+    private volatile boolean inWorld = false;
     private volatile long lastPortableSyncMs = 0L;
 
     public BoomboxSyncManager(BoomboxConfig config) {
         this.config = config;
         this.audioManager = new BoomboxAudioManager(config, this::handleTrackEnded);
-        this.relayClient = new BoomboxRelayClient(this);
+        this.relayClient = new BoomboxRelayClient(config, this, this::collectActiveLocalStatesForRestore);
     }
 
     public BoomboxAudioManager getAudioManager() { return audioManager; }
     public String getRelayStatus() { return relayStatus; }
+    public RelayConnectionState getConnectionState() { return connectionState; }
     public boolean isRelayConnected() { return relayConnected; }
+    public int getPeerCount() { return peerCount; }
     public String getLocalClientId() { return localClientId; }
+    public long getLastPongEpochMs() { return relayClient.getLastPongEpochMs(); }
+    public long getLastHeartbeatSentEpochMs() { return relayClient.getLastHeartbeatSentEpochMs(); }
+
+    public void drainMainThreadTasks() {
+        Runnable task;
+        int guard = 0;
+        while (guard++ < 64 && (task = mainThreadQueue.poll()) != null) {
+            try {
+                task.run();
+            } catch (Exception e) {
+                BoomboxLogger.warn("Main-thread sync task failed: " + e.getMessage());
+            }
+        }
+    }
 
     public void onJoinWorld(String serverAddress, String dimensionId, String playerTag) {
+        this.inWorld = true;
         this.localClientId = SessionKeyResolver.sha256Short((playerTag == null ? "p" : playerTag) + "|" + System.nanoTime());
         String key = SessionKeyResolver.resolveSessionKey(serverAddress, dimensionId);
         this.currentSessionKey = key;
-        if (!config.relayUrl.isBlank()) {
+        if (config.relayEnabled && !config.relayUrl.isBlank()) {
             relayClient.connect(config.relayUrl, key, localClientId);
         } else {
             relayConnected = false;
-            relayStatus = "Singleplayer / Local";
+            connectionState = RelayConnectionState.DISCONNECTED;
+            relayStatus = config.relayEnabled ? "Local Mode (No Relay)" : "Relay Disabled";
         }
     }
 
     public void onLeaveWorld() {
+        this.inWorld = false;
+        mainThreadQueue.clear();
         audioManager.stopAll();
         states.clear();
         relayClient.disconnect();
         currentSessionKey = "";
+        peerCount = 0;
     }
 
     public void reconnectRelay() {
-        if (!currentSessionKey.isBlank() && !config.relayUrl.isBlank()) {
+        if (!inWorld || currentSessionKey.isBlank()) {
+            relayClient.disconnect();
+            relayStatus = config.relayEnabled ? "Not in world" : "Relay Disabled";
+            connectionState = RelayConnectionState.DISCONNECTED;
+            return;
+        }
+        if (config.relayEnabled && !config.relayUrl.isBlank()) {
             relayClient.connect(config.relayUrl, currentSessionKey, localClientId);
         } else {
             relayClient.disconnect();
-            relayStatus = config.relayUrl.isBlank() ? "Local Mode (No Relay)" : "Not in world";
+            relayStatus = config.relayEnabled ? "Local Mode (No Relay)" : "Relay Disabled";
+            connectionState = RelayConnectionState.DISCONNECTED;
         }
+    }
+
+    private List<BoomboxInstanceState> collectActiveLocalStatesForRestore() {
+        List<BoomboxInstanceState> out = new ArrayList<>();
+        String portablePrefix = "portable-" + localClientId;
+        for (BoomboxInstanceState st : states.values()) {
+            if (st == null || st.track == null) continue;
+            if (st.state == PlaybackState.STOPPED) continue;
+            if (st.id.equals(portablePrefix) || st.isPlaced()) {
+                out.add(st.copy());
+            }
+        }
+        return out;
     }
 
     public BoomboxInstanceState getOrCreateLocalBoombox(String id, String ownerTag, String mode, double x, double y, double z, float yaw) {
@@ -204,6 +256,7 @@ public final class BoomboxSyncManager implements BoomboxRelayClient.RelayListene
     }
 
     public void tickListener(String localPortableId, double px, double py, double pz, float yawDeg) {
+        drainMainThreadTasks();
         BoomboxInstanceState portable = states.get(localPortableId);
         if (portable != null && !portable.isPlaced() && portable.state == PlaybackState.PLAYING) {
             portable.x = px;
@@ -211,7 +264,7 @@ public final class BoomboxSyncManager implements BoomboxRelayClient.RelayListene
             portable.z = pz;
             portable.yaw = yawDeg;
             long now = System.currentTimeMillis();
-            if ((now - lastPortableSyncMs) > 650L) {
+            if ((now - lastPortableSyncMs) > 500L) {
                 lastPortableSyncMs = now;
                 portable.updatedAtMs = now;
                 relayClient.broadcastUpsert(portable);
@@ -231,36 +284,57 @@ public final class BoomboxSyncManager implements BoomboxRelayClient.RelayListene
     }
 
     @Override
-    public void onSessionSnapshot(List<BoomboxInstanceState> remoteStates) {
-        for (BoomboxInstanceState s : remoteStates) {
-            if (s != null && s.id != null) {
-                states.put(s.id, s);
-                audioManager.syncFromState(s);
+    public void onSessionSnapshot(List<BoomboxInstanceState> remoteStates, int peers, boolean restored) {
+        mainThreadQueue.add(() -> {
+            this.peerCount = peers;
+            for (BoomboxInstanceState s : remoteStates) {
+                if (s != null && s.id != null) {
+                    // Don't overwrite our own active local portable state with stale snapshot data
+                    if (s.id.equals("portable-" + localClientId) && states.containsKey(s.id)) {
+                        continue;
+                    }
+                    states.put(s.id, s);
+                    audioManager.syncFromState(s);
+                }
             }
-        }
+        });
     }
 
     @Override
     public void onBoomboxUpsert(BoomboxInstanceState remoteState) {
         if (remoteState == null || remoteState.id == null) return;
-        BoomboxInstanceState current = states.get(remoteState.id);
-        if (current != null && current.updatedAtMs > remoteState.updatedAtMs) {
-            return;
-        }
-        states.put(remoteState.id, remoteState);
-        audioManager.syncFromState(remoteState);
+        mainThreadQueue.add(() -> {
+            BoomboxInstanceState current = states.get(remoteState.id);
+            // Order by monotonic serverSeq when available to avoid client clock skew dropping updates
+            if (current != null && remoteState.serverSeq > 0L && current.serverSeq > remoteState.serverSeq) {
+                return;
+            }
+            states.put(remoteState.id, remoteState);
+            audioManager.syncFromState(remoteState);
+        });
     }
 
     @Override
     public void onBoomboxRemove(String boomboxId) {
-        states.remove(boomboxId);
-        audioManager.stop(boomboxId);
+        mainThreadQueue.add(() -> {
+            states.remove(boomboxId);
+            audioManager.stop(boomboxId);
+        });
     }
 
     @Override
-    public void onConnectionStatusChanged(boolean connected, String status) {
-        this.relayConnected = connected;
-        this.relayStatus = status;
+    public void onPeerCountChanged(int peers) {
+        mainThreadQueue.add(() -> this.peerCount = peers);
+    }
+
+    @Override
+    public void onConnectionStateChanged(RelayConnectionState state, String statusText, int peers) {
+        mainThreadQueue.add(() -> {
+            this.connectionState = state;
+            this.relayConnected = (state == RelayConnectionState.CONNECTED);
+            this.relayStatus = statusText;
+            this.peerCount = peers;
+        });
     }
 
     public void shutdown() {

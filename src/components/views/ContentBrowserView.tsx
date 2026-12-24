@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Download, Trash2, Upload, FileDown, Loader2, RefreshCw } from 'lucide-react';
+import { Search, Download, Trash2, Upload, FileDown, Loader2, RefreshCw, Sparkles, Music2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useLauncher } from '../../context/LauncherContext';
 import {
   fetchModrinthProjectVersions,
@@ -7,9 +7,50 @@ import {
   searchModrinthProjects,
   type ModrinthVersionOption,
 } from '../../services/apis';
+import {
+  installDesktopKomaMod,
+  isDesktopHost,
+  listDesktopKomaMods,
+  uninstallDesktopKomaMod,
+  type KomaModStatus,
+} from '../../services/desktopBridge';
 import { sha1OfFile } from '../../utils/crypto';
 import { QuickTargetBar } from '../QuickTargetBar';
 import type { ContentKind, DiscoveredProject } from '../../types/launcher';
+
+interface KomaExclusiveModDef {
+  id: 'koma-cosmetics' | 'koma-boombox';
+  name: string;
+  version: string;
+  keybind: string;
+  supported: string[];
+  descriptionEn: string;
+  descriptionFa: string;
+  accent: string;
+}
+
+const KOMA_EXCLUSIVE_MODS: KomaExclusiveModDef[] = [
+  {
+    id: 'koma-cosmetics',
+    name: 'KOMA Cosmetics',
+    version: '1.2.0',
+    keybind: 'K',
+    supported: ['1.20.1 Fabric', '1.20.1 Forge', '1.8.9 Forge'],
+    descriptionEn: 'Live 3D hats, glasses, wings, accessories, and WebP-converted PNG capes with instant in-game editing and Appwrite multiplayer sync.',
+    descriptionFa: 'کلاه، عینک، بال، اکسسوری سه‌بعدی و شنل PNG/WebP با تغییر زنده داخل بازی (کلید K) و همگام‌سازی چندنفره با اکانت KOMA.',
+    accent: '#9333EA',
+  },
+  {
+    id: 'koma-boombox',
+    name: 'KOMA Boombox',
+    version: '1.0.0',
+    keybind: 'B / /boombox',
+    supported: ['1.20.1 Forge', '1.20.1 Fabric'],
+    descriptionEn: 'Portable & placed 3D Boombox with streaming MP3/OGG/WAV spatial audio, black-and-purple GUI, playlist, and Render-ready WebSocket relay sync (heartbeat + auto-reconnect).',
+    descriptionFa: 'بوم‌باکس سه‌بعدی قابل‌حمل و روی زمین با پخش استریم MP3/OGG/WAV سه‌بعدی، رابط مشکی-بنفش و سرور رله WebSocket همراه با Heartbeat و اتصال مجدد خودکار (کلید B یا /boombox).',
+    accent: '#10B981',
+  },
+];
 
 interface ContentBrowserViewProps {
   kind: ContentKind;
@@ -102,8 +143,9 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
   } = useLauncher();
 
   const isModpack = kind === 'modpack';
+  const isMod = kind === 'mod';
   const isFa = settings.language === 'fa';
-  const [tab, setTab] = useState<'installed' | 'discover'>('installed');
+  const [tab, setTab] = useState<'installed' | 'koma' | 'discover'>('installed');
   const [installedQuery, setInstalledQuery] = useState('');
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [sort, setSort] = useState<'relevance' | 'downloads' | 'follows' | 'updated'>('downloads');
@@ -111,11 +153,30 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
   const [results, setResults] = useState<DiscoveredProject[]>([]);
   const [source, setSource] = useState<'live' | 'cached'>('live');
   const [loading, setLoading] = useState(false);
+  const [komaStatuses, setKomaStatuses] = useState<Record<string, KomaModStatus>>({});
+  const [komaBusyId, setKomaBusyId] = useState<string | null>(null);
   const [versionsByProject, setVersionsByProject] = useState<Record<string, ModrinthVersionOption[]>>({});
   const [loadingVersionsFor, setLoadingVersionsFor] = useState<Record<string, boolean>>({});
   const [selectedVersionByProject, setSelectedVersionByProject] = useState<Record<string, string>>({});
   const searchReqIdRef = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const refreshKomaMods = () => {
+    if (!isMod || !selectedInstallation) {
+      setKomaStatuses({});
+      return;
+    }
+    const list = listDesktopKomaMods(selectedInstallation.id);
+    if (!list) {
+      setKomaStatuses({});
+      return;
+    }
+    const map: Record<string, KomaModStatus> = {};
+    for (const row of list) {
+      map[row.id] = row;
+    }
+    setKomaStatuses(map);
+  };
 
   const subFolder =
     kind === 'mod'
@@ -212,11 +273,13 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
   useEffect(() => {
     if (tab === 'installed') {
       refreshContent(kind);
+    } else if (tab === 'koma') {
+      refreshKomaMods();
     } else if (tab === 'discover' && (results.length === 0 || source === 'cached')) {
       void runSearch(discoverQuery, sort, filterByActive);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, kind]);
+  }, [tab, kind, selectedInstallation?.id]);
 
   // Automatically re-fetch live Modrinth results when connectivity returns
   useEffect(() => {
@@ -329,6 +392,8 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
             onClick={() => {
               if (tab === 'discover') {
                 void runSearch(discoverQuery, sort);
+              } else if (tab === 'koma') {
+                refreshKomaMods();
               } else {
                 refreshContent(kind);
               }
@@ -372,8 +437,22 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Installed ({installedCount})
+            {isFa ? `نصب‌شده (${installedCount})` : `Installed (${installedCount})`}
           </button>
+          {isMod && (
+            <button
+              type="button"
+              onClick={() => setTab('koma')}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${
+                tab === 'koma'
+                  ? 'bg-purple-600 text-white shadow-sm'
+                  : 'text-purple-500 dark:text-purple-300 hover:text-purple-600 dark:hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {isFa ? `مودهای KOMA (${KOMA_EXCLUSIVE_MODS.length})` : `KOMA Mods (${KOMA_EXCLUSIVE_MODS.length})`}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setTab('discover')}
@@ -383,7 +462,7 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            Discover (Modrinth)
+            {isFa ? 'کشف (Modrinth)' : 'Discover (Modrinth)'}
           </button>
         </div>
 
@@ -396,6 +475,12 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
               placeholder={`Search installed ${title.toLowerCase()}…`}
               className="w-full ps-9 pe-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#12121B]/85 border border-black/10 dark:border-white/10 text-slate-900 dark:text-white"
             />
+          </div>
+        ) : tab === 'koma' ? (
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            {isFa
+              ? 'مودهای اختصاصی KOMA با پشتیبانی از Forge و Fabric'
+              : 'Exclusive KOMA mods built for Forge & Fabric'}
           </div>
         ) : (
           <form
@@ -605,6 +690,180 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {/* Exclusive KOMA Mods Tab */}
+      {tab === 'koma' && isMod && (
+        <div className="space-y-4">
+          {!selectedInstallation && (
+            <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {isFa
+                ? 'ابتدا یک پروفایل (Installation) در بالای صفحه انتخاب کنید تا مودهای KOMA روی همان نسخه نصب شوند.'
+                : 'Select an Installation profile above to install or remove KOMA mods for it.'}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {KOMA_EXCLUSIVE_MODS.map((mod) => {
+              const st = komaStatuses[mod.id];
+              const mc = selectedInstallation?.minecraftVersion?.toLowerCase() || '';
+              const loader = selectedInstallation?.loader?.toLowerCase() || '';
+              const isCompatibleFallback =
+                mod.id === 'koma-cosmetics'
+                  ? (mc === '1.20.1' && (loader === 'fabric' || loader === 'forge')) ||
+                    (mc === '1.8.9' && loader === 'forge') ||
+                    mc.includes('koma-client')
+                  : mc === '1.20.1' && (loader === 'forge' || loader === 'fabric');
+              const compatible = st ? st.compatible : isCompatibleFallback;
+              const installed = Boolean(st?.installed);
+              const busy = komaBusyId === mod.id;
+              const desktop = isDesktopHost();
+
+              const handleToggleInstall = () => {
+                if (!selectedInstallation) {
+                  notify(
+                    isFa ? 'پروفایلی انتخاب نشده' : 'No Installation Selected',
+                    isFa ? 'ابتدا یک پروفایل بسازید یا انتخاب کنید.' : 'Create or select an installation first.',
+                    'warning'
+                  );
+                  return;
+                }
+                if (!desktop) {
+                  notify(
+                    isFa ? 'نیازمند لانچر دسکتاپ' : 'Desktop Launcher Required',
+                    isFa ? 'نصب مستقیم مودهای KOMA داخل نسخه دسکتاپ انجام می‌شود.' : 'Direct KOMA mod installation runs inside the desktop launcher.',
+                    'info'
+                  );
+                  return;
+                }
+                setKomaBusyId(mod.id);
+                try {
+                  if (installed) {
+                    const ok = uninstallDesktopKomaMod(selectedInstallation.id, mod.id);
+                    notify(
+                      mod.name,
+                      ok
+                        ? isFa ? 'از این پروفایل حذف شد.' : 'Removed from active installation.'
+                        : isFa ? 'حذف ناموفق بود.' : 'Could not remove mod.',
+                      ok ? 'success' : 'error'
+                    );
+                  } else {
+                    const ok = installDesktopKomaMod(selectedInstallation.id, mod.id);
+                    notify(
+                      mod.name,
+                      ok
+                        ? isFa ? 'با موفقیت روی پروفایل فعال نصب شد!' : 'Installed to active installation!'
+                        : isFa
+                          ? 'فایل JAR این مود برای نسخه/لودر انتخابی در پکیج یافت نشد.'
+                          : 'No bundled JAR found for the selected Minecraft version/loader.',
+                      ok ? 'success' : 'warning'
+                    );
+                  }
+                  refreshKomaMods();
+                  refreshContent('mod');
+                } finally {
+                  setKomaBusyId(null);
+                }
+              };
+
+              return (
+                <div
+                  key={mod.id}
+                  className="bg-white/85 dark:bg-[#12121B]/90 backdrop-blur-md border border-purple-500/25 rounded-xl p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="w-12 h-12 rounded-xl flex items-center justify-center text-white shrink-0 shadow-lg"
+                          style={{ background: `linear-gradient(135deg, ${mod.accent}, #1e1b4b)` }}
+                        >
+                          {mod.id === 'koma-boombox' ? <Music2 className="w-6 h-6" /> : <Sparkles className="w-6 h-6" />}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                              {mod.name}
+                            </h3>
+                            <span className="text-[11px] font-mono text-purple-400">v{mod.version}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {isFa ? `کلید: ${mod.keybind}` : `Keybind: ${mod.keybind}`}
+                          </div>
+                        </div>
+                      </div>
+                      {installed && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {isFa ? 'نصب‌شده' : 'Installed'}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      {isFa ? mod.descriptionFa : mod.descriptionEn}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {mod.supported.map((label) => (
+                        <span
+                          key={label}
+                          className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-black/5 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 border border-black/10 dark:border-white/[0.08]"
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-black/5 dark:border-white/[0.06] flex items-center justify-between gap-2">
+                    <span className={`text-[11px] font-medium ${compatible ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      {selectedInstallation
+                        ? compatible
+                          ? isFa
+                            ? `سازگار با ${selectedInstallation.loader} ${selectedInstallation.minecraftVersion}`
+                            : `Compatible with ${selectedInstallation.loader} ${selectedInstallation.minecraftVersion}`
+                          : isFa
+                            ? `ناسازگار با ${selectedInstallation.loader} ${selectedInstallation.minecraftVersion}`
+                            : `Requires ${mod.supported.join(' / ')}`
+                        : isFa
+                          ? 'پروفایلی انتخاب نشده'
+                          : 'No active profile'}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={busy || !selectedInstallation || (!installed && !compatible)}
+                      onClick={handleToggleInstall}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                        installed
+                          ? 'bg-red-500/15 text-red-400 hover:bg-red-500/25'
+                          : 'text-white hover:brightness-110'
+                      }`}
+                      style={
+                        installed
+                          ? undefined
+                          : { background: `linear-gradient(135deg, ${settings.secondaryColor}, ${settings.accentColor})` }
+                      }
+                    >
+                      {busy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : installed ? (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
+                      {installed
+                        ? isFa ? 'حذف' : 'Remove'
+                        : isFa ? 'نصب' : 'Install'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
