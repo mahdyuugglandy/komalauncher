@@ -17,7 +17,14 @@ import java.lang.reflect.Type;
 import java.util.Map;
 
 @SideOnly(Side.CLIENT)
-@Mod(modid = KomaCosmeticsMod.MODID, name = "KOMA Cosmetics", version = KomaCosmeticsMod.VERSION, clientSideOnly = true)
+@Mod(
+    modid = KomaCosmeticsMod.MODID,
+    name = "KOMA Cosmetics",
+    version = KomaCosmeticsMod.VERSION,
+    clientSideOnly = true,
+    acceptedMinecraftVersions = "[1.8,1.8.9]",
+    acceptableRemoteVersions = "*"
+)
 public class KomaCosmeticsMod {
     public static final String MODID = "komacosmetics";
     public static final String VERSION = "1.2.0";

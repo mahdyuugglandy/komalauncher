@@ -38,28 +38,28 @@ repositories {
 }
 
 def twelvemonkeysVersion = '3.13.1'
+def twelvemonkeysRange = "[${twelvemonkeysVersion},3.14)"
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
 
     // Pure-Java WebP decoder (supports VP8, VP8L & lossless alpha) bundled via Jar-in-Jar
-    implementation(jarJar("com.twelvemonkeys.imageio:imageio-webp:${twelvemonkeysVersion}")) {
-        jarJar.pin(it, twelvemonkeysVersion)
-    }
-    implementation(jarJar("com.twelvemonkeys.imageio:imageio-core:${twelvemonkeysVersion}")) {
-        jarJar.pin(it, twelvemonkeysVersion)
-    }
-    implementation(jarJar("com.twelvemonkeys.imageio:imageio-metadata:${twelvemonkeysVersion}")) {
-        jarJar.pin(it, twelvemonkeysVersion)
-    }
-    implementation(jarJar("com.twelvemonkeys.common:common-lang:${twelvemonkeysVersion}")) {
-        jarJar.pin(it, twelvemonkeysVersion)
-    }
-    implementation(jarJar("com.twelvemonkeys.common:common-io:${twelvemonkeysVersion}")) {
-        jarJar.pin(it, twelvemonkeysVersion)
-    }
-    implementation(jarJar("com.twelvemonkeys.common:common-image:${twelvemonkeysVersion}")) {
-        jarJar.pin(it, twelvemonkeysVersion)
+    def twelveMonkeysDeps = [
+        ['com.twelvemonkeys.imageio', 'imageio-webp'],
+        ['com.twelvemonkeys.imageio', 'imageio-core'],
+        ['com.twelvemonkeys.imageio', 'imageio-metadata'],
+        ['com.twelvemonkeys.common', 'common-lang'],
+        ['com.twelvemonkeys.common', 'common-io'],
+        ['com.twelvemonkeys.common', 'common-image']
+    ]
+    twelveMonkeysDeps.each { coords ->
+        def g = coords[0]
+        def a = coords[1]
+        implementation "${g}:${a}:${twelvemonkeysVersion}"
+        jarJar(group: g, name: a, version: twelvemonkeysRange) {
+            jarJar.pin(it, twelvemonkeysVersion)
+            jarJar.ranged(it, twelvemonkeysRange)
+        }
     }
 }
 

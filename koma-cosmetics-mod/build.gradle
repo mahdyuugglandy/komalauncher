@@ -64,7 +64,7 @@ jar {
 
 remapJar {
     archiveClassifier = ''
-    inputFile.set(jar.archiveFile)
+    input.set(jar.archiveFile)
 }
 
 tasks.named('build').configure {

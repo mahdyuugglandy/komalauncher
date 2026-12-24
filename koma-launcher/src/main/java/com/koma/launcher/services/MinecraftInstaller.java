@@ -735,15 +735,31 @@ public final class MinecraftInstaller {
      * and loader (`<mc>-<loader>`, e.g. `1.20.1-fabric`, `1.20.1-forge`, `1.8.9-forge`) into `<gameDir>/mods/`
      * without overwriting user-added mods.
      */
-    public void syncKomaClientMods(Path gameDir, String mcVersion, String loader) {
-        if (gameDir == null) return;
+    private String[] normalizeKomaBucket(String mcVersion, String loader) {
         String cleanLoader = loader == null ? "vanilla" : loader.trim().toLowerCase(Locale.ROOT);
-        if ("vanilla".equals(cleanLoader) || cleanLoader.isBlank()) return;
         String cleanMc = mcVersion == null ? "" : mcVersion.trim().toLowerCase(Locale.ROOT);
-        if (KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(cleanMc)) {
+        if (KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(cleanMc)
+            || cleanMc.startsWith("1.8.9-forge")
+            || cleanMc.startsWith("1.8.9 forge")) {
             cleanMc = KOMA_CLIENT_BASE_MC;
             cleanLoader = "forge";
+        } else if (cleanMc.startsWith("1.8.9-") && cleanMc.contains("forge")) {
+            cleanMc = KOMA_CLIENT_BASE_MC;
+            cleanLoader = "forge";
+        } else if (cleanLoader.contains("fabric")) {
+            cleanLoader = "fabric";
+        } else if (cleanLoader.contains("forge") && !cleanLoader.contains("neoforge")) {
+            cleanLoader = "forge";
         }
+        return new String[]{cleanMc, cleanLoader};
+    }
+
+    public void syncKomaClientMods(Path gameDir, String mcVersion, String loader) {
+        if (gameDir == null) return;
+        String[] normalized = normalizeKomaBucket(mcVersion, loader);
+        String cleanMc = normalized[0];
+        String cleanLoader = normalized[1];
+        if ("vanilla".equals(cleanLoader) || cleanLoader.isBlank()) return;
         String targetBucket = cleanMc + "-" + cleanLoader; // e.g. "1.20.1-fabric", "1.20.1-forge", "1.8.9-forge"
         String resourcePrefix = "koma-client/mods/" + targetBucket + "/";
         boolean isLegacy189Forge = KOMA_CLIENT_BASE_MC.equals(cleanMc) && "forge".equals(cleanLoader);
@@ -861,12 +877,9 @@ public final class MinecraftInstaller {
     }
 
     public List<Map<String, Object>> listKomaModsForInstance(Path gameDir, String mcVersion, String loader) {
-        String cleanLoader = loader == null ? "vanilla" : loader.trim().toLowerCase(Locale.ROOT);
-        String cleanMc = mcVersion == null ? "" : mcVersion.trim().toLowerCase(Locale.ROOT);
-        if (KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(cleanMc)) {
-            cleanMc = KOMA_CLIENT_BASE_MC;
-            cleanLoader = "forge";
-        }
+        String[] normalized = normalizeKomaBucket(mcVersion, loader);
+        String cleanMc = normalized[0];
+        String cleanLoader = normalized[1];
         String targetBucket = cleanMc + "-" + cleanLoader;
         Path modsDir = gameDir != null ? gameDir.resolve("mods") : null;
 
