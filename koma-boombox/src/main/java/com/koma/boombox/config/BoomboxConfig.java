@@ -23,7 +23,7 @@ import java.util.Locale;
  * Stored in <mcDir>/config/koma_boombox.json.
  */
 public class BoomboxConfig {
-    public static final String DEFAULT_RELAY_URL = "wss://YOUR-RENDER-SERVICE.onrender.com";
+    public static final String DEFAULT_RELAY_URL = "wss://koma-boombox-relay.onrender.com";
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final int MAX_RECENT = 20;
@@ -78,11 +78,11 @@ public class BoomboxConfig {
     }
 
     public void sanitize() {
-        if (relayUrl == null) {
+        if (relayUrl == null || relayUrl.isBlank() || isPlaceholderUrl(relayUrl)) {
             relayUrl = DEFAULT_RELAY_URL;
         } else {
             String validated = SecurityValidator.validateRelayUrl(relayUrl);
-            relayUrl = validated.isEmpty() ? "" : validated;
+            relayUrl = validated.isEmpty() ? DEFAULT_RELAY_URL : validated;
         }
         heartbeatIntervalSec = Math.max(30, Math.min(60, heartbeatIntervalSec));
         maxReconnectDelaySec = Math.max(5, Math.min(60, maxReconnectDelaySec));

@@ -29,7 +29,7 @@ Synchronizes Boombox playback, track changes, positions, and active session snap
 4. Deploy and copy your generated URL (e.g. `https://koma-boombox-relay.onrender.com`).
 5. In Minecraft (KOMA Boombox → **Config**), paste the WebSocket URL using `wss://`:
    `wss://koma-boombox-relay.onrender.com`
-   *(Replace `YOUR-RENDER-SERVICE` with your real Render service name on both players' clients.)*
+   *(Already set as the built-in default in both Forge and Fabric mods.)*
 
 ### Render Free Tier Note
 Render Free Tier services may spin down after periods of inactivity. Application `HEARTBEAT`/`PONG` messages keep connections healthy during active gameplay, **not** indefinitely while idle, and the mod's exponential backoff auto-reconnect handles cold starts gracefully.

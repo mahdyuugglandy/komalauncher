@@ -33,15 +33,15 @@ All three issues are now fixed. **Both players must set the same live `wss://...
    - **Health Check Path**: `/health`
 4. Copy your service URL and enter it in **KOMA Boombox → Config** using `wss://`:
    ```
-   wss://YOUR-RENDER-SERVICE.onrender.com
+   wss://koma-boombox-relay.onrender.com
    ```
-   *(Default config value is the placeholder `wss://YOUR-RENDER-SERVICE.onrender.com`; replace it with your deployed Render URL.)*
+   *(Already configured as the built-in default in both Forge and Fabric builds.)*
 
 > **Render Free Tier note:** Heartbeats keep connections responsive during active gameplay, but cannot guarantee permanent uptime on a free tier host. Render may spin down idle services; the mod handles cold starts gracefully with backoff reconnection and clear UI status.
 
 ## Configuration (`config/koma_boombox.json`)
 - `relayEnabled` (`true`) — enable/disable multiplayer relay connection
-- `relayUrl` (`"wss://YOUR-RENDER-SERVICE.onrender.com"`) — WebSocket relay URL
+- `relayUrl` (`"wss://koma-boombox-relay.onrender.com"`) — WebSocket relay URL
 - `heartbeatIntervalSec` (`45`, range `30–60`) — heartbeat interval
 - `reconnectEnabled` (`true`) — toggle automatic reconnection
 - `maxReconnectDelaySec` (`60`, range `5–60`) — maximum exponential backoff delay
