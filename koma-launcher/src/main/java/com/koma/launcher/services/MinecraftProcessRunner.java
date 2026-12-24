@@ -140,13 +140,9 @@ public final class MinecraftProcessRunner {
                 Files.createDirectories(gameDir.resolve("resourcepacks"));
                 Files.createDirectories(gameDir.resolve("shaderpacks"));
 
-                boolean isKomaClient = MinecraftInstaller.KOMA_CLIENT_INSTALLATION_ID.equals(inst.id)
-                    || MinecraftInstaller.KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(inst.name)
-                    || (MinecraftInstaller.KOMA_CLIENT_BASE_MC.equals(inst.minecraftVersion)
-                        && "Forge".equalsIgnoreCase(inst.loader)
-                        && MinecraftInstaller.KOMA_CLIENT_FORGE_VERSION.equals(inst.loaderVersion));
-                if (isKomaClient) {
-                    installer.syncKomaClientMods(gameDir);
+                // Sync version- & loader-specific KOMA Cosmetics mod into all modded instances (Fabric 1.20.1, Forge 1.20.1, Forge 1.8.9, etc.)
+                if (inst.loader != null && !"Vanilla".equalsIgnoreCase(inst.loader.trim())) {
+                    installer.syncKomaClientMods(gameDir, inst.minecraftVersion, inst.loader);
                 }
 
                 // 3. Install/verify version, loader, libraries, natives, and assets
@@ -447,6 +443,12 @@ public final class MinecraftProcessRunner {
             case "ZGC" -> cmd.add("-XX:+UseZGC");
             case "Shenandoah" -> cmd.add("-XX:+UseShenandoahGC");
             default -> cmd.add("-XX:+UseG1GC");
+        }
+
+        // KOMA Cosmetics mod integration: share exact launcher data root & player UUID for instant live edits
+        cmd.add("-Dkoma.data.dir=" + appPaths.getDataRoot().toAbsolutePath().normalize());
+        if (uuid != null && !uuid.isBlank()) {
+            cmd.add("-Dkoma.player.uuid=" + uuid);
         }
 
         // User-supplied JVM args (split safely without shell)

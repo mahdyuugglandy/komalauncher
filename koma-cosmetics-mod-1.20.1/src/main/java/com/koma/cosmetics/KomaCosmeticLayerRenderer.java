@@ -22,7 +22,6 @@ import org.joml.Matrix4f;
  * - 3D custom_mcjson store cosmetics (wings, hats, glasses, accessories)
  */
 public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-    private static final ResourceLocation WHITE_TEX = new ResourceLocation("minecraft", "textures/misc/white.png");
     private final CosmeticAssetCache cache;
 
     public KomaCosmeticLayerRenderer(
@@ -115,18 +114,18 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer,
             poseStack.translate(0f, 0.28f, 0.22f);
         }
 
-        CosmeticProfile.Transform t = slot.transform != null ? slot.transform : new CosmeticProfile.Transform();
+        CosmeticProfile.Transform t = slot.ensureTransform();
         poseStack.translate(t.posX * 0.0625f, -t.posY * 0.0625f, -t.posZ * 0.0625f);
         poseStack.mulPose(Axis.YP.rotationDegrees(t.rotY));
         poseStack.mulPose(Axis.XP.rotationDegrees(t.rotX));
         poseStack.mulPose(Axis.ZP.rotationDegrees(t.rotZ));
-        float userScale = Math.max(0.25f, Math.min(2.5f, t.scale));
+        float userScale = Math.max(0.25f, Math.min(2.5f, t.scale <= 0f ? 1f : t.scale));
         poseStack.scale(userScale, userScale, userScale);
 
         int[] p = parseHex(slot.primaryColor, new int[]{124, 58, 237});
         int[] s = parseHex(slot.secondaryColor, new int[]{30, 27, 46});
         int[] a = parseHex(slot.accentColor, new int[]{168, 85, 247});
-        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
+        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucent(cache.getWhiteTexture()));
 
         JsonObject model = cache.getOrLoadMcJsonModel(itemId);
         if (model != null && model.has("elements") && model.get("elements").isJsonArray()) {

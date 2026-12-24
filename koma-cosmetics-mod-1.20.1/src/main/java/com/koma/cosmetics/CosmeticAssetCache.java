@@ -1,5 +1,7 @@
 package com.koma.cosmetics;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -7,32 +9,84 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * Loads KOMA player cosmetic profiles and cached PNG/mcjson assets directly from
- * KOMA Launcher's local disk cache (%APPDATA%\KOMA-Launcher\koma-cosmetics\).
- * Supports companion PNG textures automatically converted by the launcher from .webp capes.
+ * Loads KOMA player cosmetic profiles, local asset cache, instant in-game edits,
+ * and real-time Appwrite multiplayer sync for Forge 1.20.1.
  */
 public class CosmeticAssetCache {
-    private static final long RELOAD_INTERVAL_MS = 10_000L;
+    private static final String DEFAULT_APPWRITE_ENDPOINT = "https://sgp.cloud.appwrite.io/v1";
+    private static final String DEFAULT_APPWRITE_PROJECT = "6b27c21f000868e9a7bc";
+    private static final String DEFAULT_APPWRITE_DB = "6b27c2cb0008f0845006";
+    private static final String COSMETICS_COLLECTION = "cosmetics_profiles";
+    private static final String PUBLIC_SITE_BASE = "https://mahdyuugglandy.github.io/komalauncher";
 
-    private final File cosmeticsRoot;
-    private final File assetsDir;
-    private final Map<String, CachedProfile> profileCache = new ConcurrentHashMap<>();
-    private final Map<String, ResourceLocation> capeTextureCache = new ConcurrentHashMap<>();
-    private final Map<String, JsonObject> modelCache = new ConcurrentHashMap<>();
+    private static final long LOCAL_RELOAD_MS = 1_500L;
+    private static final long REMOTE_REFRESH_MS = 5_000L;
+
+    public static final class CatalogItem {
+        public final String id;
+        public final String name;
+        public final String slot;
+        public final String attachment;
+        public final String primaryColor;
+        public final String secondaryColor;
+        public final String accentColor;
+        public final String modelUrl;
+        public final String imageUrl;
+        public final String modelFormat;
+        public final boolean animated;
+
+        public CatalogItem(
+            String id, String name, String slot, String attachment,
+            String primaryColor, String secondaryColor, String accentColor,
+            String modelUrl, String imageUrl, String modelFormat, boolean animated
+        ) {
+            this.id = id;
+            this.name = name;
+            this.slot = slot;
+            this.attachment = attachment;
+            this.primaryColor = primaryColor;
+            this.secondaryColor = secondaryColor;
+            this.accentColor = accentColor;
+            this.modelUrl = modelUrl;
+            this.imageUrl = imageUrl;
+            this.modelFormat = modelFormat;
+            this.animated = animated;
+        }
+    }
 
     private static final class CachedProfile {
-        final CosmeticProfile profile;
-        final long loadedAt;
-        final long lastModified;
+        volatile CosmeticProfile profile;
+        volatile long loadedAt;
+        volatile long lastModified;
 
         CachedProfile(CosmeticProfile profile, long loadedAt, long lastModified) {
             this.profile = profile;
@@ -41,10 +95,47 @@ public class CosmeticAssetCache {
         }
     }
 
+    private final File cosmeticsRoot;
+    private final File assetsDir;
+    private final String appwriteEndpoint;
+    private final String appwriteProject;
+    private final String appwriteDatabase;
+
+    private final Map<String, CachedProfile> profileCache = new ConcurrentHashMap<>();
+    private final Set<String> remoteInFlight = ConcurrentHashMap.newKeySet();
+    private final Set<String> assetDownloadsInFlight = ConcurrentHashMap.newKeySet();
+    private final Map<String, ResourceLocation> capeTextureCache = new ConcurrentHashMap<>();
+    private final Map<String, JsonObject> modelCache = new ConcurrentHashMap<>();
+    private final Map<String, CatalogItem> catalogMap = new ConcurrentHashMap<>();
+    private final Map<String, String> manifestFileNames = new ConcurrentHashMap<>();
+    private final ExecutorService executor = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "koma-cosmetics-io");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private volatile ResourceLocation whiteTextureId = null;
+    private volatile boolean catalogFetchStarted = false;
+    private volatile String lastSyncStatus = "Ready";
+
     public CosmeticAssetCache() {
         File dataRoot = resolveKomaDataRoot();
         this.cosmeticsRoot = new File(dataRoot, "koma-cosmetics");
         this.assetsDir = new File(this.cosmeticsRoot, "assets");
+        this.cosmeticsRoot.mkdirs();
+        this.assetsDir.mkdirs();
+
+        this.appwriteEndpoint = propOrDefault("koma.appwrite.endpoint", DEFAULT_APPWRITE_ENDPOINT).replaceAll("/+$", "");
+        this.appwriteProject = propOrDefault("koma.appwrite.project", DEFAULT_APPWRITE_PROJECT);
+        this.appwriteDatabase = propOrDefault("koma.appwrite.database", DEFAULT_APPWRITE_DB);
+
+        loadManifest();
+        ensureCatalogLoadedAsync();
+    }
+
+    private static String propOrDefault(String key, String fallback) {
+        String v = System.getProperty(key);
+        return (v != null && !v.isBlank()) ? v.trim() : fallback;
     }
 
     private File resolveKomaDataRoot() {
@@ -59,60 +150,285 @@ public class CosmeticAssetCache {
         return new File(System.getProperty("user.home"), ".koma-launcher");
     }
 
-    public CosmeticProfile getProfile(UUID playerUuid) {
-        if (playerUuid == null) return null;
-        String key = playerUuid.toString().toLowerCase();
-        File profileFile = new File(cosmeticsRoot, key + ".json");
-        long now = System.currentTimeMillis();
-        CachedProfile cached = profileCache.get(key);
-        if (cached != null && (now - cached.loadedAt) < RELOAD_INTERVAL_MS) {
-            return cached.profile;
+    public String getLastSyncStatus() {
+        return lastSyncStatus;
+    }
+
+    public UUID resolveLocalPlayerUuid() {
+        String prop = System.getProperty("koma.player.uuid");
+        UUID parsed = parseUuidFlexible(prop);
+        if (parsed != null) return parsed;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.getUUID() != null) {
+            return mc.player.getUUID();
         }
-        if (!profileFile.isFile()) {
-            profileCache.put(key, new CachedProfile(null, now, 0L));
-            return null;
-        }
-        long mod = profileFile.lastModified();
-        if (cached != null && cached.lastModified == mod) {
-            profileCache.put(key, new CachedProfile(cached.profile, now, mod));
-            return cached.profile;
-        }
-        try (InputStreamReader reader = new InputStreamReader(new FileInputStream(profileFile), StandardCharsets.UTF_8)) {
-            CosmeticProfile profile = CosmeticProfile.GSON.fromJson(reader, CosmeticProfile.class);
-            if (profile != null && profile.equipped != null) {
-                CosmeticProfile.EquippedSlot capeSlot = profile.equipped.get("capes");
-                if (capeSlot != null && !capeSlot.resolveId().isEmpty()) {
-                    profile.capeId = capeSlot.resolveId();
-                }
+        if (mc.getUser() != null) {
+            UUID fromUser = parseUuidFlexible(mc.getUser().getUuid());
+            if (fromUser != null) return fromUser;
+            String name = mc.getUser().getName();
+            if (name != null && !name.isBlank()) {
+                return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
             }
-            profileCache.put(key, new CachedProfile(profile, now, mod));
-            return profile;
+        }
+        return UUID.nameUUIDFromBytes("OfflinePlayer:Player".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static UUID parseUuidFlexible(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String clean = raw.trim().toLowerCase(Locale.ROOT);
+        try {
+            if (clean.length() == 32 && !clean.contains("-")) {
+                clean = clean.substring(0, 8) + "-" + clean.substring(8, 12) + "-"
+                    + clean.substring(12, 16) + "-" + clean.substring(16, 20) + "-" + clean.substring(20);
+            }
+            return UUID.fromString(clean);
         } catch (Exception ignored) {
-            return cached != null ? cached.profile : null;
+            return null;
         }
     }
 
-    /**
-     * Resolves a cape PNG texture on the render thread.
-     * The KOMA Launcher automatically converts .webp capes into a sibling <capeId>.png file.
-     */
+    public ResourceLocation getWhiteTexture() {
+        if (whiteTextureId != null) return whiteTextureId;
+        try {
+            NativeImage img = new NativeImage(1, 1, true);
+            img.setPixelRGBA(0, 0, 0xFFFFFFFF);
+            DynamicTexture tex = new DynamicTexture(img);
+            whiteTextureId = Minecraft.getInstance().getTextureManager()
+                .register("koma_white_pixel", tex);
+            return whiteTextureId;
+        } catch (Exception ignored) {
+            return new ResourceLocation("minecraft", "textures/misc/white.png");
+        }
+    }
+
+    public CosmeticProfile getProfile(UUID playerUuid) {
+        if (playerUuid == null) return null;
+        String key = playerUuid.toString().toLowerCase(Locale.ROOT);
+        long now = System.currentTimeMillis();
+        boolean isLocal = key.equals(resolveLocalPlayerUuid().toString().toLowerCase(Locale.ROOT));
+
+        CachedProfile cached = profileCache.get(key);
+        if (cached != null) {
+            long ttl = isLocal ? LOCAL_RELOAD_MS : REMOTE_REFRESH_MS;
+            if ((now - cached.loadedAt) < ttl) {
+                return cached.profile;
+            }
+        }
+
+        File profileFile = new File(cosmeticsRoot, key + ".json");
+        if (profileFile.isFile()) {
+            long mod = profileFile.lastModified();
+            if (cached == null || cached.lastModified != mod) {
+                CosmeticProfile loaded = readProfileFile(profileFile);
+                if (loaded != null) {
+                    normalizeProfile(loaded, key);
+                    cached = new CachedProfile(loaded, now, mod);
+                    profileCache.put(key, cached);
+                    return loaded;
+                }
+            } else {
+                cached.loadedAt = now;
+            }
+        } else if (isLocal) {
+            if (cached == null) {
+                cached = new CachedProfile(null, now, 0L);
+                profileCache.put(key, cached);
+            } else {
+                cached.loadedAt = now;
+            }
+        }
+
+        if (remoteInFlight.add(key)) {
+            if (cached != null) cached.loadedAt = now;
+            executor.submit(() -> {
+                try {
+                    CosmeticProfile remote = fetchFromAppwrite(key);
+                    if (remote != null) {
+                        normalizeProfile(remote, key);
+                        CosmeticProfile current = profileCache.containsKey(key) ? profileCache.get(key).profile : null;
+                        if (isLocal && current != null && current.updatedAt != null && !current.updatedAt.isEmpty()
+                            && remote.updatedAt != null && current.updatedAt.compareTo(remote.updatedAt) > 0) {
+                            return;
+                        }
+                        long mod = profileFile.isFile() ? profileFile.lastModified() : 0L;
+                        profileCache.put(key, new CachedProfile(remote, System.currentTimeMillis(), mod));
+                    }
+                } finally {
+                    remoteInFlight.remove(key);
+                }
+            });
+        }
+        return cached != null ? cached.profile : null;
+    }
+
+    public CosmeticProfile getOrCreateLocalProfile() {
+        UUID uuid = resolveLocalPlayerUuid();
+        String key = uuid.toString().toLowerCase(Locale.ROOT);
+        CosmeticProfile p = getProfile(uuid);
+        if (p == null) {
+            p = new CosmeticProfile();
+            p.playerUuid = key;
+            Minecraft mc = Minecraft.getInstance();
+            p.username = mc.getUser() != null ? mc.getUser().getName() : "Player";
+            p.equipped = new HashMap<>();
+            profileCache.put(key, new CachedProfile(p, System.currentTimeMillis(), 0L));
+        }
+        if (p.equipped == null) p.equipped = new HashMap<>();
+        return p;
+    }
+
+    public void applyLocalEditInstant(CosmeticProfile profile) {
+        if (profile == null) return;
+        UUID uuid = resolveLocalPlayerUuid();
+        String key = uuid.toString().toLowerCase(Locale.ROOT);
+        profile.playerUuid = key;
+        profile.updatedAt = Instant.now().toString();
+        normalizeProfile(profile, key);
+        profileCache.put(key, new CachedProfile(profile, System.currentTimeMillis(), -1L));
+    }
+
+    public void saveAndSyncLocalProfileAsync(CosmeticProfile profile) {
+        if (profile == null) return;
+        applyLocalEditInstant(profile);
+        String key = profile.playerUuid.toLowerCase(Locale.ROOT);
+        String jsonSnapshot = CosmeticProfile.GSON.toJson(profile);
+        lastSyncStatus = "Saving…";
+
+        executor.submit(() -> {
+            boolean diskOk = false;
+            try {
+                cosmeticsRoot.mkdirs();
+                File target = new File(cosmeticsRoot, key + ".json");
+                File tmp = new File(cosmeticsRoot, key + ".json.tmp");
+                try (OutputStreamWriter w = new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8)) {
+                    w.write(jsonSnapshot);
+                }
+                try {
+                    Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (Exception fallback) {
+                    Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                }
+                diskOk = true;
+                CachedProfile cp = profileCache.get(key);
+                if (cp != null) cp.lastModified = target.lastModified();
+            } catch (Exception ignored) {
+            }
+
+            boolean cloudOk = pushToAppwrite(profile);
+            if (cloudOk) {
+                lastSyncStatus = "Synced live";
+            } else if (diskOk) {
+                lastSyncStatus = "Saved locally";
+            } else {
+                lastSyncStatus = "Save failed";
+            }
+        });
+    }
+
+    public List<CatalogItem> getSelectableItemsForSlot(String slot, CosmeticProfile profile) {
+        String normSlot = CosmeticProfile.normalizeSlot(slot);
+        Map<String, CatalogItem> byId = new LinkedHashMap<>();
+
+        if (profile != null) {
+            if ("capes".equals(normSlot) && profile.capeId != null && !profile.capeId.isBlank()) {
+                byId.put(profile.capeId, describeItem(profile.capeId, "capes", null));
+            }
+            if (profile.equipped != null) {
+                CosmeticProfile.EquippedSlot eq = profile.equipped.get(normSlot);
+                if (eq != null && !eq.resolveId().isEmpty()) {
+                    byId.put(eq.resolveId(), describeItem(eq.resolveId(), normSlot, eq));
+                }
+            }
+        }
+
+        loadManifest();
+        for (String pid : manifestFileNames.keySet()) {
+            CatalogItem meta = catalogMap.get(pid);
+            if (meta != null && normSlot.equals(meta.slot)) {
+                byId.putIfAbsent(pid, meta);
+            } else if (meta == null && inferSlotFromId(pid).equals(normSlot)) {
+                byId.putIfAbsent(pid, describeItem(pid, normSlot, null));
+            }
+        }
+        File[] files = assetsDir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (!f.isFile()) continue;
+                String fn = f.getName();
+                if ("manifest.json".equalsIgnoreCase(fn)) continue;
+                int dot = fn.lastIndexOf('.');
+                if (dot <= 0) continue;
+                String id = fn.substring(0, dot);
+                String ext = fn.substring(dot + 1).toLowerCase(Locale.ROOT);
+                if (!ext.equals("json") && !ext.equals("png") && !ext.equals("webp")) continue;
+                CatalogItem meta = catalogMap.get(id);
+                if (meta != null) {
+                    if (normSlot.equals(meta.slot)) byId.putIfAbsent(id, meta);
+                } else {
+                    String inferred = ext.equals("png") || ext.equals("webp") ? "capes" : inferSlotFromId(id);
+                    if (normSlot.equals(inferred)) byId.putIfAbsent(id, describeItem(id, normSlot, null));
+                }
+            }
+        }
+
+        for (CatalogItem item : catalogMap.values()) {
+            if (normSlot.equals(item.slot)) byId.putIfAbsent(item.id, item);
+        }
+
+        List<CatalogItem> list = new ArrayList<>(byId.values());
+        list.sort(Comparator.comparing(a -> a.name.toLowerCase(Locale.ROOT)));
+        return list;
+    }
+
+    public CatalogItem describeItem(String itemId, String slot, CosmeticProfile.EquippedSlot eq) {
+        CatalogItem meta = catalogMap.get(itemId);
+        if (meta != null) return meta;
+        String niceName = (eq != null && eq.name != null && !eq.name.isBlank()) ? eq.name : prettifyId(itemId);
+        return new CatalogItem(
+            itemId, niceName, slot,
+            eq != null && eq.attachment != null && !eq.attachment.isBlank() ? eq.attachment : CosmeticProfile.defaultAttachmentForSlot(slot),
+            eq != null && eq.primaryColor != null ? eq.primaryColor : "#7C3AED",
+            eq != null && eq.secondaryColor != null ? eq.secondaryColor : "#1E1B2E",
+            eq != null && eq.accentColor != null ? eq.accentColor : "#A855F7",
+            eq != null && eq.modelUrl != null ? eq.modelUrl : "",
+            "",
+            eq != null && eq.modelFormat != null ? eq.modelFormat : ("capes".equals(slot) ? "texture" : "mcjson"),
+            eq != null && eq.animated
+        );
+    }
+
+    private static String inferSlotFromId(String id) {
+        String lower = id.toLowerCase(Locale.ROOT);
+        if (lower.contains("cape")) return "capes";
+        if (lower.contains("hat") || lower.contains("crown") || lower.contains("helm") || lower.contains("ear")) return "hats";
+        if (lower.contains("glass") || lower.contains("mask") || lower.contains("visor") || lower.contains("goggle")) return "glasses";
+        if (lower.contains("wing") || lower.contains("back") || lower.contains("jet") || lower.contains("tail") || lower.contains("aegis")) return "back";
+        return "other";
+    }
+
+    private static String prettifyId(String id) {
+        String s = id.replace('_', ' ').replace('-', ' ').trim();
+        return s.length() > 26 ? s.substring(0, 26) + "…" : s;
+    }
+
     public ResourceLocation getOrLoadCapeTexture(String capeId) {
         if (capeId == null || capeId.isBlank()) return null;
-        String safeId = sanitizeId(capeId);
-        if (safeId.isEmpty()) return null;
-
-        ResourceLocation existing = capeTextureCache.get(safeId);
+        String cleanA = sanitizeLauncherAssetId(capeId);
+        String cleanB = sanitizeLegacyId(capeId);
+        ResourceLocation existing = capeTextureCache.get(cleanA);
         if (existing != null) return existing;
 
-        File pngFile = new File(assetsDir, safeId + ".png");
-        if (!pngFile.isFile()) return null;
-
+        File pngFile = findAssetFile(capeId, ".png");
+        if (pngFile == null || !pngFile.isFile()) {
+            maybeDownloadAssetAsync(capeId, "capes");
+            return null;
+        }
         try (FileInputStream fis = new FileInputStream(pngFile)) {
             NativeImage image = NativeImage.read(fis);
             DynamicTexture texture = new DynamicTexture(image);
-            ResourceLocation loc = Minecraft.getInstance().getTextureManager()
-                .register("koma_cape_" + safeId.replace('-', '_'), texture);
-            capeTextureCache.put(safeId, loc);
+            String regKey = ("koma_cape_" + cleanB).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+            ResourceLocation loc = Minecraft.getInstance().getTextureManager().register(regKey, texture);
+            capeTextureCache.put(cleanA, loc);
             return loc;
         } catch (Exception ignored) {
             return null;
@@ -121,22 +437,342 @@ public class CosmeticAssetCache {
 
     public JsonObject getOrLoadMcJsonModel(String itemId) {
         if (itemId == null || itemId.isBlank()) return null;
-        String safeId = sanitizeId(itemId);
-        if (safeId.isEmpty()) return null;
-        if (modelCache.containsKey(safeId)) return modelCache.get(safeId);
+        String cleanA = sanitizeLauncherAssetId(itemId);
+        if (modelCache.containsKey(cleanA)) return modelCache.get(cleanA);
 
-        File jsonFile = new File(assetsDir, safeId + ".json");
-        if (!jsonFile.isFile()) return null;
+        File jsonFile = findAssetFile(itemId, ".json");
+        if (jsonFile == null || !jsonFile.isFile()) {
+            maybeDownloadAssetAsync(itemId, inferSlotFromId(itemId));
+            return null;
+        }
         try (InputStreamReader reader = new InputStreamReader(new FileInputStream(jsonFile), StandardCharsets.UTF_8)) {
             JsonObject obj = JsonParser.parseReader(reader).getAsJsonObject();
-            modelCache.put(safeId, obj);
+            modelCache.put(cleanA, obj);
             return obj;
         } catch (Exception ignored) {
             return null;
         }
     }
 
-    private String sanitizeId(String raw) {
-        return raw.trim().toLowerCase().replaceAll("[^a-z0-9._-]", "");
+    private File findAssetFile(String rawId, String ext) {
+        String c1 = sanitizeLauncherAssetId(rawId);
+        String c2 = sanitizeLegacyId(rawId);
+        String[] candidates = new String[]{
+            manifestFileNames.getOrDefault(rawId, ""),
+            manifestFileNames.getOrDefault(c1, ""),
+            c1 + ext,
+            c2 + ext,
+            rawId + ext
+        };
+        for (String name : candidates) {
+            if (name == null || name.isBlank()) continue;
+            if (".png".equals(ext) && name.toLowerCase(Locale.ROOT).endsWith(".webp")) {
+                File sibling = new File(assetsDir, name.substring(0, name.length() - 5) + ".png");
+                if (sibling.isFile()) return sibling;
+                continue;
+            }
+            if (!name.toLowerCase(Locale.ROOT).endsWith(ext)) continue;
+            File f = new File(assetsDir, name);
+            if (f.isFile()) return f;
+        }
+        return null;
+    }
+
+    private void maybeDownloadAssetAsync(String itemId, String slot) {
+        CatalogItem meta = catalogMap.get(itemId);
+        if (meta == null) return;
+        String rawUrl = "capes".equals(slot)
+            ? (!meta.modelUrl.isEmpty() ? meta.modelUrl : meta.imageUrl)
+            : meta.modelUrl;
+        if (rawUrl == null || rawUrl.isBlank()) return;
+        String resolvedUrl = resolveAssetUrl(rawUrl);
+        if (!isAllowedUrl(resolvedUrl)) return;
+        String lower = resolvedUrl.toLowerCase(Locale.ROOT);
+        if (!lower.endsWith(".png") && !lower.endsWith(".json")) return;
+        String key = itemId + "|" + resolvedUrl;
+        if (!assetDownloadsInFlight.add(key)) return;
+
+        executor.submit(() -> {
+            try {
+                String safeId = sanitizeLauncherAssetId(itemId);
+                String ext = lower.endsWith(".json") ? ".json" : ".png";
+                File dest = new File(assetsDir, safeId + ext);
+                if (dest.isFile() && dest.length() > 0L) return;
+                HttpURLConnection conn = (HttpURLConnection) new URL(resolvedUrl).openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(8000);
+                if (conn.getResponseCode() == 200) {
+                    File tmp = new File(assetsDir, safeId + ext + ".tmp");
+                    try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                        byte[] buf = new byte[8192];
+                        int r;
+                        long total = 0L;
+                        while ((r = in.read(buf)) != -1) {
+                            total += r;
+                            if (total > 4 * 1024 * 1024L) throw new RuntimeException("Asset too large");
+                            out.write(buf, 0, r);
+                        }
+                    }
+                    Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    modelCache.remove(safeId);
+                    capeTextureCache.remove(safeId);
+                }
+                conn.disconnect();
+            } catch (Exception ignored) {
+            } finally {
+                assetDownloadsInFlight.remove(key);
+            }
+        });
+    }
+
+    private void loadManifest() {
+        File mf = new File(assetsDir, "manifest.json");
+        if (!mf.isFile()) return;
+        try (InputStreamReader r = new InputStreamReader(new FileInputStream(mf), StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(r).getAsJsonObject();
+            for (String k : root.keySet()) {
+                JsonObject val = root.getAsJsonObject(k);
+                String fn = val.has("fileName") ? val.get("fileName").getAsString() : "";
+                if (!fn.isBlank()) manifestFileNames.put(k, fn);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void ensureCatalogLoadedAsync() {
+        if (catalogFetchStarted) return;
+        catalogFetchStarted = true;
+        executor.submit(() -> {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(PUBLIC_SITE_BASE + "/data/store-products.json").openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(8000);
+                if (conn.getResponseCode() != 200) return;
+                String body = readStream(conn.getInputStream());
+                JsonElement parsed = JsonParser.parseString(body);
+                if (!parsed.isJsonArray()) return;
+                JsonArray arr = parsed.getAsJsonArray();
+                for (JsonElement je : arr) {
+                    if (!je.isJsonObject()) continue;
+                    JsonObject o = je.getAsJsonObject();
+                    String id = str(o, "id", "");
+                    if (id.isEmpty()) continue;
+                    String cat = str(o, "category", inferSlotFromId(id));
+                    String slot = CosmeticProfile.normalizeSlot(cat);
+                    catalogMap.put(id, new CatalogItem(
+                        id,
+                        str(o, "name", prettifyId(id)),
+                        slot,
+                        str(o, "attachment", CosmeticProfile.defaultAttachmentForSlot(slot)),
+                        str(o, "primaryColor", "#7C3AED"),
+                        str(o, "secondaryColor", "#1E1B2E"),
+                        str(o, "accentColor", "#A855F7"),
+                        str(o, "modelUrl", ""),
+                        str(o, "imageUrl", ""),
+                        str(o, "modelFormat", "capes".equals(slot) ? "texture" : "mcjson"),
+                        o.has("animated") && o.get("animated").getAsBoolean()
+                    ));
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+
+    private CosmeticProfile fetchFromAppwrite(String playerUuid) {
+        String docId = uuidToDocId(playerUuid);
+        if (docId.isEmpty() || appwriteEndpoint.isEmpty() || appwriteProject.isEmpty()) return null;
+        HttpURLConnection conn = null;
+        try {
+            String url = appwriteEndpoint + "/databases/" + appwriteDatabase
+                + "/collections/" + COSMETICS_COLLECTION + "/documents/" + docId;
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(4500);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("X-Appwrite-Project", appwriteProject);
+            if (conn.getResponseCode() != 200) return null;
+
+            JsonObject doc = JsonParser.parseString(readStream(conn.getInputStream())).getAsJsonObject();
+            CosmeticProfile p = new CosmeticProfile();
+            p.playerUuid = str(doc, "playerUuid", playerUuid).toLowerCase(Locale.ROOT);
+            p.username = str(doc, "username", "");
+            p.selectedSkinId = str(doc, "selectedSkinId", "");
+            p.skinModel = str(doc, "skinModel", "Classic");
+            p.capeId = str(doc, "capeId", "");
+            p.capeColor = str(doc, "capeColor", "#1E1033");
+            p.updatedAt = str(doc, "updatedAt", "");
+            p.equipped = new HashMap<>();
+            String eqRaw = str(doc, "equippedJson", "{}");
+            try {
+                JsonObject eqObj = JsonParser.parseString(eqRaw).getAsJsonObject();
+                for (String slotKey : eqObj.keySet()) {
+                    JsonElement el = eqObj.get(slotKey);
+                    if (el != null && el.isJsonObject()) {
+                        CosmeticProfile.EquippedSlot slot = CosmeticProfile.GSON.fromJson(el, CosmeticProfile.EquippedSlot.class);
+                        if (slot != null && !slot.resolveId().isEmpty()) {
+                            p.equipped.put(slotKey, slot);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            return p;
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private boolean pushToAppwrite(CosmeticProfile profile) {
+        String docId = uuidToDocId(profile.playerUuid);
+        if (docId.isEmpty() || appwriteEndpoint.isEmpty() || appwriteProject.isEmpty()) return false;
+
+        JsonObject payload = new JsonObject();
+        payload.addProperty("playerUuid", profile.playerUuid.toLowerCase(Locale.ROOT));
+        payload.addProperty("username", profile.username != null ? profile.username : "");
+        payload.addProperty("selectedSkinId", profile.selectedSkinId != null ? profile.selectedSkinId : "");
+        payload.addProperty("skinModel", "Slim".equalsIgnoreCase(profile.skinModel) ? "Slim" : "Classic");
+        payload.addProperty("capeId", profile.capeId != null ? profile.capeId : "");
+        payload.addProperty("capeColor", profile.capeColor != null ? profile.capeColor : "#1E1033");
+        String eqJson = CosmeticProfile.GSON.toJson(profile.equipped != null ? profile.equipped : new HashMap<>());
+        if (eqJson.length() > 4096) {
+            Map<String, Object> compact = new HashMap<>();
+            if (profile.equipped != null) {
+                for (Map.Entry<String, CosmeticProfile.EquippedSlot> e : profile.equipped.entrySet()) {
+                    CosmeticProfile.EquippedSlot s = e.getValue();
+                    if (s == null || s.resolveId().isEmpty()) continue;
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("itemId", s.resolveId());
+                    item.put("category", s.category);
+                    item.put("attachment", s.attachment);
+                    item.put("transform", s.ensureTransform());
+                    compact.put(e.getKey(), item);
+                }
+            }
+            eqJson = CosmeticProfile.GSON.toJson(compact);
+            if (eqJson.length() > 4096) eqJson = "{}";
+        }
+        payload.addProperty("equippedJson", eqJson);
+        payload.addProperty("updatedAt", profile.updatedAt != null ? profile.updatedAt : Instant.now().toString());
+
+        JsonObject wrapper = new JsonObject();
+        wrapper.add("data", payload);
+        String body = wrapper.toString();
+
+        String baseUrl = appwriteEndpoint + "/databases/" + appwriteDatabase
+            + "/collections/" + COSMETICS_COLLECTION + "/documents";
+
+        int patchCode = sendJsonRequest(baseUrl + "/" + docId, "PATCH", body);
+        if (patchCode >= 200 && patchCode < 300) return true;
+        if (patchCode == 404) {
+            JsonObject createWrapper = new JsonObject();
+            createWrapper.addProperty("documentId", docId);
+            createWrapper.add("data", payload);
+            int postCode = sendJsonRequest(baseUrl, "POST", createWrapper.toString());
+            return postCode >= 200 && postCode < 300;
+        }
+        return false;
+    }
+
+    private int sendJsonRequest(String url, String method, String jsonBody) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestMethod(method);
+            conn.setConnectTimeout(4500);
+            conn.setReadTimeout(5000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("X-Appwrite-Project", appwriteProject);
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(jsonBody.getBytes(StandardCharsets.UTF_8));
+            }
+            return conn.getResponseCode();
+        } catch (Exception ignored) {
+            return -1;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static void normalizeProfile(CosmeticProfile p, String uuid) {
+        if (p.playerUuid == null || p.playerUuid.isBlank()) p.playerUuid = uuid;
+        if (p.equipped == null) p.equipped = new HashMap<>();
+        CosmeticProfile.EquippedSlot capeSlot = p.equipped.get("capes");
+        if (capeSlot != null && !capeSlot.resolveId().isEmpty() && (p.capeId == null || p.capeId.isBlank())) {
+            p.capeId = capeSlot.resolveId();
+        }
+    }
+
+    private CosmeticProfile readProfileFile(File file) {
+        try (InputStreamReader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
+            return CosmeticProfile.GSON.fromJson(reader, CosmeticProfile.class);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String readStream(InputStream is) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+        }
+        return sb.toString();
+    }
+
+    private static String str(JsonObject o, String key, String fallback) {
+        if (o == null || !o.has(key) || o.get(key).isJsonNull()) return fallback;
+        try {
+            return o.get(key).getAsString();
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private static String uuidToDocId(String uuid) {
+        if (uuid == null) return "";
+        String clean = uuid.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return clean.length() > 36 ? clean.substring(0, 36) : clean;
+    }
+
+    private static String resolveAssetUrl(String raw) {
+        String t = raw.trim();
+        if (t.startsWith("https://") || t.startsWith("http://")) return t;
+        if (t.startsWith("./")) return PUBLIC_SITE_BASE + "/" + t.substring(2);
+        if (t.startsWith("/")) return PUBLIC_SITE_BASE + t;
+        return PUBLIC_SITE_BASE + "/" + t;
+    }
+
+    private static boolean isAllowedUrl(String raw) {
+        try {
+            URI uri = URI.create(raw);
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+            return "https".equalsIgnoreCase(uri.getScheme()) && (
+                host.equals("mahdyuugglandy.github.io")
+                    || host.endsWith(".github.io")
+                    || host.endsWith(".githubusercontent.com")
+                    || host.endsWith(".appwrite.io")
+                    || host.endsWith(".appwrite.run")
+            );
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String sanitizeLauncherAssetId(String raw) {
+        if (raw == null) return "";
+        String cleaned = raw.trim().replaceAll("[^a-zA-Z0-9_-]", "_");
+        return cleaned.length() > 96 ? cleaned.substring(0, 96) : cleaned;
+    }
+
+    private static String sanitizeLegacyId(String raw) {
+        return raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "");
     }
 }

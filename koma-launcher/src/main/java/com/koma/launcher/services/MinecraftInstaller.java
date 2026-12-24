@@ -721,22 +721,54 @@ public final class MinecraftInstaller {
     }
 
     /**
-     * Copies any bundled KOMA Client mod JARs into `<gameDir>/mods/` without overwriting user-added mods.
-     * Supports:
-     * 1. Packaged launcher resources under `koma-client/mods/*.jar`
-     * 2. External drop-in folder `<dataRoot>/koma-client/mods/*.jar`
-     * 3. App-directory drop-in folder `<user.dir>/koma-client/mods/*.jar`
+     * Legacy overload for KOMA Client 1.8.9 Forge.
      */
     public void syncKomaClientMods(Path gameDir) {
+        syncKomaClientMods(gameDir, KOMA_CLIENT_BASE_MC, "Forge");
+    }
+
+    /**
+     * Copies any bundled KOMA Cosmetics / Client mod JARs matching the instance's Minecraft version
+     * and loader (`<mc>-<loader>`, e.g. `1.20.1-fabric`, `1.20.1-forge`, `1.8.9-forge`) into `<gameDir>/mods/`
+     * without overwriting user-added mods.
+     */
+    public void syncKomaClientMods(Path gameDir, String mcVersion, String loader) {
         if (gameDir == null) return;
+        String cleanLoader = loader == null ? "vanilla" : loader.trim().toLowerCase(Locale.ROOT);
+        if ("vanilla".equals(cleanLoader) || cleanLoader.isBlank()) return;
+        String cleanMc = mcVersion == null ? "" : mcVersion.trim().toLowerCase(Locale.ROOT);
+        if (KOMA_CLIENT_VERSION_ID.equalsIgnoreCase(cleanMc)) {
+            cleanMc = KOMA_CLIENT_BASE_MC;
+            cleanLoader = "forge";
+        }
+        String targetBucket = cleanMc + "-" + cleanLoader; // e.g. "1.20.1-fabric", "1.20.1-forge", "1.8.9-forge"
+        String resourcePrefix = "koma-client/mods/" + targetBucket + "/";
+        boolean isLegacy189Forge = KOMA_CLIENT_BASE_MC.equals(cleanMc) && "forge".equals(cleanLoader);
+
         Path modsDir = gameDir.resolve("mods");
         try {
             Files.createDirectories(modsDir);
-            Files.createDirectories(appPaths.getDataRoot().resolve("koma-client").resolve("mods"));
+            Files.createDirectories(appPaths.getDataRoot().resolve("koma-client").resolve("mods").resolve(targetBucket));
         } catch (IOException ignored) {
         }
 
-        // 1. Copy from classpath JAR resources (`koma-client/mods/*.jar`)
+        // Clean up any mismatched koma-cosmetics-*.jar meant for a different loader/version
+        try (var stream = Files.list(modsDir)) {
+            for (Path existing : stream.filter(Files::isRegularFile).toList()) {
+                String lower = existing.getFileName().toString().toLowerCase(Locale.ROOT);
+                if (!lower.startsWith("koma-cosmetics-") || !lower.endsWith(".jar")) continue;
+                boolean matches =
+                    ("fabric".equals(cleanLoader) && lower.contains("fabric") && lower.contains(cleanMc))
+                    || ("forge".equals(cleanLoader) && !lower.contains("fabric") && lower.contains(cleanMc));
+                if (!matches) {
+                    Files.deleteIfExists(existing);
+                    logManager.info("KomaClient", "Removed mismatched cosmetics mod " + existing.getFileName() + " for " + targetBucket);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        // 1. Copy from classpath JAR resources (`koma-client/mods/<mc>-<loader>/*.jar`)
         try {
             java.net.URL codeSource = getClass().getProtectionDomain().getCodeSource().getLocation();
             if (codeSource != null) {
@@ -747,29 +779,43 @@ public final class MinecraftInstaller {
                         while (entries.hasMoreElements()) {
                             java.util.zip.ZipEntry ze = entries.nextElement();
                             String name = ze.getName();
-                            if (!ze.isDirectory() && name.startsWith("koma-client/mods/") && name.toLowerCase(Locale.ROOT).endsWith(".jar")) {
-                                String fileName = FileUtils.sanitizeFilename(name.substring("koma-client/mods/".length()));
-                                Path dest = FileUtils.resolveSafe(modsDir, fileName);
-                                if (!Files.isRegularFile(dest) || Files.size(dest) != ze.getSize()) {
-                                    try (var in = jar.getInputStream(ze)) {
-                                        Files.copy(in, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                                    }
-                                    logManager.info("KomaClient", "Synced bundled mod: " + fileName);
+                            if (ze.isDirectory() || !name.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
+                            String matchedFileName = null;
+                            if (name.startsWith(resourcePrefix)) {
+                                matchedFileName = name.substring(resourcePrefix.length());
+                            } else if (isLegacy189Forge && name.startsWith("koma-client/mods/")
+                                && name.substring("koma-client/mods/".length()).indexOf('/') < 0) {
+                                matchedFileName = name.substring("koma-client/mods/".length());
+                            }
+                            if (matchedFileName == null || matchedFileName.isBlank() || matchedFileName.contains("/")) continue;
+                            String fileName = FileUtils.sanitizeFilename(matchedFileName);
+                            Path dest = FileUtils.resolveSafe(modsDir, fileName);
+                            if (!Files.isRegularFile(dest) || Files.size(dest) != ze.getSize()) {
+                                try (var in = jar.getInputStream(ze)) {
+                                    Files.copy(in, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                                 }
+                                logManager.info("KomaClient", "Synced bundled mod (" + targetBucket + "): " + fileName);
                             }
                         }
                     }
                 } else if (Files.isDirectory(location)) {
-                    copyModJarsFromDir(location.resolve("koma-client").resolve("mods"), modsDir);
+                    copyModJarsFromDir(location.resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir);
+                    if (isLegacy189Forge) {
+                        copyModJarsFromDir(location.resolve("koma-client").resolve("mods"), modsDir);
+                    }
                 }
             }
         } catch (Exception ex) {
             logManager.warn("KomaClient", "Could not inspect bundled mods: " + ex.getMessage());
         }
 
-        // 2. Copy from external drop-in folders if user placed mods there
-        copyModJarsFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods"), modsDir);
-        copyModJarsFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods"), modsDir);
+        // 2. Copy from external drop-in folders for this exact version-loader bucket
+        copyModJarsFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir);
+        copyModJarsFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods").resolve(targetBucket), modsDir);
+        if (isLegacy189Forge) {
+            copyModJarsFromDir(appPaths.getDataRoot().resolve("koma-client").resolve("mods"), modsDir);
+            copyModJarsFromDir(Path.of(System.getProperty("user.dir", ".")).resolve("koma-client").resolve("mods"), modsDir);
+        }
     }
 
     private void copyModJarsFromDir(Path sourceDir, Path modsDir) {

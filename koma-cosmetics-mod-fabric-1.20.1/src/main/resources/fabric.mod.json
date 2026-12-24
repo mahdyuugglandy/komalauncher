@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "komacosmetics",
+  "version": "${version}",
+  "name": "KOMA Cosmetics",
+  "description": "Live in-game 3D cosmetics customizer (hats, glasses, wings, accessories, WebP-converted PNG capes) synced with KOMA Launcher and other players via Appwrite.",
+  "authors": ["KOMA Launcher"],
+  "contact": {},
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.koma.cosmetics.KomaCosmeticsFabricMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}
