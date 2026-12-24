@@ -56,6 +56,7 @@ public class CosmeticSyncClient {
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<String, CacheEntry>();
     private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
     private final Map<String, ResourceLocation> capeTextureCache = new ConcurrentHashMap<String, ResourceLocation>();
+    private final Map<String, Boolean> capeIsAtlasMap = new ConcurrentHashMap<String, Boolean>();
     private final Map<String, Long> missingCapeRetryAt = new ConcurrentHashMap<String, Long>();
     private final Map<String, String> manifestFileNames = new ConcurrentHashMap<String, String>();
 
@@ -359,10 +360,14 @@ public class CosmeticSyncClient {
                 missingCapeRetryAt.put(cleanA, Long.valueOf(now + MISSING_ASSET_RETRY_MS));
                 return null;
             }
+            int w = img.getWidth();
+            int h = img.getHeight();
+            boolean isAtlas = w > 0 && h > 0 && Math.abs((w / (float) h) - 2.0f) < 0.08f;
             DynamicTexture texture = new DynamicTexture(img);
             String regKey = ("koma_cape_" + cleanA).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
             ResourceLocation loc = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation(regKey, texture);
             capeTextureCache.put(cleanA, loc);
+            capeIsAtlasMap.put(cleanA, Boolean.valueOf(isAtlas));
             missingCapeRetryAt.remove(cleanA);
             return loc;
         } catch (Exception e) {
@@ -372,6 +377,12 @@ public class CosmeticSyncClient {
         } finally {
             try { if (fis != null) fis.close(); } catch (Exception ignored) {}
         }
+    }
+
+    public boolean isStandardCapeAtlas(String capeId) {
+        if (capeId == null || capeId.trim().length() == 0) return false;
+        Boolean v = capeIsAtlasMap.get(sanitizeLauncherAssetId(capeId));
+        return v != null && v.booleanValue();
     }
 
     private File findCapePngFile(String rawId) {

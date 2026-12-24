@@ -26,6 +26,7 @@ public class CosmeticProfile {
         public String geometryKey = "";
         public String modelUrl = "";
         public String modelFormat = "procedural";
+        public Map<String, String> modelTextures = new HashMap<>();
         public String attachment = "head";
         public String primaryColor = "#7C3AED";
         public String secondaryColor = "#1E1B2E";

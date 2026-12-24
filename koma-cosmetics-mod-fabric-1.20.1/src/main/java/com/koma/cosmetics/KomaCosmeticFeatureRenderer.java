@@ -14,14 +14,21 @@ import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.RotationAxis;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /**
- * Fabric 1.20.1 player FeatureRenderer that draws KOMA capes and 3D custom_mcjson / procedural
- * cosmetics with live transform & color updates for both local and remote players.
+ * Fabric 1.20.1 player FeatureRenderer matching KOMA Launcher's 3D preview:
+ * - Real textured capes with 2:1 standard cape atlas UV support (64x32 / 128x64)
+ * - 3D custom_mcjson store cosmetics with element pivot rotations, per-face PNG textures,
+ *   UVs, face rotation, directional shading, cutout vs translucent render layers, and exact anchors/scales.
  */
 public class KomaCosmeticFeatureRenderer
     extends FeatureRenderer<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>> {
+
+    private static final int FULL_BRIGHT = 15728880; // 0xF000F0
+    private static final String[] FACE_ORDER = new String[]{"south", "north", "east", "west", "up", "down"};
 
     private final CosmeticAssetCache cache;
 
@@ -50,7 +57,7 @@ public class KomaCosmeticFeatureRenderer
         CosmeticProfile profile = cache.getProfile(player.getUuid());
         if (profile == null) return;
 
-        // 1. Render real PNG cape texture (with colored fallback while texture downloads)
+        // 1. Render real PNG cape texture (with 2:1 atlas UV detection & colored fallback)
         String capeId = profile.capeId;
         String capePrimary = profile.capeColor;
         String capeAccent = "#C084FC";
@@ -60,14 +67,16 @@ public class KomaCosmeticFeatureRenderer
             if (capeSlot.primaryColor != null && !capeSlot.primaryColor.isBlank()) capePrimary = capeSlot.primaryColor;
             if (capeSlot.accentColor != null && !capeSlot.accentColor.isBlank()) capeAccent = capeSlot.accentColor;
         }
-        if (capeId != null && !capeId.isBlank()) {
+        boolean hasCape = capeId != null && !capeId.isBlank();
+        if (hasCape) {
             Identifier capeTex = cache.getOrLoadCapeTexture(capeId);
             if (capeTex != null) {
-                renderCapeQuad(matrices, vertexConsumers.getBuffer(RenderLayer.getEntitySolid(capeTex)), light, player, animationProgress);
+                boolean isAtlas = cache.isStandardCapeAtlas(capeId);
+                renderCapeQuad(matrices, vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(capeTex)), light, player, animationProgress, isAtlas);
             } else {
                 int[] cp = parseHex(capePrimary, new int[]{30, 16, 51});
                 int[] ca = parseHex(capeAccent, new int[]{192, 132, 252});
-                renderFallbackCape(matrices, vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(cache.getWhiteTexture())), light, player, animationProgress, cp, ca);
+                renderFallbackCape(matrices, vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(cache.getWhiteTexture())), light, player, animationProgress, cp, ca);
             }
         }
 
@@ -77,29 +86,55 @@ public class KomaCosmeticFeatureRenderer
                 if (slot == null) continue;
                 String id = slot.resolveId();
                 if (id.isEmpty() || "capes".equalsIgnoreCase(slot.category)) continue;
-                renderAccessory(matrices, vertexConsumers, light, slot, id, animationProgress);
+                renderAccessory(matrices, vertexConsumers, light, player, slot, id, animationProgress, hasCape);
             }
         }
     }
 
-    private void renderCapeQuad(MatrixStack matrices, VertexConsumer vc, int light, AbstractClientPlayerEntity player, float ageInTicks) {
+    private void renderCapeQuad(
+        MatrixStack matrices,
+        VertexConsumer vc,
+        int light,
+        AbstractClientPlayerEntity player,
+        float ageInTicks,
+        boolean isAtlas
+    ) {
         matrices.push();
         getContextModel().body.rotate(matrices);
         matrices.translate(0.0, 0.02, 0.145);
         float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f) + (player.isInSneakingPose() ? 12f : 0f);
         // Negative X rotation swings the bottom of the cape backward (+Z) behind the player
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-sway));
+
         float hw = 0.3125f;
         float h = 1.0f;
+        float ou1 = isAtlas ? 1f / 64f : 0f;
+        float ov1 = isAtlas ? 1f / 32f : 0f;
+        float ou2 = isAtlas ? 11f / 64f : 1f;
+        float ov2 = isAtlas ? 17f / 32f : 1f;
+        float iu1 = isAtlas ? 12f / 64f : 0f;
+        float iv1 = isAtlas ? 1f / 32f : 0f;
+        float iu2 = isAtlas ? 22f / 64f : 1f;
+        float iv2 = isAtlas ? 17f / 32f : 1f;
+
         Matrix4f m = matrices.peek().getPositionMatrix();
-        vc.vertex(m, -hw, 0f, 0.015f).color(255, 255, 255, 255).texture(0f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0f, 0f, 1f).next();
-        vc.vertex(m,  hw, 0f, 0.015f).color(255, 255, 255, 255).texture(1f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0f, 0f, 1f).next();
-        vc.vertex(m,  hw, h,  0.015f).color(255, 255, 255, 255).texture(1f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0f, 0f, 1f).next();
-        vc.vertex(m, -hw, h,  0.015f).color(255, 255, 255, 255).texture(0f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0f, 0f, 1f).next();
-        vc.vertex(m,  hw, 0f, 0.014f).color(255, 255, 255, 255).texture(1f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0f, 0f, -1f).next();
-        vc.vertex(m, -hw, 0f, 0.014f).color(255, 255, 255, 255).texture(0f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0f, 0f, -1f).next();
-        vc.vertex(m, -hw, h,  0.014f).color(255, 255, 255, 255).texture(0f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0f, 0f, -1f).next();
-        vc.vertex(m,  hw, h,  0.014f).color(255, 255, 255, 255).texture(1f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(0f, 0f, -1f).next();
+        Matrix3f nm = matrices.peek().getNormalMatrix();
+        // Outer face (+Z)
+        quadUv(vc, m, nm, light,
+            -hw, 0f, 0.015f,
+             hw, 0f, 0.015f,
+             hw, h,  0.015f,
+            -hw, h,  0.015f,
+            ou1, ov1, ou2, ov1, ou2, ov2, ou1, ov2,
+            255, 255, 255, 255, 0f, 0f, 1f);
+        // Inner face (-Z)
+        quadUv(vc, m, nm, light,
+             hw, 0f, 0.014f,
+            -hw, 0f, 0.014f,
+            -hw, h,  0.014f,
+             hw, h,  0.014f,
+            iu2, iv1, iu1, iv1, iu1, iv2, iu2, iv2,
+            230, 230, 230, 255, 0f, 0f, -1f);
         matrices.pop();
     }
 
@@ -111,9 +146,9 @@ public class KomaCosmeticFeatureRenderer
         matrices.translate(0.0, 0.02, 0.145);
         float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f) + (player.isInSneakingPose() ? 12f : 0f);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-sway));
-        drawBox(matrices, vc, light, 0f, 0.5f, 0.02f, 0.625f, 1.0f, 0.04f, primary[0], primary[1], primary[2], 255);
-        drawBox(matrices, vc, light, 0f, 0.5f, 0.042f, 0.14f, 0.14f, 0.012f, accent[0], accent[1], accent[2], 240);
-        drawBox(matrices, vc, light, 0f, 0.98f, 0.041f, 0.625f, 0.04f, 0.01f, accent[0], accent[1], accent[2], 220);
+        drawShadedBox(matrices, vc, light, 0f, 0.5f, 0.02f, 0.625f, 1.0f, 0.04f, primary[0], primary[1], primary[2], 255, false);
+        drawShadedBox(matrices, vc, light, 0f, 0.5f, 0.042f, 0.14f, 0.14f, 0.012f, accent[0], accent[1], accent[2], 255, false);
+        drawShadedBox(matrices, vc, light, 0f, 0.98f, 0.041f, 0.625f, 0.04f, 0.01f, accent[0], accent[1], accent[2], 255, false);
         matrices.pop();
     }
 
@@ -121,24 +156,33 @@ public class KomaCosmeticFeatureRenderer
         MatrixStack matrices,
         VertexConsumerProvider vertexConsumers,
         int light,
+        AbstractClientPlayerEntity player,
         CosmeticProfile.EquippedSlot slot,
         String itemId,
-        float ageInTicks
+        float ageInTicks,
+        boolean hasCape
     ) {
         matrices.push();
-        String att = slot.attachment != null && !slot.attachment.isBlank() ? slot.attachment : "back";
+        String att = slot.attachment != null && !slot.attachment.isBlank() ? slot.attachment : CosmeticProfile.defaultAttachmentForSlot(slot.category);
         if ("head".equals(att) || "face".equals(att)) {
             getContextModel().head.rotate(matrices);
-            matrices.translate(0.0, "head".equals(att) ? -0.52 : -0.25, "head".equals(att) ? 0.0 : -0.28);
+            if ("head".equals(att)) {
+                matrices.translate(0.0, -0.5125, 0.0);
+            } else {
+                matrices.translate(0.0, -0.25625, -0.284);
+            }
         } else if ("rightShoulder".equals(att)) {
             getContextModel().body.rotate(matrices);
-            matrices.translate(-0.38, -0.14, 0.0);
+            matrices.translate(-0.40, -0.1125, 0.0);
         } else if ("leftShoulder".equals(att)) {
             getContextModel().body.rotate(matrices);
-            matrices.translate(0.38, -0.14, 0.0);
+            matrices.translate(0.40, -0.1125, 0.0);
+        } else if ("body".equals(att) || "world".equals(att)) {
+            getContextModel().body.rotate(matrices);
+            matrices.translate(0.0, 0.375, 0.0);
         } else {
             getContextModel().body.rotate(matrices);
-            matrices.translate(0.0, 0.28, 0.22);
+            matrices.translate(0.0, 0.20, hasCape ? 0.22 : 0.15);
         }
 
         CosmeticProfile.Transform t = slot.ensureTransform();
@@ -149,40 +193,84 @@ public class KomaCosmeticFeatureRenderer
         float userScale = Math.max(0.25f, Math.min(2.5f, t.scale <= 0f ? 1f : t.scale));
         matrices.scale(userScale, userScale, userScale);
 
-        int[] p = parseHex(slot.primaryColor, new int[]{124, 58, 237});
-        int[] s = parseHex(slot.secondaryColor, new int[]{30, 27, 46});
-        int[] a = parseHex(slot.accentColor, new int[]{168, 85, 247});
-        VertexConsumer vc = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(cache.getWhiteTexture()));
+        CosmeticAssetCache.CatalogItem meta = cache.getCatalogItem(itemId);
+        int[] p = parseHex(slot.primaryColor != null && !slot.primaryColor.isBlank() ? slot.primaryColor : (meta != null ? meta.primaryColor : null), new int[]{124, 58, 237});
+        int[] s = parseHex(slot.secondaryColor != null && !slot.secondaryColor.isBlank() ? slot.secondaryColor : (meta != null ? meta.secondaryColor : null), new int[]{30, 27, 46});
+        int[] a = parseHex(slot.accentColor != null && !slot.accentColor.isBlank() ? slot.accentColor : (meta != null ? meta.accentColor : null), new int[]{168, 85, 247});
 
-        JsonObject model = cache.getOrLoadMcJsonModel(itemId, slot.modelUrl);
+        String resolvedModelUrl = (slot.modelUrl != null && !slot.modelUrl.isBlank())
+            ? slot.modelUrl
+            : (meta != null ? meta.modelUrl : "");
+        boolean isAnimated = slot.animated || (meta != null && meta.animated);
+
+        JsonObject model = cache.getOrLoadMcJsonModel(itemId, resolvedModelUrl);
         if (model != null && model.has("elements") && model.get("elements").isJsonArray()) {
-            renderMcJsonModel(matrices, vc, light, model.getAsJsonArray("elements"), att, slot.animated, ageInTicks, p, s, a);
-        } else if ("back".equals(att) || itemId.toLowerCase().contains("wing")) {
-            float flap = (float) Math.sin(ageInTicks * 0.16f) * 14f;
-            matrices.push();
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(22f + flap));
-            drawBox(matrices, vc, light, -0.42f, -0.06f, 0.06f, 0.7f, 0.28f, 0.04f, p[0], p[1], p[2], 235);
-            matrices.pop();
-            matrices.push();
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-22f - flap));
-            drawBox(matrices, vc, light, 0.42f, -0.06f, 0.06f, 0.7f, 0.28f, 0.04f, p[0], p[1], p[2], 235);
-            matrices.pop();
-        } else if ("face".equals(att)) {
-            drawBox(matrices, vc, light, -0.14f, 0f, -0.01f, 0.18f, 0.09f, 0.03f, p[0], p[1], p[2], 240);
-            drawBox(matrices, vc, light,  0.14f, 0f, -0.01f, 0.18f, 0.09f, 0.03f, p[0], p[1], p[2], 240);
-            drawBox(matrices, vc, light,  0.00f, 0.01f, -0.01f, 0.10f, 0.03f, 0.03f, a[0], a[1], a[2], 255);
+            renderMcJsonModel(matrices, vertexConsumers, light, player, model, slot, itemId, resolvedModelUrl, att, isAnimated, ageInTicks, p, s, a);
         } else {
-            drawBox(matrices, vc, light, 0f, 0f, 0f, 0.4f, 0.25f, 0.4f, p[0], p[1], p[2], 240);
+            VertexConsumer solidVc = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(cache.getWhiteTexture()));
+            renderProceduralFallback(matrices, vertexConsumers, solidVc, light, att, itemId, isAnimated, ageInTicks, p, s, a);
         }
 
         matrices.pop();
     }
 
+    private void renderProceduralFallback(
+        MatrixStack matrices,
+        VertexConsumerProvider vertexConsumers,
+        VertexConsumer solidVc,
+        int light,
+        String att,
+        String itemId,
+        boolean animated,
+        float ageInTicks,
+        int[] p,
+        int[] s,
+        int[] a
+    ) {
+        String lower = itemId.toLowerCase();
+        if ("back".equals(att) || lower.contains("wing")) {
+            float flap = (float) Math.sin(ageInTicks * 0.14f) * (animated ? 12f : 4f);
+            matrices.push();
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(22f + flap));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-18f));
+            drawShadedBox(matrices, solidVc, light, -0.32f, -0.05f, 0.04f, 0.56f, 0.18f, 0.04f, p[0], p[1], p[2], 255, false);
+            drawShadedBox(matrices, solidVc, light, -0.44f, 0.08f, 0.04f, 0.36f, 0.12f, 0.03f, a[0], a[1], a[2], 255, false);
+            matrices.pop();
+
+            matrices.push();
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-22f - flap));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(18f));
+            drawShadedBox(matrices, solidVc, light, 0.32f, -0.05f, 0.04f, 0.56f, 0.18f, 0.04f, p[0], p[1], p[2], 255, false);
+            drawShadedBox(matrices, solidVc, light, 0.44f, 0.08f, 0.04f, 0.36f, 0.12f, 0.03f, a[0], a[1], a[2], 255, false);
+            matrices.pop();
+        } else if ("face".equals(att)) {
+            drawShadedBox(matrices, solidVc, light, -0.13f, 0f, -0.01f, 0.20f, 0.025f, 0.03f, s[0], s[1], s[2], 255, false);
+            drawShadedBox(matrices, solidVc, light,  0.13f, 0f, -0.01f, 0.20f, 0.025f, 0.03f, s[0], s[1], s[2], 255, false);
+            drawShadedBox(matrices, solidVc, light,  0.00f, -0.005f, -0.01f, 0.08f, 0.02f, 0.025f, s[0], s[1], s[2], 255, false);
+            VertexConsumer lensVc = vertexConsumers.getBuffer(RenderLayer.getEntityTranslucent(cache.getWhiteTexture()));
+            drawShadedBox(matrices, lensVc, light, -0.13f, 0.035f, -0.008f, 0.18f, 0.075f, 0.016f, a[0], a[1], a[2], 158, false);
+            drawShadedBox(matrices, lensVc, light,  0.13f, 0.035f, -0.008f, 0.18f, 0.075f, 0.016f, a[0], a[1], a[2], 158, false);
+        } else if ("rightShoulder".equals(att) || "leftShoulder".equals(att)) {
+            float bob = animated ? (float) Math.sin(ageInTicks * 0.12f) * 0.025f : 0f;
+            matrices.translate(0.0, -0.06 + bob, 0.0);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(45f));
+            drawShadedBox(matrices, solidVc, light, 0f, 0f, 0f, 0.16f, 0.22f, 0.16f, p[0], p[1], p[2], 255, false);
+            drawShadedBox(matrices, solidVc, FULL_BRIGHT, 0f, 0.01f, 0f, 0.09f, 0.12f, 0.18f, a[0], a[1], a[2], 255, true);
+        } else {
+            drawShadedBox(matrices, solidVc, light, 0f, -0.02f, 0f, 0.42f, 0.12f, 0.42f, p[0], p[1], p[2], 255, false);
+            drawShadedBox(matrices, solidVc, FULL_BRIGHT, 0f, -0.09f, -0.19f, 0.12f, 0.08f, 0.04f, a[0], a[1], a[2], 255, true);
+        }
+    }
+
     private void renderMcJsonModel(
         MatrixStack matrices,
-        VertexConsumer vc,
+        VertexConsumerProvider vertexConsumers,
         int light,
-        JsonArray elements,
+        AbstractClientPlayerEntity player,
+        JsonObject model,
+        CosmeticProfile.EquippedSlot slot,
+        String itemId,
+        String resolvedModelUrl,
         String att,
         boolean animated,
         float ageInTicks,
@@ -190,12 +278,25 @@ public class KomaCosmeticFeatureRenderer
         int[] s,
         int[] a
     ) {
+        JsonArray elements = model.getAsJsonArray("elements");
+        if (elements == null || elements.size() == 0) return;
+
+        float texW = 16f;
+        float texH = 16f;
+        if (model.has("texture_size") && model.get("texture_size").isJsonArray()) {
+            JsonArray ts = model.getAsJsonArray("texture_size");
+            if (ts.size() >= 2 && !ts.get(0).isJsonNull() && !ts.get(1).isJsonNull()) {
+                texW = Math.max(1f, ts.get(0).getAsFloat());
+                texH = Math.max(1f, ts.get(1).getAsFloat());
+            }
+        }
+
         float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY, minZ = Float.POSITIVE_INFINITY;
         float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
         for (JsonElement je : elements) {
-            if (!je.isJsonObject()) continue;
+            if (je == null || !je.isJsonObject()) continue;
             JsonObject el = je.getAsJsonObject();
-            if (!el.has("from") || !el.has("to")) continue;
+            if (!isVec3Array(el, "from") || !isVec3Array(el, "to")) continue;
             JsonArray f = el.getAsJsonArray("from");
             JsonArray to = el.getAsJsonArray("to");
             minX = Math.min(minX, Math.min(f.get(0).getAsFloat(), to.get(0).getAsFloat()));
@@ -206,56 +307,245 @@ public class KomaCosmeticFeatureRenderer
             maxZ = Math.max(maxZ, Math.max(f.get(2).getAsFloat(), to.get(2).getAsFloat()));
         }
         if (!Float.isFinite(minX)) return;
+
         float maxDim = Math.max(Math.max(maxX - minX, maxY - minY), Math.max(maxZ - minZ, 1f)) / 16f;
-        float normScale = ("back".equals(att) ? 1.55f : 0.72f) / maxDim;
+        float targetSize;
+        if ("back".equals(att)) {
+            targetSize = 1.156f;
+        } else if ("head".equals(att)) {
+            targetSize = 0.594f;
+        } else if ("face".equals(att)) {
+            targetSize = 0.56f;
+        } else if ("rightShoulder".equals(att) || "leftShoulder".equals(att)) {
+            targetSize = 0.34f;
+        } else {
+            targetSize = 0.56f;
+        }
+        float normScale = targetSize / maxDim;
+
         float midX = (minX + maxX) * 0.5f;
         float midY = (minY + maxY) * 0.5f;
         float midZ = (minZ + maxZ) * 0.5f;
-        float flap = (animated && "back".equals(att)) ? (float) Math.sin(ageInTicks * 0.14f) * 8f : 0f;
+
+        float animBob = animated ? -(float) Math.sin(ageInTicks * 0.11f) * 0.028f : 0f;
+        boolean walking = player.isSprinting() || player.getVelocity().horizontalLengthSquared() > 0.0025;
+        float wingFlapDeg = (animated && "back".equals(att))
+            ? (float) Math.sin(ageInTicks * 0.125f) * (walking ? 9.2f : 4.6f)
+            : 0f;
 
         for (JsonElement je : elements) {
-            if (!je.isJsonObject()) continue;
+            if (je == null || !je.isJsonObject()) continue;
             JsonObject el = je.getAsJsonObject();
-            if (!el.has("from") || !el.has("to")) continue;
+            if (!isVec3Array(el, "from") || !isVec3Array(el, "to")) continue;
             JsonArray f = el.getAsJsonArray("from");
             JsonArray to = el.getAsJsonArray("to");
-            float x1 = Math.min(f.get(0).getAsFloat(), to.get(0).getAsFloat());
-            float x2 = Math.max(f.get(0).getAsFloat(), to.get(0).getAsFloat());
-            float y1 = Math.min(f.get(1).getAsFloat(), to.get(1).getAsFloat());
-            float y2 = Math.max(f.get(1).getAsFloat(), to.get(1).getAsFloat());
-            float z1 = Math.min(f.get(2).getAsFloat(), to.get(2).getAsFloat());
-            float z2 = Math.max(f.get(2).getAsFloat(), to.get(2).getAsFloat());
 
-            float sx = Math.max(0.008f, ((x2 - x1) / 16f) * normScale);
-            float sy = Math.max(0.008f, ((y2 - y1) / 16f) * normScale);
-            float sz = Math.max(0.008f, ((z2 - z1) / 16f) * normScale);
-            float cx = (((x1 + x2) * 0.5f) - midX) / 16f * normScale;
-            float cy = -(((y1 + y2) * 0.5f) - midY) / 16f * normScale;
-            float cz = (((z1 + z2) * 0.5f) - midZ) / 16f * normScale;
+            float fx1 = Math.min(f.get(0).getAsFloat(), to.get(0).getAsFloat());
+            float fx2 = Math.max(f.get(0).getAsFloat(), to.get(0).getAsFloat());
+            float fy1 = Math.min(f.get(1).getAsFloat(), to.get(1).getAsFloat());
+            float fy2 = Math.max(f.get(1).getAsFloat(), to.get(1).getAsFloat());
+            float fz1 = Math.min(f.get(2).getAsFloat(), to.get(2).getAsFloat());
+            float fz2 = Math.max(f.get(2).getAsFloat(), to.get(2).getAsFloat());
 
-            int[] rgb = pickSlotColor(el, p, s, a);
-            matrices.push();
-            if (flap != 0f) {
-                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(cx >= 0f ? flap : -flap));
+            // Convert MC JSON (+Y up, +Z front) -> MC entity space (+Y down, -Z front)
+            float ex1 = (fx1 - midX) / 16f * normScale;
+            float ex2 = (fx2 - midX) / 16f * normScale;
+            float ey1 = -(fy2 - midY) / 16f * normScale; // top
+            float ey2 = -(fy1 - midY) / 16f * normScale; // bottom
+            float ez1 = -(fz2 - midZ) / 16f * normScale; // front (MC JSON south)
+            float ez2 = -(fz1 - midZ) / 16f * normScale; // back  (MC JSON north)
+
+            if (ex2 - ex1 < 0.004f) {
+                float mx = (ex1 + ex2) * 0.5f;
+                ex1 = mx - 0.002f;
+                ex2 = mx + 0.002f;
             }
-            drawBox(matrices, vc, light, cx, cy, cz, sx, sy, sz, rgb[0], rgb[1], rgb[2], 255);
+            if (ey2 - ey1 < 0.004f) {
+                float my = (ey1 + ey2) * 0.5f;
+                ey1 = my - 0.002f;
+                ey2 = my + 0.002f;
+            }
+            if (ez2 - ez1 < 0.004f) {
+                float mz = (ez1 + ez2) * 0.5f;
+                ez1 = mz - 0.002f;
+                ez2 = mz + 0.002f;
+            }
+
+            float cx = (ex1 + ex2) * 0.5f;
+
+            matrices.push();
+            if (animBob != 0f) {
+                matrices.translate(0.0, animBob, 0.0);
+            }
+            // Subtle breathing flap around player spine (x=0) for animated wing elements
+            if (wingFlapDeg != 0f && Math.abs(cx) >= 0.025f) {
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(cx > 0f ? -wingFlapDeg : wingFlapDeg));
+            }
+
+            // Apply MC JSON element rotation around its exact pivot origin
+            if (el.has("rotation") && el.get("rotation").isJsonObject()) {
+                JsonObject rot = el.getAsJsonObject("rotation");
+                if (isVec3Array(rot, "origin")) {
+                    JsonArray origin = rot.getAsJsonArray("origin");
+                    float ox = (origin.get(0).getAsFloat() - midX) / 16f * normScale;
+                    float oy = -(origin.get(1).getAsFloat() - midY) / 16f * normScale;
+                    float oz = -(origin.get(2).getAsFloat() - midZ) / 16f * normScale;
+                    float angle = (rot.has("angle") && !rot.get("angle").isJsonNull()) ? rot.get("angle").getAsFloat() : 0f;
+                    String axis = (rot.has("axis") && !rot.get("axis").isJsonNull()) ? rot.get("axis").getAsString().toLowerCase() : "y";
+                    if (angle != 0f) {
+                        matrices.translate(ox, oy, oz);
+                        // 180-deg X basis flip keeps X rotation +angle, flips Y and Z angles
+                        if ("x".equals(axis)) {
+                            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(angle));
+                        } else if ("y".equals(axis)) {
+                            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-angle));
+                        } else if ("z".equals(axis)) {
+                            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-angle));
+                        }
+                        matrices.translate(-ox, -oy, -oz);
+                    }
+                }
+            }
+
+            Matrix4f m = matrices.peek().getPositionMatrix();
+            Matrix3f nm = matrices.peek().getNormalMatrix();
+            JsonObject facesObj = (el.has("faces") && el.get("faces").isJsonObject()) ? el.getAsJsonObject("faces") : null;
+
+            for (String faceName : FACE_ORDER) {
+                JsonObject face = null;
+                if (facesObj != null) {
+                    if (!facesObj.has(faceName) || !facesObj.get(faceName).isJsonObject()) {
+                        continue; // Respect omitted/culled faces in MC JSON models
+                    }
+                    face = facesObj.getAsJsonObject(faceName);
+                }
+
+                String rawFaceTex = (face != null && face.has("texture") && !face.get("texture").isJsonNull())
+                    ? face.get("texture").getAsString()
+                    : "primary";
+                String texSlot = CosmeticAssetCache.normalizeTexSlot(rawFaceTex);
+                boolean isGlow = "glow".equals(texSlot);
+                boolean isLens = "lens".equals(texSlot);
+
+                Identifier texLoc = cache.getOrLoadModelTexture(itemId, model, texSlot, slot.modelTextures, resolvedModelUrl);
+                Identifier bindTex = texLoc != null ? texLoc : cache.getWhiteTexture();
+                VertexConsumer vc = vertexConsumers.getBuffer(
+                    isLens ? RenderLayer.getEntityTranslucent(bindTex) : RenderLayer.getEntityCutoutNoCull(bindTex)
+                );
+
+                int faceLight = isGlow ? FULL_BRIGHT : light;
+                float shade = isGlow ? 1.0f : directionalShade(faceName);
+                int baseR, baseG, baseB, alpha;
+                if (texLoc != null) {
+                    baseR = 255;
+                    baseG = 255;
+                    baseB = 255;
+                    alpha = isLens ? 199 : 255;
+                } else {
+                    int[] rgb = resolveSlotColor(texSlot, p, s, a);
+                    baseR = rgb[0];
+                    baseG = rgb[1];
+                    baseB = rgb[2];
+                    alpha = isLens ? 158 : 255;
+                }
+                int r = clampColor(Math.round(baseR * shade));
+                int g = clampColor(Math.round(baseG * shade));
+                int b = clampColor(Math.round(baseB * shade));
+
+                float[] uvs = extractFaceUvs(face, texW, texH, texLoc != null);
+                emitElementFace(vc, m, nm, faceLight, faceName, ex1, ey1, ez1, ex2, ey2, ez2, uvs, r, g, b, alpha);
+            }
+
             matrices.pop();
         }
     }
 
-    private int[] pickSlotColor(JsonObject el, int[] p, int[] s, int[] a) {
-        if (!el.has("faces") || !el.get("faces").isJsonObject()) return p;
-        JsonObject faces = el.getAsJsonObject("faces");
-        for (String key : faces.keySet()) {
-            JsonObject face = faces.getAsJsonObject(key);
-            if (!face.has("texture") || face.get("texture").isJsonNull()) continue;
-            String tex = face.get("texture").getAsString().toLowerCase();
-            if (tex.contains("glow") || tex.contains("lens")) return a;
-            if (tex.contains("metal")) return new int[]{148, 163, 184};
-            if (tex.contains("secondary")) return s;
-            return p;
+    private float[] extractFaceUvs(JsonObject face, float texW, float texH, boolean hasTexture) {
+        if (!hasTexture) {
+            return new float[]{0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f};
         }
+        float u1 = 0f, v1 = 0f, u2 = 1f, v2 = 1f;
+        int rot = 0;
+        if (face != null) {
+            if (face.has("uv") && face.get("uv").isJsonArray()) {
+                JsonArray uv = face.getAsJsonArray("uv");
+                if (uv.size() >= 4 && !uv.get(0).isJsonNull() && !uv.get(1).isJsonNull() && !uv.get(2).isJsonNull() && !uv.get(3).isJsonNull()) {
+                    float ru1 = uv.get(0).getAsFloat();
+                    float rv1 = uv.get(1).getAsFloat();
+                    float ru2 = uv.get(2).getAsFloat();
+                    float rv2 = uv.get(3).getAsFloat();
+                    float divU = Math.max(Math.abs(ru1), Math.abs(ru2)) > 16.01f ? texW : 16f;
+                    float divV = Math.max(Math.abs(rv1), Math.abs(rv2)) > 16.01f ? texH : 16f;
+                    u1 = ru1 / divU;
+                    v1 = rv1 / divV;
+                    u2 = ru2 / divU;
+                    v2 = rv2 / divV;
+                }
+            }
+            if (face.has("rotation") && !face.get("rotation").isJsonNull()) {
+                rot = face.get("rotation").getAsInt();
+            }
+        }
+        float[] baseU = new float[]{u1, u2, u2, u1};
+        float[] baseV = new float[]{v1, v1, v2, v2};
+        int shift = ((rot / 90) % 4 + 4) % 4;
+        float[] out = new float[8];
+        for (int i = 0; i < 4; i++) {
+            int idx = (i + 4 - shift) % 4;
+            out[i * 2] = baseU[idx];
+            out[i * 2 + 1] = baseV[idx];
+        }
+        return out;
+    }
+
+    private void emitElementFace(
+        VertexConsumer vc, Matrix4f m, Matrix3f nm, int light, String faceName,
+        float x1, float y1, float z1, float x2, float y2, float z2,
+        float[] uvs, int r, int g, int b, int a
+    ) {
+        if ("south".equals(faceName)) {
+            quadUv(vc, m, nm, light, x2, y1, z1, x1, y1, z1, x1, y2, z1, x2, y2, z1,
+                uvs[0], uvs[1], uvs[2], uvs[3], uvs[4], uvs[5], uvs[6], uvs[7], r, g, b, a, 0f, 0f, -1f);
+        } else if ("north".equals(faceName)) {
+            quadUv(vc, m, nm, light, x1, y1, z2, x2, y1, z2, x2, y2, z2, x1, y2, z2,
+                uvs[0], uvs[1], uvs[2], uvs[3], uvs[4], uvs[5], uvs[6], uvs[7], r, g, b, a, 0f, 0f, 1f);
+        } else if ("east".equals(faceName)) {
+            quadUv(vc, m, nm, light, x2, y1, z2, x2, y1, z1, x2, y2, z1, x2, y2, z2,
+                uvs[0], uvs[1], uvs[2], uvs[3], uvs[4], uvs[5], uvs[6], uvs[7], r, g, b, a, 1f, 0f, 0f);
+        } else if ("west".equals(faceName)) {
+            quadUv(vc, m, nm, light, x1, y1, z1, x1, y1, z2, x1, y2, z2, x1, y2, z1,
+                uvs[0], uvs[1], uvs[2], uvs[3], uvs[4], uvs[5], uvs[6], uvs[7], r, g, b, a, -1f, 0f, 0f);
+        } else if ("up".equals(faceName)) {
+            quadUv(vc, m, nm, light, x2, y1, z2, x1, y1, z2, x1, y1, z1, x2, y1, z1,
+                uvs[0], uvs[1], uvs[2], uvs[3], uvs[4], uvs[5], uvs[6], uvs[7], r, g, b, a, 0f, -1f, 0f);
+        } else if ("down".equals(faceName)) {
+            quadUv(vc, m, nm, light, x2, y2, z1, x1, y2, z1, x1, y2, z2, x2, y2, z2,
+                uvs[0], uvs[1], uvs[2], uvs[3], uvs[4], uvs[5], uvs[6], uvs[7], r, g, b, a, 0f, 1f, 0f);
+        }
+    }
+
+    private float directionalShade(String faceName) {
+        if ("up".equals(faceName)) return 1.00f;
+        if ("down".equals(faceName)) return 0.62f;
+        if ("east".equals(faceName) || "west".equals(faceName)) return 0.78f;
+        return 0.88f;
+    }
+
+    private int[] resolveSlotColor(String texSlot, int[] p, int[] s, int[] a) {
+        if ("glow".equals(texSlot) || "lens".equals(texSlot)) return a;
+        if ("metal".equals(texSlot)) return new int[]{148, 163, 184};
+        if ("secondary".equals(texSlot)) return s;
         return p;
+    }
+
+    private boolean isVec3Array(JsonObject obj, String key) {
+        if (!obj.has(key) || !obj.get(key).isJsonArray()) return false;
+        JsonArray arr = obj.getAsJsonArray(key);
+        return arr.size() >= 3 && !arr.get(0).isJsonNull() && !arr.get(1).isJsonNull() && !arr.get(2).isJsonNull();
+    }
+
+    private int clampColor(int v) {
+        return Math.max(0, Math.min(255, v));
     }
 
     private int[] parseHex(String hex, int[] fallback) {
@@ -269,35 +559,42 @@ public class KomaCosmeticFeatureRenderer
         }
     }
 
-    private void drawBox(
+    private void drawShadedBox(
         MatrixStack ms, VertexConsumer vc, int light,
         float cx, float cy, float cz, float w, float h, float d,
-        int r, int g, int b, int a
+        int r, int g, int b, int a, boolean fullbright
     ) {
         float x1 = cx - w * 0.5f, x2 = cx + w * 0.5f;
         float y1 = cy - h * 0.5f, y2 = cy + h * 0.5f;
         float z1 = cz - d * 0.5f, z2 = cz + d * 0.5f;
         Matrix4f m = ms.peek().getPositionMatrix();
-        quad(vc, m, light, x1, y1, z2, x2, y1, z2, x2, y2, z2, x1, y2, z2, r, g, b, a, 0f, 0f, 1f);
-        quad(vc, m, light, x2, y1, z1, x1, y1, z1, x1, y2, z1, x2, y2, z1, r, g, b, a, 0f, 0f, -1f);
-        quad(vc, m, light, x1, y1, z1, x1, y1, z2, x1, y2, z2, x1, y2, z1, r, g, b, a, -1f, 0f, 0f);
-        quad(vc, m, light, x2, y1, z2, x2, y1, z1, x2, y2, z1, x2, y2, z2, r, g, b, a, 1f, 0f, 0f);
-        quad(vc, m, light, x1, y2, z2, x2, y2, z2, x2, y2, z1, x1, y2, z1, r, g, b, a, 0f, 1f, 0f);
-        quad(vc, m, light, x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2, r, g, b, a, 0f, -1f, 0f);
+        Matrix3f nm = ms.peek().getNormalMatrix();
+        float[] defUv = new float[]{0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f};
+        for (String fn : FACE_ORDER) {
+            float sh = fullbright ? 1.0f : directionalShade(fn);
+            emitElementFace(vc, m, nm, light, fn, x1, y1, z1, x2, y2, z2, defUv,
+                clampColor(Math.round(r * sh)), clampColor(Math.round(g * sh)), clampColor(Math.round(b * sh)), a);
+        }
     }
 
-    private void quad(
-        VertexConsumer vc, Matrix4f m, int light,
+    private void quadUv(
+        VertexConsumer vc, Matrix4f m, Matrix3f nm, int light,
         float x1, float y1, float z1,
         float x2, float y2, float z2,
         float x3, float y3, float z3,
         float x4, float y4, float z4,
+        float u1, float v1,
+        float u2, float v2,
+        float u3, float v3,
+        float u4, float v4,
         int r, int g, int b, int a,
         float nx, float ny, float nz
     ) {
-        vc.vertex(m, x1, y1, z1).color(r, g, b, a).texture(0f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(nx, ny, nz).next();
-        vc.vertex(m, x2, y2, z2).color(r, g, b, a).texture(1f, 0f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(nx, ny, nz).next();
-        vc.vertex(m, x3, y3, z3).color(r, g, b, a).texture(1f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(nx, ny, nz).next();
-        vc.vertex(m, x4, y4, z4).color(r, g, b, a).texture(0f, 1f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(nx, ny, nz).next();
+        Vector3f n = nm.transform(new Vector3f(nx, ny, nz));
+        if (n.lengthSquared() > 1e-6f) n.normalize();
+        vc.vertex(m, x1, y1, z1).color(r, g, b, a).texture(u1, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n.x, n.y, n.z).next();
+        vc.vertex(m, x2, y2, z2).color(r, g, b, a).texture(u2, v2).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n.x, n.y, n.z).next();
+        vc.vertex(m, x3, y3, z3).color(r, g, b, a).texture(u3, v3).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n.x, n.y, n.z).next();
+        vc.vertex(m, x4, y4, z4).color(r, g, b, a).texture(u4, v4).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n.x, n.y, n.z).next();
     }
 }

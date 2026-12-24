@@ -65,11 +65,21 @@ public class CosmeticAssetCache {
         public final String imageUrl;
         public final String modelFormat;
         public final boolean animated;
+        public final Map<String, String> modelTextures;
 
         public CatalogItem(
             String id, String name, String slot, String attachment,
             String primaryColor, String secondaryColor, String accentColor,
             String modelUrl, String imageUrl, String modelFormat, boolean animated
+        ) {
+            this(id, name, slot, attachment, primaryColor, secondaryColor, accentColor, modelUrl, imageUrl, modelFormat, animated, new HashMap<>());
+        }
+
+        public CatalogItem(
+            String id, String name, String slot, String attachment,
+            String primaryColor, String secondaryColor, String accentColor,
+            String modelUrl, String imageUrl, String modelFormat, boolean animated,
+            Map<String, String> modelTextures
         ) {
             this.id = id;
             this.name = name;
@@ -82,6 +92,7 @@ public class CosmeticAssetCache {
             this.imageUrl = imageUrl;
             this.modelFormat = modelFormat;
             this.animated = animated;
+            this.modelTextures = modelTextures != null ? modelTextures : new HashMap<>();
         }
     }
 
@@ -107,7 +118,10 @@ public class CosmeticAssetCache {
     private final Set<String> remoteInFlight = ConcurrentHashMap.newKeySet();
     private final Set<String> assetDownloadsInFlight = ConcurrentHashMap.newKeySet();
     private final Map<String, Identifier> capeTextureCache = new ConcurrentHashMap<>();
+    private final Map<String, Boolean> capeIsAtlasMap = new ConcurrentHashMap<>();
     private final Map<String, Long> missingCapeRetryAt = new ConcurrentHashMap<>();
+    private final Map<String, Identifier> modelTextureCache = new ConcurrentHashMap<>();
+    private final Map<String, Long> missingModelTexRetryAt = new ConcurrentHashMap<>();
     private final Map<String, JsonObject> modelCache = new ConcurrentHashMap<>();
     private final Map<String, Long> missingModelRetryAt = new ConcurrentHashMap<>();
     private final Map<String, CatalogItem> catalogMap = new ConcurrentHashMap<>();
@@ -463,10 +477,14 @@ public class CosmeticAssetCache {
         }
         try (FileInputStream fis = new FileInputStream(pngFile)) {
             NativeImage image = NativeImage.read(fis);
+            int w = image.getWidth();
+            int h = image.getHeight();
+            boolean isAtlas = w > 0 && h > 0 && Math.abs((w / (float) h) - 2.0f) < 0.08f;
             NativeImageBackedTexture texture = new NativeImageBackedTexture(image);
             String regKey = ("koma_cape_" + cleanB).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
             Identifier loc = MinecraftClient.getInstance().getTextureManager().registerDynamicTexture(regKey, texture);
             capeTextureCache.put(cleanA, loc);
+            capeIsAtlasMap.put(cleanA, isAtlas);
             missingCapeRetryAt.remove(cleanA);
             return loc;
         } catch (Exception e) {
@@ -474,6 +492,156 @@ public class CosmeticAssetCache {
             missingCapeRetryAt.put(cleanA, now + MISSING_ASSET_RETRY_MS);
             return null;
         }
+    }
+
+    public boolean isStandardCapeAtlas(String capeId) {
+        if (capeId == null || capeId.isBlank()) return false;
+        Boolean v = capeIsAtlasMap.get(sanitizeLauncherAssetId(capeId));
+        return v != null && v;
+    }
+
+    public CatalogItem getCatalogItem(String itemId) {
+        return itemId != null ? catalogMap.get(itemId) : null;
+    }
+
+    public Identifier getOrLoadModelTexture(
+        String itemId,
+        JsonObject model,
+        String texSlot,
+        Map<String, String> slotModelTextures,
+        String fallbackModelUrl
+    ) {
+        String resolvedUrl = resolveModelTextureUrl(itemId, model, texSlot, slotModelTextures, fallbackModelUrl);
+        if (resolvedUrl == null || resolvedUrl.isBlank()) return null;
+        String cacheKey = sanitizeLauncherAssetId(itemId + "_" + texSlot + "_" + Integer.toHexString(resolvedUrl.hashCode()));
+        Identifier cached = modelTextureCache.get(cacheKey);
+        if (cached != null) return cached;
+
+        long now = System.currentTimeMillis();
+        Long retryAt = missingModelTexRetryAt.get(cacheKey);
+        if (retryAt != null && now < retryAt) {
+            return null;
+        }
+
+        File texFile = new File(assetsDir, "tex_" + cacheKey + ".png");
+        if (!texFile.isFile() || texFile.length() == 0L) {
+            missingModelTexRetryAt.put(cacheKey, now + MISSING_ASSET_RETRY_MS);
+            downloadModelTextureAsync(cacheKey, resolvedUrl, texFile);
+            return null;
+        }
+        try (FileInputStream fis = new FileInputStream(texFile)) {
+            NativeImage image = NativeImage.read(fis);
+            NativeImageBackedTexture texture = new NativeImageBackedTexture(image);
+            String regKey = ("koma_mtex_" + cacheKey).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+            Identifier loc = MinecraftClient.getInstance().getTextureManager().registerDynamicTexture(regKey, texture);
+            modelTextureCache.put(cacheKey, loc);
+            missingModelTexRetryAt.remove(cacheKey);
+            return loc;
+        } catch (Exception e) {
+            missingModelTexRetryAt.put(cacheKey, now + MISSING_ASSET_RETRY_MS);
+            return null;
+        }
+    }
+
+    private String resolveModelTextureUrl(
+        String itemId,
+        JsonObject model,
+        String texSlot,
+        Map<String, String> slotModelTextures,
+        String fallbackModelUrl
+    ) {
+        String normSlot = normalizeTexSlot(texSlot);
+        if (slotModelTextures != null && slotModelTextures.containsKey(normSlot)) {
+            String u = slotModelTextures.get(normSlot);
+            if (u != null && !u.isBlank()) return resolveAssetUrl(u);
+        }
+        CatalogItem meta = catalogMap.get(itemId);
+        if (meta != null && meta.modelTextures != null && meta.modelTextures.containsKey(normSlot)) {
+            String u = meta.modelTextures.get(normSlot);
+            if (u != null && !u.isBlank()) return resolveAssetUrl(u);
+        }
+        if (model != null && model.has("textures") && model.get("textures").isJsonObject()) {
+            String modelUrl = (fallbackModelUrl != null && !fallbackModelUrl.isBlank())
+                ? fallbackModelUrl
+                : (meta != null ? meta.modelUrl : "");
+            String baseTexUrl = inferTexturesBaseUrl(resolveAssetUrl(modelUrl == null ? "" : modelUrl));
+            if (baseTexUrl != null) {
+                JsonObject textures = model.getAsJsonObject("textures");
+                for (String key : textures.keySet()) {
+                    if ("particle".equalsIgnoreCase(key)) continue;
+                    if (!normalizeTexSlot(key).equals(normSlot)) continue;
+                    JsonElement val = textures.get(key);
+                    if (val == null || val.isJsonNull()) continue;
+                    String ref = val.getAsString().trim();
+                    if (ref.isEmpty() || ref.startsWith("#")) continue;
+                    String rel = ref.replaceFirst("(?i)^minecraft:", "").replaceFirst("^/+", "");
+                    if (!rel.toLowerCase(Locale.ROOT).endsWith(".png")
+                        && !rel.toLowerCase(Locale.ROOT).endsWith(".webp")
+                        && !rel.toLowerCase(Locale.ROOT).endsWith(".jpg")
+                        && !rel.toLowerCase(Locale.ROOT).endsWith(".jpeg")) {
+                        rel = rel + ".png";
+                    }
+                    return baseTexUrl + "/" + rel;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String inferTexturesBaseUrl(String resolvedModelUrl) {
+        if (resolvedModelUrl == null || resolvedModelUrl.isBlank()) return null;
+        String marker = "/assets/minecraft/models/";
+        int idx = resolvedModelUrl.toLowerCase(Locale.ROOT).indexOf(marker);
+        if (idx < 0) return null;
+        return resolvedModelUrl.substring(0, idx) + "/assets/minecraft/textures";
+    }
+
+    public static String normalizeTexSlot(String raw) {
+        if (raw == null || raw.isBlank()) return "primary";
+        String clean = raw.replaceFirst("^#", "").toLowerCase(Locale.ROOT);
+        if (clean.contains("lens") || clean.contains("glass")) return "lens";
+        if (clean.contains("glow") || clean.contains("emissive")) return "glow";
+        if (clean.contains("metal") || clean.contains("trim") || clean.contains("steel")) return "metal";
+        if (clean.contains("secondary")) return "secondary";
+        return "primary";
+    }
+
+    private void downloadModelTextureAsync(String cacheKey, String resolvedUrl, File dest) {
+        if (!isAllowedUrl(resolvedUrl)) return;
+        String lower = resolvedUrl.toLowerCase(Locale.ROOT);
+        if (!lower.endsWith(".png")) return;
+        String flightKey = "mtex|" + cacheKey;
+        if (!assetDownloadsInFlight.add(flightKey)) return;
+
+        executor.submit(() -> {
+            HttpURLConnection conn = null;
+            try {
+                if (dest.isFile() && dest.length() > 0L) return;
+                conn = (HttpURLConnection) new URL(resolvedUrl).openConnection();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(8000);
+                if (conn.getResponseCode() == 200) {
+                    File tmp = new File(assetsDir, dest.getName() + ".tmp");
+                    try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                        byte[] buf = new byte[8192];
+                        int r;
+                        long total = 0L;
+                        while ((r = in.read(buf)) != -1) {
+                            total += r;
+                            if (total > 4 * 1024 * 1024L) throw new RuntimeException("Texture too large");
+                            out.write(buf, 0, r);
+                        }
+                    }
+                    Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    missingModelTexRetryAt.remove(cacheKey);
+                }
+            } catch (Exception e) {
+                System.err.println("[KOMA Cosmetics] Model texture download failed for " + resolvedUrl + ": " + e.getMessage());
+            } finally {
+                if (conn != null) conn.disconnect();
+                assetDownloadsInFlight.remove(flightKey);
+            }
+        });
     }
 
     public JsonObject getOrLoadMcJsonModel(String itemId) {
@@ -641,6 +809,14 @@ public class CosmeticAssetCache {
                     if (id.isEmpty()) continue;
                     String cat = str(o, "category", inferSlotFromId(id));
                     String slot = CosmeticProfile.normalizeSlot(cat);
+                    Map<String, String> modelTextures = new HashMap<>();
+                    if (o.has("modelTextures") && o.get("modelTextures").isJsonObject()) {
+                        JsonObject mt = o.getAsJsonObject("modelTextures");
+                        for (String tk : mt.keySet()) {
+                            String tv = str(mt, tk, "");
+                            if (!tv.isBlank()) modelTextures.put(normalizeTexSlot(tk), tv);
+                        }
+                    }
                     catalogMap.put(id, new CatalogItem(
                         id,
                         str(o, "name", prettifyId(id)),
@@ -652,7 +828,8 @@ public class CosmeticAssetCache {
                         str(o, "modelUrl", ""),
                         str(o, "imageUrl", ""),
                         str(o, "modelFormat", "capes".equals(slot) ? "texture" : "mcjson"),
-                        o.has("animated") && o.get("animated").getAsBoolean()
+                        o.has("animated") && o.get("animated").getAsBoolean(),
+                        modelTextures
                     ));
                 }
             } catch (Exception ignored) {
