@@ -44,7 +44,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path "koma-launcher\src\main\resources\web" | Out-Null
           Copy-Item -Recurse -Force "dist\*" "koma-launcher\src\main\resources\web\"
 
-      - name: Setup Java 17 (for Minecraft 1.20.1 Cosmetics Mods)
+      - name: Setup Java 8 (toolchain for Minecraft 1.8.9 Forge Cosmetics)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "8"
+
+      - name: Setup Java 17 (for Minecraft 1.20.1 Mods & Loom Runtime)
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
@@ -54,6 +60,17 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
+
+      - name: Build & Bundle Forge 1.8.9 KOMA Cosmetics Mod
+        working-directory: koma-cosmetics-mod
+        shell: pwsh
+        run: |
+          gradle build --no-daemon
+          $dest = "..\koma-launcher\src\main\resources\koma-client\mods\1.8.9-forge"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Get-ChildItem "build\libs\*.jar" | Where-Object { $_.Name -notmatch "-(sources|dev|javadoc)\.jar$" } | ForEach-Object {
+            Copy-Item -Force $_.FullName (Join-Path $dest $_.Name)
+          }
 
       - name: Build & Bundle Fabric 1.20.1 KOMA Cosmetics Mod
         working-directory: koma-cosmetics-mod-fabric-1.20.1

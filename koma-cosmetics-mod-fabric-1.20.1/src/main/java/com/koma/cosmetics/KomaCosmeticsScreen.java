@@ -282,8 +282,8 @@ public class KomaCosmeticsScreen extends Screen {
         int centerX = width / 2;
         int centerY = height / 2 + 52;
         if (this.client != null && this.client.player != null) {
-            float fakeMouseX = centerX - (float) Math.sin(Math.toRadians(previewYawOffset)) * 60f - mouseX * 0.25f;
-            float fakeMouseY = centerY - 60f - mouseY * 0.2f;
+            float fakeMouseX = (float) Math.sin(Math.toRadians(previewYawOffset)) * 75f + (centerX - mouseX) * 0.25f;
+            float fakeMouseY = (centerY - 60f - mouseY) * 0.2f;
             InventoryScreen.drawEntity(context, centerX, centerY, 58, fakeMouseX, fakeMouseY, this.client.player);
             context.drawCenteredTextWithShadow(
                 textRenderer,

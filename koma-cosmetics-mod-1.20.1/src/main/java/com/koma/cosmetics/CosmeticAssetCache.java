@@ -50,6 +50,8 @@ public class CosmeticAssetCache {
 
     private static final long LOCAL_RELOAD_MS = 1_500L;
     private static final long REMOTE_REFRESH_MS = 5_000L;
+    private static final long MISSING_ASSET_RETRY_MS = 5_000L;
+    private static final long MANIFEST_CHECK_MS = 3_000L;
 
     public static final class CatalogItem {
         public final String id;
@@ -105,7 +107,9 @@ public class CosmeticAssetCache {
     private final Set<String> remoteInFlight = ConcurrentHashMap.newKeySet();
     private final Set<String> assetDownloadsInFlight = ConcurrentHashMap.newKeySet();
     private final Map<String, ResourceLocation> capeTextureCache = new ConcurrentHashMap<>();
+    private final Map<String, Long> missingCapeRetryAt = new ConcurrentHashMap<>();
     private final Map<String, JsonObject> modelCache = new ConcurrentHashMap<>();
+    private final Map<String, Long> missingModelRetryAt = new ConcurrentHashMap<>();
     private final Map<String, CatalogItem> catalogMap = new ConcurrentHashMap<>();
     private final Map<String, String> manifestFileNames = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newFixedThreadPool(2, r -> {
@@ -116,6 +120,8 @@ public class CosmeticAssetCache {
 
     private volatile ResourceLocation whiteTextureId = null;
     private volatile boolean catalogFetchStarted = false;
+    private volatile long lastManifestCheckMs = 0L;
+    private volatile long manifestLastModified = -1L;
     private volatile String lastSyncStatus = "Ready";
 
     public CosmeticAssetCache() {
@@ -129,7 +135,7 @@ public class CosmeticAssetCache {
         this.appwriteProject = propOrDefault("koma.appwrite.project", DEFAULT_APPWRITE_PROJECT);
         this.appwriteDatabase = propOrDefault("koma.appwrite.database", DEFAULT_APPWRITE_DB);
 
-        loadManifest();
+        reloadManifestIfNeeded(true);
         ensureCatalogLoadedAsync();
     }
 
@@ -341,7 +347,7 @@ public class CosmeticAssetCache {
             }
         }
 
-        loadManifest();
+        reloadManifestIfNeeded(false);
         for (String pid : manifestFileNames.keySet()) {
             CatalogItem meta = catalogMap.get(pid);
             if (meta != null && normSlot.equals(meta.slot)) {
@@ -418,9 +424,17 @@ public class CosmeticAssetCache {
         ResourceLocation existing = capeTextureCache.get(cleanA);
         if (existing != null) return existing;
 
+        long now = System.currentTimeMillis();
+        Long retryAt = missingCapeRetryAt.get(cleanA);
+        if (retryAt != null && now < retryAt) {
+            return null;
+        }
+
+        reloadManifestIfNeeded(false);
         File pngFile = findAssetFile(capeId, ".png");
         if (pngFile == null || !pngFile.isFile()) {
-            maybeDownloadAssetAsync(capeId, "capes");
+            missingCapeRetryAt.put(cleanA, now + MISSING_ASSET_RETRY_MS);
+            maybeDownloadAssetAsync(capeId, "capes", null);
             return null;
         }
         try (FileInputStream fis = new FileInputStream(pngFile)) {
@@ -429,27 +443,46 @@ public class CosmeticAssetCache {
             String regKey = ("koma_cape_" + cleanB).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
             ResourceLocation loc = Minecraft.getInstance().getTextureManager().register(regKey, texture);
             capeTextureCache.put(cleanA, loc);
+            missingCapeRetryAt.remove(cleanA);
             return loc;
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            System.err.println("[KOMA Cosmetics] Failed reading cape PNG " + pngFile.getName() + ": " + e.getMessage());
+            missingCapeRetryAt.put(cleanA, now + MISSING_ASSET_RETRY_MS);
             return null;
         }
     }
 
     public JsonObject getOrLoadMcJsonModel(String itemId) {
+        return getOrLoadMcJsonModel(itemId, null);
+    }
+
+    public JsonObject getOrLoadMcJsonModel(String itemId, String fallbackModelUrl) {
         if (itemId == null || itemId.isBlank()) return null;
         String cleanA = sanitizeLauncherAssetId(itemId);
-        if (modelCache.containsKey(cleanA)) return modelCache.get(cleanA);
+        JsonObject cached = modelCache.get(cleanA);
+        if (cached != null) return cached;
 
+        long now = System.currentTimeMillis();
+        Long retryAt = missingModelRetryAt.get(cleanA);
+        if (retryAt != null && now < retryAt) {
+            return null;
+        }
+
+        reloadManifestIfNeeded(false);
         File jsonFile = findAssetFile(itemId, ".json");
         if (jsonFile == null || !jsonFile.isFile()) {
-            maybeDownloadAssetAsync(itemId, inferSlotFromId(itemId));
+            missingModelRetryAt.put(cleanA, now + MISSING_ASSET_RETRY_MS);
+            maybeDownloadAssetAsync(itemId, inferSlotFromId(itemId), fallbackModelUrl);
             return null;
         }
         try (InputStreamReader reader = new InputStreamReader(new FileInputStream(jsonFile), StandardCharsets.UTF_8)) {
             JsonObject obj = JsonParser.parseReader(reader).getAsJsonObject();
             modelCache.put(cleanA, obj);
+            missingModelRetryAt.remove(cleanA);
             return obj;
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            System.err.println("[KOMA Cosmetics] Failed parsing model JSON " + jsonFile.getName() + ": " + e.getMessage());
+            missingModelRetryAt.put(cleanA, now + MISSING_ASSET_RETRY_MS);
             return null;
         }
     }
@@ -478,12 +511,17 @@ public class CosmeticAssetCache {
         return null;
     }
 
-    private void maybeDownloadAssetAsync(String itemId, String slot) {
+    private void maybeDownloadAssetAsync(String itemId, String slot, String fallbackModelUrl) {
         CatalogItem meta = catalogMap.get(itemId);
-        if (meta == null) return;
-        String rawUrl = "capes".equals(slot)
-            ? (!meta.modelUrl.isEmpty() ? meta.modelUrl : meta.imageUrl)
-            : meta.modelUrl;
+        String rawUrl = "";
+        if (meta != null) {
+            rawUrl = "capes".equals(slot)
+                ? (!meta.modelUrl.isEmpty() ? meta.modelUrl : meta.imageUrl)
+                : meta.modelUrl;
+        }
+        if ((rawUrl == null || rawUrl.isBlank()) && fallbackModelUrl != null && !fallbackModelUrl.isBlank()) {
+            rawUrl = fallbackModelUrl;
+        }
         if (rawUrl == null || rawUrl.isBlank()) return;
         String resolvedUrl = resolveAssetUrl(rawUrl);
         if (!isAllowedUrl(resolvedUrl)) return;
@@ -493,12 +531,13 @@ public class CosmeticAssetCache {
         if (!assetDownloadsInFlight.add(key)) return;
 
         executor.submit(() -> {
+            HttpURLConnection conn = null;
             try {
                 String safeId = sanitizeLauncherAssetId(itemId);
                 String ext = lower.endsWith(".json") ? ".json" : ".png";
                 File dest = new File(assetsDir, safeId + ext);
                 if (dest.isFile() && dest.length() > 0L) return;
-                HttpURLConnection conn = (HttpURLConnection) new URL(resolvedUrl).openConnection();
+                conn = (HttpURLConnection) new URL(resolvedUrl).openConnection();
                 conn.setConnectTimeout(5000);
                 conn.setReadTimeout(8000);
                 if (conn.getResponseCode() == 200) {
@@ -516,26 +555,43 @@ public class CosmeticAssetCache {
                     Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
                     modelCache.remove(safeId);
                     capeTextureCache.remove(safeId);
+                    missingCapeRetryAt.remove(safeId);
+                    missingModelRetryAt.remove(safeId);
                 }
-                conn.disconnect();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                System.err.println("[KOMA Cosmetics] Asset download failed for " + itemId + ": " + e.getMessage());
             } finally {
+                if (conn != null) conn.disconnect();
                 assetDownloadsInFlight.remove(key);
             }
         });
     }
 
-    private void loadManifest() {
+    private void reloadManifestIfNeeded(boolean force) {
+        long now = System.currentTimeMillis();
+        if (!force && (now - lastManifestCheckMs) < MANIFEST_CHECK_MS) {
+            return;
+        }
+        lastManifestCheckMs = now;
         File mf = new File(assetsDir, "manifest.json");
         if (!mf.isFile()) return;
+        long mod = mf.lastModified();
+        if (!force && mod == manifestLastModified) return;
         try (InputStreamReader r = new InputStreamReader(new FileInputStream(mf), StandardCharsets.UTF_8)) {
             JsonObject root = JsonParser.parseReader(r).getAsJsonObject();
+            manifestFileNames.clear();
             for (String k : root.keySet()) {
-                JsonObject val = root.getAsJsonObject(k);
-                String fn = val.has("fileName") ? val.get("fileName").getAsString() : "";
+                JsonElement el = root.get(k);
+                if (el == null || !el.isJsonObject()) continue;
+                JsonObject val = el.getAsJsonObject();
+                String fn = (val.has("fileName") && !val.get("fileName").isJsonNull()) ? val.get("fileName").getAsString() : "";
                 if (!fn.isBlank()) manifestFileNames.put(k, fn);
             }
-        } catch (Exception ignored) {
+            manifestLastModified = mod;
+            missingCapeRetryAt.clear();
+            missingModelRetryAt.clear();
+        } catch (Exception e) {
+            System.err.println("[KOMA Cosmetics] Failed reading manifest.json: " + e.getMessage());
         }
     }
 
@@ -705,8 +761,13 @@ public class CosmeticAssetCache {
         if (p.playerUuid == null || p.playerUuid.isBlank()) p.playerUuid = uuid;
         if (p.equipped == null) p.equipped = new HashMap<>();
         CosmeticProfile.EquippedSlot capeSlot = p.equipped.get("capes");
-        if (capeSlot != null && !capeSlot.resolveId().isEmpty() && (p.capeId == null || p.capeId.isBlank())) {
-            p.capeId = capeSlot.resolveId();
+        if (capeSlot != null && !capeSlot.resolveId().isEmpty()) {
+            if (p.capeId == null || p.capeId.isBlank()) {
+                p.capeId = capeSlot.resolveId();
+            }
+            if ((p.capeColor == null || p.capeColor.isBlank()) && capeSlot.primaryColor != null && !capeSlot.primaryColor.isBlank()) {
+                p.capeColor = capeSlot.primaryColor;
+            }
         }
     }
 

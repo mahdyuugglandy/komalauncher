@@ -49,11 +49,24 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer,
         CosmeticProfile profile = cache.getProfile(player.getUUID());
         if (profile == null) return;
 
-        // 1. Render real PNG cape texture (launcher converts .webp capes to companion .png automatically)
-        if (profile.capeId != null && !profile.capeId.isBlank()) {
-            ResourceLocation capeTex = cache.getOrLoadCapeTexture(profile.capeId);
+        // 1. Render real PNG cape texture (with colored fallback while texture downloads)
+        String capeId = profile.capeId;
+        String capePrimary = profile.capeColor;
+        String capeAccent = "#C084FC";
+        CosmeticProfile.EquippedSlot capeSlot = profile.equipped != null ? profile.equipped.get("capes") : null;
+        if (capeSlot != null && !capeSlot.resolveId().isEmpty()) {
+            if (capeId == null || capeId.isBlank()) capeId = capeSlot.resolveId();
+            if (capeSlot.primaryColor != null && !capeSlot.primaryColor.isBlank()) capePrimary = capeSlot.primaryColor;
+            if (capeSlot.accentColor != null && !capeSlot.accentColor.isBlank()) capeAccent = capeSlot.accentColor;
+        }
+        if (capeId != null && !capeId.isBlank()) {
+            ResourceLocation capeTex = cache.getOrLoadCapeTexture(capeId);
             if (capeTex != null) {
                 renderCapeQuad(poseStack, bufferSource.getBuffer(RenderType.entitySolid(capeTex)), packedLight, player, ageInTicks);
+            } else {
+                int[] cp = parseHex(capePrimary, new int[]{30, 16, 51});
+                int[] ca = parseHex(capeAccent, new int[]{192, 132, 252});
+                renderFallbackCape(poseStack, bufferSource.getBuffer(RenderType.entityTranslucent(cache.getWhiteTexture())), packedLight, player, ageInTicks, cp, ca);
             }
         }
 
@@ -72,8 +85,9 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer,
         poseStack.pushPose();
         getParentModel().body.translateAndRotate(poseStack);
         poseStack.translate(0.0f, 0.02f, 0.145f);
-        float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f);
-        poseStack.mulPose(Axis.XP.rotationDegrees(sway));
+        float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f) + (player.isCrouching() ? 12f : 0f);
+        // Negative X rotation swings the bottom of the cape backward (+Z) behind the player
+        poseStack.mulPose(Axis.XP.rotationDegrees(-sway));
         float hw = 0.3125f; // 10/32 blocks
         float h = 1.0f;     // 16/16 blocks
         Matrix4f m = poseStack.last().pose();
@@ -86,6 +100,20 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer,
         vc.vertex(m, -hw, 0f, 0.014f).color(255, 255, 255, 255).uv(0f, 0f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0f, 0f, -1f).endVertex();
         vc.vertex(m, -hw, h,  0.014f).color(255, 255, 255, 255).uv(0f, 1f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0f, 0f, -1f).endVertex();
         vc.vertex(m,  hw, h,  0.014f).color(255, 255, 255, 255).uv(1f, 1f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0f, 0f, -1f).endVertex();
+        poseStack.popPose();
+    }
+
+    private void renderFallbackCape(
+        PoseStack poseStack, VertexConsumer vc, int light, AbstractClientPlayer player, float ageInTicks, int[] primary, int[] accent
+    ) {
+        poseStack.pushPose();
+        getParentModel().body.translateAndRotate(poseStack);
+        poseStack.translate(0.0f, 0.02f, 0.145f);
+        float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f) + (player.isCrouching() ? 12f : 0f);
+        poseStack.mulPose(Axis.XP.rotationDegrees(-sway));
+        drawBox(poseStack, vc, light, 0f, 0.5f, 0.02f, 0.625f, 1.0f, 0.04f, primary[0], primary[1], primary[2], 255);
+        drawBox(poseStack, vc, light, 0f, 0.5f, 0.042f, 0.14f, 0.14f, 0.012f, accent[0], accent[1], accent[2], 240);
+        drawBox(poseStack, vc, light, 0f, 0.98f, 0.041f, 0.625f, 0.04f, 0.01f, accent[0], accent[1], accent[2], 220);
         poseStack.popPose();
     }
 
@@ -127,7 +155,7 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer,
         int[] a = parseHex(slot.accentColor, new int[]{168, 85, 247});
         VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucent(cache.getWhiteTexture()));
 
-        JsonObject model = cache.getOrLoadMcJsonModel(itemId);
+        JsonObject model = cache.getOrLoadMcJsonModel(itemId, slot.modelUrl);
         if (model != null && model.has("elements") && model.get("elements").isJsonArray()) {
             renderMcJsonModel(poseStack, vc, light, model.getAsJsonArray("elements"), att, slot.animated, ageInTicks, p, s, a);
         } else if ("back".equals(att) || itemId.contains("wing")) {
@@ -217,7 +245,7 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AbstractClientPlayer,
         JsonObject faces = el.getAsJsonObject("faces");
         for (String key : faces.keySet()) {
             JsonObject face = faces.getAsJsonObject(key);
-            if (!face.has("texture")) continue;
+            if (!face.has("texture") || face.get("texture").isJsonNull()) continue;
             String tex = face.get("texture").getAsString().toLowerCase();
             if (tex.contains("glow") || tex.contains("lens")) return a;
             if (tex.contains("metal")) return new int[]{148, 163, 184};

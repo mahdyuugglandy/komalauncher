@@ -20,7 +20,7 @@ import java.util.Map;
 @Mod(modid = KomaCosmeticsMod.MODID, name = "KOMA Cosmetics", version = KomaCosmeticsMod.VERSION, clientSideOnly = true)
 public class KomaCosmeticsMod {
     public static final String MODID = "komacosmetics";
-    public static final String VERSION = "1.1.0";
+    public static final String VERSION = "1.2.0";
     public static final Gson GSON = new Gson();
     public static final Type EQUIPPED_MAP_TYPE = new TypeToken<Map<String, CosmeticProfile.EquippedSlot>>() {}.getType();
 
@@ -49,6 +49,7 @@ public class KomaCosmeticsMod {
         for (RenderPlayer renderer : skinMap.values()) {
             renderer.addLayer(new KomaCosmeticLayerRenderer(renderer));
         }
+        System.out.println("[KOMA Cosmetics] Initialized 1.8.9 Forge v" + VERSION + " on " + skinMap.size() + " player renderers.");
     }
 
     @SubscribeEvent

@@ -1,0 +1,119 @@
+name: Build KOMA Cosmetics Mods (1.8.9 Forge, 1.20.1 Forge & Fabric)
+
+on:
+  push:
+    paths:
+      - "koma-cosmetics-mod/**"
+      - "koma-cosmetics-mod-1.20.1/**"
+      - "koma-cosmetics-mod-fabric-1.20.1/**"
+      - ".github/workflows/build-koma-cosmetics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-forge-1-8-9:
+    name: Build 1.8.9 Forge (Loom)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 8 (toolchain for MC 1.8.9)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "8"
+
+      - name: Setup Java 17 (Gradle & Loom runtime)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build KOMA Cosmetics Forge 1.8.9 JAR
+        working-directory: koma-cosmetics-mod
+        run: gradle build --no-daemon
+
+      - name: Upload 1.8.9 Forge JAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: koma-cosmetics-1.8.9-forge
+          path: |
+            koma-cosmetics-mod/build/libs/koma-cosmetics-1.8.9-*.jar
+            !koma-cosmetics-mod/build/libs/*-dev.jar
+            !koma-cosmetics-mod/build/libs/*-sources.jar
+            !koma-cosmetics-mod/build/libs/*-javadoc.jar
+          if-no-files-found: error
+
+  build-forge-1-20-1:
+    name: Build 1.20.1 Forge
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build KOMA Cosmetics Forge 1.20.1 JAR
+        working-directory: koma-cosmetics-mod-1.20.1
+        run: gradle build --no-daemon
+
+      - name: Upload 1.20.1 Forge JAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: koma-cosmetics-1.20.1-forge
+          path: |
+            koma-cosmetics-mod-1.20.1/build/libs/koma-cosmetics-1.20.1-*.jar
+            !koma-cosmetics-mod-1.20.1/build/libs/*-dev.jar
+            !koma-cosmetics-mod-1.20.1/build/libs/*-sources.jar
+            !koma-cosmetics-mod-1.20.1/build/libs/*-javadoc.jar
+          if-no-files-found: error
+
+  build-fabric-1-20-1:
+    name: Build 1.20.1 Fabric
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build KOMA Cosmetics Fabric 1.20.1 JAR
+        working-directory: koma-cosmetics-mod-fabric-1.20.1
+        run: gradle build --no-daemon
+
+      - name: Upload 1.20.1 Fabric JAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: koma-cosmetics-1.20.1-fabric
+          path: |
+            koma-cosmetics-mod-fabric-1.20.1/build/libs/koma-cosmetics-fabric-1.20.1-*.jar
+            !koma-cosmetics-mod-fabric-1.20.1/build/libs/*-dev.jar
+            !koma-cosmetics-mod-fabric-1.20.1/build/libs/*-sources.jar
+            !koma-cosmetics-mod-fabric-1.20.1/build/libs/*-javadoc.jar
+          if-no-files-found: error

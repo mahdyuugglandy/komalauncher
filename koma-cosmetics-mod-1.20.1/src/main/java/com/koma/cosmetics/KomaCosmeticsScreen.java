@@ -272,8 +272,8 @@ public class KomaCosmeticsScreen extends Screen {
         int centerX = width / 2;
         int centerY = height / 2 + 52;
         if (this.minecraft != null && this.minecraft.player != null) {
-            float fakeMouseX = centerX - (float) Math.sin(Math.toRadians(previewYawOffset)) * 60f - mouseX * 0.25f;
-            float fakeMouseY = centerY - 60f - mouseY * 0.2f;
+            float fakeMouseX = (float) Math.sin(Math.toRadians(previewYawOffset)) * 75f + (centerX - mouseX) * 0.25f;
+            float fakeMouseY = (centerY - 60f - mouseY) * 0.2f;
             InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, centerX, centerY, 58, fakeMouseX, fakeMouseY, this.minecraft.player);
             graphics.drawCenteredString(font, "Drag to rotate • Changes sync live", centerX, height - 56, 0xFFC4B5FD);
         } else {

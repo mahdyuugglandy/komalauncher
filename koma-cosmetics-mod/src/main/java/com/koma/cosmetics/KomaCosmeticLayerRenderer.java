@@ -7,12 +7,13 @@ import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.entity.RenderPlayer;
 import net.minecraft.client.renderer.entity.layers.LayerRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
 /**
- * Renders KOMA Store & KOMA Clothes visual-only capes, 3D glasses, hats, wings,
- * backpacks, shoulder companions, and floating accessories on BOTH the local player
- * and other active KOMA players in Minecraft 1.8.9 Forge multiplayer.
+ * Renders KOMA Store & KOMA Clothes visual-only textured capes (including launcher-converted
+ * .webp -> .png capes), colored cape fallback, 3D glasses, hats, wings, backpacks,
+ * shoulder companions, and floating accessories on BOTH local and remote players in 1.8.9 Forge.
  */
 public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPlayer> {
     private final RenderPlayer playerRenderer;
@@ -35,47 +36,54 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         if (player == null || player.isInvisible()) return;
         CosmeticSyncClient client = KomaCosmeticsMod.getSyncClient();
         if (client == null) return;
-        CosmeticProfile profile = client.getProfile(player.getUniqueID());
+        CosmeticProfile profile = client.getProfile(player);
         if (profile == null) return;
 
         GlStateManager.pushMatrix();
-        GlStateManager.disableTexture2D();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
 
-        // Render Cape if equipped (via equipped["capes"] or legacy capeId)
+        // 1. Render Cape if equipped (real PNG/WebP-companion texture when cached, colored fallback otherwise)
         String capeId = profile.capeId;
         String capePrimary = profile.capeColor;
         String capeAccent = "#C084FC";
         if (profile.equipped != null && profile.equipped.get("capes") != null) {
             CosmeticProfile.EquippedSlot capeSlot = profile.equipped.get("capes");
             if (!capeSlot.resolveId().isEmpty()) {
-                capeId = capeSlot.resolveId();
+                if (capeId == null || capeId.isEmpty()) capeId = capeSlot.resolveId();
                 if (capeSlot.primaryColor != null && !capeSlot.primaryColor.isEmpty()) capePrimary = capeSlot.primaryColor;
                 if (capeSlot.accentColor != null && !capeSlot.accentColor.isEmpty()) capeAccent = capeSlot.accentColor;
             }
         }
         if (capeId != null && !capeId.isEmpty()) {
-            renderCape(player, capePrimary, capeAccent, ageInTicks);
+            ResourceLocation capeTex = client.getOrLoadCapeTexture(capeId);
+            if (capeTex != null) {
+                renderTexturedCape(player, capeTex, ageInTicks);
+            } else {
+                GlStateManager.disableTexture2D();
+                renderFallbackCape(player, capePrimary, capeAccent, ageInTicks);
+                GlStateManager.enableTexture2D();
+            }
         }
 
-        // Render multiple simultaneous 3D cosmetics across all slots
+        // 2. Render multiple simultaneous 3D cosmetics across all slots
         if (profile.equipped != null) {
+            GlStateManager.disableTexture2D();
             for (CosmeticProfile.EquippedSlot slot : profile.equipped.values()) {
                 if (slot == null) continue;
                 String id = slot.resolveId();
                 if (id.isEmpty() || "capes".equalsIgnoreCase(slot.category)) continue;
                 renderAccessory(player, slot, id, ageInTicks);
             }
+            GlStateManager.enableTexture2D();
         }
 
         GlStateManager.disableBlend();
-        GlStateManager.enableTexture2D();
         GlStateManager.color(1f, 1f, 1f, 1f);
         GlStateManager.popMatrix();
     }
 
-    private void renderCape(AbstractClientPlayer player, String primaryHex, String accentHex, float ageInTicks) {
+    private void renderTexturedCape(AbstractClientPlayer player, ResourceLocation texture, float ageInTicks) {
         GlStateManager.pushMatrix();
         if (player.isSneaking()) {
             GlStateManager.translate(0f, 0.2f, 0f);
@@ -83,11 +91,45 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         }
         GlStateManager.translate(0f, 0.02f, 0.145f);
         float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f);
-        GlStateManager.rotate(sway, 1f, 0f, 0f);
+        // Negative X rotation swings the bottom of the cape backward (+Z) behind the player
+        GlStateManager.rotate(-sway, 1f, 0f, 0f);
+
+        GlStateManager.enableTexture2D();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        playerRenderer.bindTexture(texture);
+
+        float hw = 0.3125f;
+        float h = 1.0f;
+        Tessellator tess = Tessellator.getInstance();
+        WorldRenderer wr = tess.getWorldRenderer();
+        wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX);
+        // Outer face (+Z)
+        wr.pos(-hw, 0f, 0.015f).tex(0d, 0d).endVertex();
+        wr.pos(hw, 0f, 0.015f).tex(1d, 0d).endVertex();
+        wr.pos(hw, h, 0.015f).tex(1d, 1d).endVertex();
+        wr.pos(-hw, h, 0.015f).tex(0d, 1d).endVertex();
+        // Inner face (-Z)
+        wr.pos(hw, 0f, 0.014f).tex(1d, 0d).endVertex();
+        wr.pos(-hw, 0f, 0.014f).tex(0d, 0d).endVertex();
+        wr.pos(-hw, h, 0.014f).tex(0d, 1d).endVertex();
+        wr.pos(hw, h, 0.014f).tex(1d, 1d).endVertex();
+        tess.draw();
+
+        GlStateManager.popMatrix();
+    }
+
+    private void renderFallbackCape(AbstractClientPlayer player, String primaryHex, String accentHex, float ageInTicks) {
+        GlStateManager.pushMatrix();
+        if (player.isSneaking()) {
+            GlStateManager.translate(0f, 0.2f, 0f);
+            GlStateManager.rotate(28f, 1f, 0f, 0f);
+        }
+        GlStateManager.translate(0f, 0.02f, 0.145f);
+        float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (player.isSprinting() ? 18f : 0f);
+        GlStateManager.rotate(-sway, 1f, 0f, 0f);
         float[] primary = parseHex(primaryHex, new float[]{0.12f, 0.06f, 0.2f});
         float[] accent = parseHex(accentHex, new float[]{0.75f, 0.52f, 0.99f});
         drawBox(0f, 0.5f, 0.02f, 0.625f, 1.0f, 0.04f, primary[0], primary[1], primary[2], 1f);
-        // Edge trim & emblem strip
         drawBox(0f, 0.5f, 0.042f, 0.14f, 0.14f, 0.012f, accent[0], accent[1], accent[2], 0.95f);
         drawBox(0f, 0.98f, 0.041f, 0.625f, 0.04f, 0.01f, accent[0], accent[1], accent[2], 0.85f);
         GlStateManager.popMatrix();
@@ -125,7 +167,7 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         GlStateManager.rotate(t.rotY, 0f, 1f, 0f);
         GlStateManager.rotate(t.rotX, 1f, 0f, 0f);
         GlStateManager.rotate(t.rotZ, 0f, 0f, 1f);
-        float s = Math.max(0.25f, Math.min(2.5f, t.scale));
+        float s = Math.max(0.25f, Math.min(2.5f, t.scale <= 0f ? 1f : t.scale));
         GlStateManager.scale(s, s, s);
 
         float[] p = parseHex(slot.primaryColor, new float[]{0.35f, 0.13f, 0.71f});
@@ -187,7 +229,6 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
                 drawBox(ox, oy, oz, 0.12f, 0.12f, 0.12f, acc[0], acc[1], acc[2], 0.92f);
             }
         } else {
-            // Shoulder pet / floating crystal / companion bot
             GlStateManager.translate(0f, -0.16f + bob, 0f);
             drawBox(0f, 0f, 0f, 0.22f, 0.22f, 0.22f, p[0], p[1], p[2], 0.92f);
             drawBox(0f, 0.02f, -0.12f, 0.14f, 0.06f, 0.03f, acc[0], acc[1], acc[2], 1f);
@@ -220,22 +261,16 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         WorldRenderer wr = tess.getWorldRenderer();
         GlStateManager.color(r, g, b, a);
         wr.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION);
-        // Front
         wr.pos(x1, y1, z2).endVertex(); wr.pos(x2, y1, z2).endVertex();
         wr.pos(x2, y2, z2).endVertex(); wr.pos(x1, y2, z2).endVertex();
-        // Back
         wr.pos(x2, y1, z1).endVertex(); wr.pos(x1, y1, z1).endVertex();
         wr.pos(x1, y2, z1).endVertex(); wr.pos(x2, y2, z1).endVertex();
-        // Left
         wr.pos(x1, y1, z1).endVertex(); wr.pos(x1, y1, z2).endVertex();
         wr.pos(x1, y2, z2).endVertex(); wr.pos(x1, y2, z1).endVertex();
-        // Right
         wr.pos(x2, y1, z2).endVertex(); wr.pos(x2, y1, z1).endVertex();
         wr.pos(x2, y2, z1).endVertex(); wr.pos(x2, y2, z2).endVertex();
-        // Top
         wr.pos(x1, y2, z2).endVertex(); wr.pos(x2, y2, z2).endVertex();
         wr.pos(x2, y2, z1).endVertex(); wr.pos(x1, y2, z1).endVertex();
-        // Bottom
         wr.pos(x1, y1, z1).endVertex(); wr.pos(x2, y1, z1).endVertex();
         wr.pos(x2, y1, z2).endVertex(); wr.pos(x1, y1, z2).endVertex();
         tess.draw();
