@@ -1,7 +1,9 @@
 package com.koma.cosmetics;
 
 import com.google.gson.annotations.SerializedName;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -21,7 +23,23 @@ public class CosmeticProfile {
     public String identityMode = "koma_session_uuid";
     public int profileVersion = 1;
     public Map<String, EquippedSlot> equipped = new HashMap<String, EquippedSlot>();
+    public List<CustomAsset> customAssets = new ArrayList<CustomAsset>();
     public String updatedAt = "";
+
+    public static class CustomAsset {
+        public String id = "";
+        public String name = "";
+        public String category = "";
+        public String attachment = "";
+        public String primaryColor = "";
+        public String secondaryColor = "";
+        public String accentColor = "";
+        public String modelUrl = "";
+        public String textureDataUrl = "";
+        public String modelFormat = "";
+        public boolean animated = false;
+        public Map<String, String> modelTextures = new HashMap<String, String>();
+    }
 
     public static class EquippedSlot {
         public String itemId = "";

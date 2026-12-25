@@ -152,11 +152,17 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
             if (quads.isEmpty()) continue;
             RenderType rt = entry.getKey();
             collector.submitCustomGeometry(poseStack, rt, (pose, vc) -> {
+                Matrix4f m = pose.pose();
+                Matrix3f nm = pose.normal();
+                Vector3f n = new Vector3f();
                 for (BakedQuad q : quads) {
-                    vc.addVertex(q.x1, q.y1, q.z1).setColor(q.r, q.g, q.b, q.a).setUv(q.u1, q.v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(q.light).setNormal(q.nx, q.ny, q.nz);
-                    vc.addVertex(q.x2, q.y2, q.z2).setColor(q.r, q.g, q.b, q.a).setUv(q.u2, q.v2).setOverlay(OverlayTexture.NO_OVERLAY).setLight(q.light).setNormal(q.nx, q.ny, q.nz);
-                    vc.addVertex(q.x3, q.y3, q.z3).setColor(q.r, q.g, q.b, q.a).setUv(q.u3, q.v3).setOverlay(OverlayTexture.NO_OVERLAY).setLight(q.light).setNormal(q.nx, q.ny, q.nz);
-                    vc.addVertex(q.x4, q.y4, q.z4).setColor(q.r, q.g, q.b, q.a).setUv(q.u4, q.v4).setOverlay(OverlayTexture.NO_OVERLAY).setLight(q.light).setNormal(q.nx, q.ny, q.nz);
+                    n.set(q.nx, q.ny, q.nz);
+                    nm.transform(n);
+                    if (n.lengthSquared() > 1e-6f) n.normalize();
+                    vc.addVertex(m, q.x1, q.y1, q.z1).setColor(q.r, q.g, q.b, q.a).setUv(q.u1, q.v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(q.light).setNormal(n.x, n.y, n.z);
+                    vc.addVertex(m, q.x2, q.y2, q.z2).setColor(q.r, q.g, q.b, q.a).setUv(q.u2, q.v2).setOverlay(OverlayTexture.NO_OVERLAY).setLight(q.light).setNormal(n.x, n.y, n.z);
+                    vc.addVertex(m, q.x3, q.y3, q.z3).setColor(q.r, q.g, q.b, q.a).setUv(q.u3, q.v3).setOverlay(OverlayTexture.NO_OVERLAY).setLight(q.light).setNormal(n.x, n.y, n.z);
+                    vc.addVertex(m, q.x4, q.y4, q.z4).setColor(q.r, q.g, q.b, q.a).setUv(q.u4, q.v4).setOverlay(OverlayTexture.NO_OVERLAY).setLight(q.light).setNormal(n.x, n.y, n.z);
                 }
             });
         }

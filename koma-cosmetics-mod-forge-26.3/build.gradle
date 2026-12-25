@@ -54,9 +54,11 @@ dependencies {
         def g = coords[0]
         def a = coords[1]
         implementation "${g}:${a}:${twelvemonkeysVersion}"
-        jarJar("${g}:${a}:${twelvemonkeysRange}") {
-            jarJar.pin(it, twelvemonkeysVersion)
-            jarJar.ranged(it, twelvemonkeysRange)
+        jarJar("${g}:${a}") {
+            version {
+                strictly twelvemonkeysRange
+                prefer twelvemonkeysVersion
+            }
         }
     }
 }

@@ -27,10 +27,23 @@ repositories {
     maven { url = 'https://repo.spongepowered.org/maven/' }
 }
 
+configurations {
+    embed
+    implementation.extendsFrom(embed)
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "de.oceanlabs.mcp:mcp_stable:${project.mcp_mappings}"
     forge "net.minecraftforge:forge:${project.forge_version}"
+
+    def twelvemonkeysVersion = '3.13.1'
+    embed "com.twelvemonkeys.imageio:imageio-webp:${twelvemonkeysVersion}"
+    embed "com.twelvemonkeys.imageio:imageio-core:${twelvemonkeysVersion}"
+    embed "com.twelvemonkeys.imageio:imageio-metadata:${twelvemonkeysVersion}"
+    embed "com.twelvemonkeys.common:common-lang:${twelvemonkeysVersion}"
+    embed "com.twelvemonkeys.common:common-io:${twelvemonkeysVersion}"
+    embed "com.twelvemonkeys.common:common-image:${twelvemonkeysVersion}"
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -50,6 +63,12 @@ processResources {
 
 jar {
     archiveClassifier = 'dev'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from({
+        configurations.embed.collect { it.isDirectory() ? it : zipTree(it) }
+    }) {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/versions/**', 'module-info.class'
+    }
     manifest {
         attributes([
             'Specification-Title'    : 'KOMA Cosmetics',

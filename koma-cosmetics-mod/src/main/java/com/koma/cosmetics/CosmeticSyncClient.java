@@ -21,11 +21,13 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
+import java.io.ByteArrayInputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -106,6 +108,7 @@ public class CosmeticSyncClient {
     private final Map<String, Long> missingCapeRetryAt = new ConcurrentHashMap<String, Long>();
     private final Map<String, ResourceLocation> modelTextureCache = new ConcurrentHashMap<String, ResourceLocation>();
     private final Map<String, Long> missingModelTexRetryAt = new ConcurrentHashMap<String, Long>();
+    private final Map<ResourceLocation, Boolean> hiResTextures = new ConcurrentHashMap<ResourceLocation, Boolean>();
     private final Map<String, JsonObject> modelCache = new ConcurrentHashMap<String, JsonObject>();
     private final Map<String, Long> missingModelRetryAt = new ConcurrentHashMap<String, Long>();
     private final Map<String, CatalogItem> catalogMap = new ConcurrentHashMap<String, CatalogItem>();
@@ -234,6 +237,12 @@ public class CosmeticSyncClient {
 
     public CatalogItem getCatalogItem(String itemId) {
         return itemId != null ? catalogMap.get(itemId) : null;
+    }
+
+    public boolean isHighResTexture(ResourceLocation loc) {
+        if (loc == null) return false;
+        Boolean v = hiResTextures.get(loc);
+        return v != null && v.booleanValue();
     }
 
     public ResourceLocation getWhiteTexture() {
@@ -413,14 +422,35 @@ public class CosmeticSyncClient {
     }
 
     public ResourceLocation getOrLoadCapeTexture(String capeId) {
-        return getOrLoadCapeTexture(capeId, null);
+        return getOrLoadCapeTexture(capeId, null, null);
     }
 
     public ResourceLocation getOrLoadCapeTexture(String capeId, String fallbackModelUrl) {
+        return getOrLoadCapeTexture(capeId, fallbackModelUrl, null);
+    }
+
+    public ResourceLocation getOrLoadCapeTexture(String capeId, String fallbackModelUrl, String dataUrl) {
         if (capeId == null || capeId.trim().length() == 0) return null;
         String cleanA = sanitizeLauncherAssetId(capeId);
         ResourceLocation cached = capeTextureCache.get(cleanA);
         if (cached != null) return cached;
+
+        // Fast-path: decode inline data:image/...;base64,... cape textures directly
+        if (dataUrl != null && dataUrl.startsWith("data:image/")) {
+            BufferedImage inlineImg = decodeDataUrlImage(dataUrl);
+            if (inlineImg != null) {
+                ResourceLocation loc = registerBufferedTexture("koma_cape_" + cleanA, inlineImg);
+                if (loc != null) {
+                    int iw = inlineImg.getWidth();
+                    int ih = inlineImg.getHeight();
+                    boolean isAtlas = iw > 0 && ih > 0 && Math.abs((iw / (float) ih) - 2.0f) < 0.08f;
+                    capeTextureCache.put(cleanA, loc);
+                    capeIsAtlasMap.put(cleanA, Boolean.valueOf(isAtlas));
+                    missingCapeRetryAt.remove(cleanA);
+                    return loc;
+                }
+            }
+        }
 
         long now = System.currentTimeMillis();
         Long retryAt = missingCapeRetryAt.get(cleanA);
@@ -438,6 +468,7 @@ public class CosmeticSyncClient {
 
         FileInputStream fis = null;
         try {
+            ensureWebpSpiRegistered();
             fis = new FileInputStream(pngFile);
             BufferedImage img = ImageIO.read(fis);
             if (img == null) {
@@ -448,19 +479,51 @@ public class CosmeticSyncClient {
             int w = img.getWidth();
             int h = img.getHeight();
             boolean isAtlas = w > 0 && h > 0 && Math.abs((w / (float) h) - 2.0f) < 0.08f;
-            DynamicTexture texture = new DynamicTexture(img);
-            String regKey = ("koma_cape_" + cleanA).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
-            ResourceLocation loc = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation(regKey, texture);
+            ResourceLocation loc = registerBufferedTexture("koma_cape_" + cleanA, img);
+            if (loc == null) {
+                missingCapeRetryAt.put(cleanA, Long.valueOf(now + MISSING_ASSET_RETRY_MS));
+                return null;
+            }
             capeTextureCache.put(cleanA, loc);
             capeIsAtlasMap.put(cleanA, Boolean.valueOf(isAtlas));
             missingCapeRetryAt.remove(cleanA);
             return loc;
         } catch (Exception e) {
-            System.err.println("[KOMA Cosmetics] Failed loading cape PNG " + pngFile.getName() + ": " + e.getMessage());
+            System.err.println("[KOMA Cosmetics] Failed loading cape image " + pngFile.getName() + ": " + e.getMessage());
             missingCapeRetryAt.put(cleanA, Long.valueOf(now + MISSING_ASSET_RETRY_MS));
             return null;
         } finally {
             try { if (fis != null) fis.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private ResourceLocation registerBufferedTexture(String rawKey, BufferedImage img) {
+        if (img == null) return null;
+        try {
+            int w = img.getWidth();
+            int h = img.getHeight();
+            DynamicTexture texture = new DynamicTexture(img);
+            String regKey = rawKey.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+            ResourceLocation loc = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation(regKey, texture);
+            hiResTextures.put(loc, Boolean.valueOf(w > 64 || h > 64));
+            return loc;
+        } catch (Exception e) {
+            System.err.println("[KOMA Cosmetics] Failed registering texture " + rawKey + ": " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static BufferedImage decodeDataUrlImage(String dataUrl) {
+        try {
+            int comma = dataUrl.indexOf(',');
+            if (comma < 0) return null;
+            String b64 = dataUrl.substring(comma + 1).trim();
+            byte[] bytes = Base64.getDecoder().decode(b64);
+            ensureWebpSpiRegistered();
+            return ImageIO.read(new ByteArrayInputStream(bytes));
+        } catch (Throwable e) {
+            System.err.println("[KOMA Cosmetics] Failed decoding inline image data URL: " + e.getMessage());
+            return null;
         }
     }
 
@@ -530,6 +593,20 @@ public class CosmeticSyncClient {
             return null;
         }
 
+        if (resolvedUrl.startsWith("data:image/")) {
+            BufferedImage inlineImg = decodeDataUrlImage(resolvedUrl);
+            if (inlineImg != null) {
+                ResourceLocation loc = registerBufferedTexture("koma_mtex_" + cacheKey, inlineImg);
+                if (loc != null) {
+                    modelTextureCache.put(cacheKey, loc);
+                    missingModelTexRetryAt.remove(cacheKey);
+                    return loc;
+                }
+            }
+            missingModelTexRetryAt.put(cacheKey, Long.valueOf(now + MISSING_ASSET_RETRY_MS));
+            return null;
+        }
+
         if (!modelTexDir.exists()) modelTexDir.mkdirs();
         File texFile = new File(modelTexDir, "tex_" + cacheKey + ".png");
         if (!texFile.isFile() || texFile.length() == 0L) {
@@ -540,19 +617,24 @@ public class CosmeticSyncClient {
 
         FileInputStream fis = null;
         try {
+            ensureWebpSpiRegistered();
             fis = new FileInputStream(texFile);
             BufferedImage img = ImageIO.read(fis);
             if (img == null) {
+                System.err.println("[KOMA Cosmetics] Could not decode model texture: " + texFile.getAbsolutePath());
                 missingModelTexRetryAt.put(cacheKey, Long.valueOf(now + MISSING_ASSET_RETRY_MS));
                 return null;
             }
-            DynamicTexture texture = new DynamicTexture(img);
-            String regKey = ("koma_mtex_" + cacheKey).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
-            ResourceLocation loc = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation(regKey, texture);
+            ResourceLocation loc = registerBufferedTexture("koma_mtex_" + cacheKey, img);
+            if (loc == null) {
+                missingModelTexRetryAt.put(cacheKey, Long.valueOf(now + MISSING_ASSET_RETRY_MS));
+                return null;
+            }
             modelTextureCache.put(cacheKey, loc);
             missingModelTexRetryAt.remove(cacheKey);
             return loc;
         } catch (Exception e) {
+            System.err.println("[KOMA Cosmetics] Failed loading model texture " + texFile.getName() + ": " + e.getMessage());
             missingModelTexRetryAt.put(cacheKey, Long.valueOf(now + MISSING_ASSET_RETRY_MS));
             return null;
         } finally {
@@ -623,11 +705,22 @@ public class CosmeticSyncClient {
         return "primary";
     }
 
+    private HttpURLConnection openHttpGet(String resolvedUrl) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(resolvedUrl).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setInstanceFollowRedirects(true);
+        conn.setConnectTimeout(6000);
+        conn.setReadTimeout(10000);
+        conn.setRequestProperty("User-Agent", "KOMA-Cosmetics-1.8.9/1.2.0");
+        conn.setRequestProperty("Accept", "image/png,image/webp,image/jpeg,application/json,*/*");
+        return conn;
+    }
+
     private void downloadModelTextureAsync(final String cacheKey, final String resolvedUrl, final File dest) {
         if (!isAllowedUrl(resolvedUrl)) return;
         String cleanPath = stripQueryAndFragment(resolvedUrl).toLowerCase(Locale.ROOT);
-        final boolean isWebp = cleanPath.endsWith(".webp");
-        if (!cleanPath.endsWith(".png") && !isWebp) return;
+        final boolean isExtWebp = cleanPath.endsWith(".webp");
+        final boolean isExtJpg = cleanPath.endsWith(".jpg") || cleanPath.endsWith(".jpeg");
         final String flightKey = "mtex|" + cacheKey;
         if (!assetDownloadsInFlight.add(flightKey)) return;
 
@@ -640,11 +733,15 @@ public class CosmeticSyncClient {
                 try {
                     if (dest.isFile() && dest.length() > 0L) return;
                     if (!modelTexDir.exists()) modelTexDir.mkdirs();
-                    conn = (HttpURLConnection) new URL(resolvedUrl).openConnection();
-                    conn.setConnectTimeout(5000);
-                    conn.setReadTimeout(8000);
-                    if (conn.getResponseCode() == 200) {
-                        File downloadTarget = isWebp ? new File(modelTexDir, "tex_" + cacheKey + ".webp") : dest;
+                    conn = openHttpGet(resolvedUrl);
+                    int code = conn.getResponseCode();
+                    if (code == 200) {
+                        String ct = conn.getContentType();
+                        String ctLower = ct != null ? ct.toLowerCase(Locale.ROOT) : "";
+                        boolean isWebp = isExtWebp || ctLower.contains("webp");
+                        boolean isJpg = isExtJpg || ctLower.contains("jpeg") || ctLower.contains("jpg");
+                        String rawExt = isWebp ? ".webp" : (isJpg ? ".jpg" : ".png");
+                        File downloadTarget = (isWebp || isJpg) ? new File(modelTexDir, "tex_" + cacheKey + rawExt) : dest;
                         File tmp = new File(modelTexDir, downloadTarget.getName() + ".tmp");
                         in = conn.getInputStream();
                         out = new FileOutputStream(tmp);
@@ -665,10 +762,15 @@ public class CosmeticSyncClient {
                         in = null;
                         if (downloadTarget.exists()) downloadTarget.delete();
                         tmp.renameTo(downloadTarget);
-                        if (isWebp) {
-                            decodeWebpToPng(downloadTarget, dest);
+                        // Ensure dest is a real PNG even if the server omitted extension or Content-Type
+                        if (isWebp || isJpg || !downloadTarget.equals(dest)) {
+                            convertImageToPng(downloadTarget, dest);
+                        } else {
+                            ensurePngFileValid(dest);
                         }
                         missingModelTexRetryAt.remove(cacheKey);
+                    } else {
+                        System.err.println("[KOMA Cosmetics] Model texture HTTP " + code + " for " + resolvedUrl);
                     }
                 } catch (Exception e) {
                     System.err.println("[KOMA Cosmetics] Model texture download failed for " + resolvedUrl + ": " + e.getMessage());
@@ -682,7 +784,7 @@ public class CosmeticSyncClient {
         });
     }
 
-    private void maybeDownloadAssetAsync(final String itemId, String slot, String fallbackModelUrl) {
+    private void maybeDownloadAssetAsync(final String itemId, final String slot, String fallbackModelUrl) {
         CatalogItem meta = catalogMap.get(itemId);
         String rawUrl = "";
         if (meta != null) {
@@ -697,10 +799,9 @@ public class CosmeticSyncClient {
         final String resolvedUrl = resolveAssetUrl(rawUrl);
         if (!isAllowedUrl(resolvedUrl)) return;
         String cleanPath = stripQueryAndFragment(resolvedUrl).toLowerCase(Locale.ROOT);
-        final boolean isJson = cleanPath.endsWith(".json");
-        final boolean isWebp = cleanPath.endsWith(".webp");
-        final boolean isPng = cleanPath.endsWith(".png");
-        if (!isPng && !isWebp && !isJson) return;
+        final boolean isJson = cleanPath.endsWith(".json") || (!"capes".equals(slot) && !cleanPath.endsWith(".png") && !cleanPath.endsWith(".webp") && !cleanPath.endsWith(".jpg") && !cleanPath.endsWith(".jpeg"));
+        final boolean isExtWebp = cleanPath.endsWith(".webp");
+        final boolean isExtJpg = cleanPath.endsWith(".jpg") || cleanPath.endsWith(".jpeg");
         final String flightKey = itemId + "|" + resolvedUrl;
         if (!assetDownloadsInFlight.add(flightKey)) return;
 
@@ -713,49 +814,51 @@ public class CosmeticSyncClient {
                 try {
                     if (!launcherAssetsDir.exists()) launcherAssetsDir.mkdirs();
                     String safeId = sanitizeLauncherAssetId(itemId);
-                    String ext = isJson ? ".json" : (isWebp ? ".webp" : ".png");
-                    File dest = new File(launcherAssetsDir, safeId + ext);
-                    File pngOut = isWebp ? new File(launcherAssetsDir, safeId + ".png") : dest;
-                    if (pngOut.isFile() && pngOut.length() > 0L) return;
-                    if (isWebp && dest.isFile() && dest.length() > 0L) {
-                        if (decodeWebpToPng(dest, pngOut) != null) {
-                            capeTextureCache.remove(safeId);
-                            missingCapeRetryAt.remove(safeId);
-                        }
+                    conn = openHttpGet(resolvedUrl);
+                    int code = conn.getResponseCode();
+                    if (code != 200) {
+                        System.err.println("[KOMA Cosmetics] Asset HTTP " + code + " for " + itemId + " (" + resolvedUrl + ")");
                         return;
                     }
-                    conn = (HttpURLConnection) new URL(resolvedUrl).openConnection();
-                    conn.setConnectTimeout(5000);
-                    conn.setReadTimeout(8000);
-                    if (conn.getResponseCode() == 200) {
-                        File tmp = new File(launcherAssetsDir, safeId + ext + ".tmp");
-                        in = conn.getInputStream();
-                        out = new FileOutputStream(tmp);
-                        byte[] buf = new byte[8192];
-                        int r;
-                        long total = 0L;
-                        while ((r = in.read(buf)) != -1) {
-                            total += r;
-                            if (total > MAX_ASSET_BYTES) {
-                                throw new RuntimeException("Asset too large");
-                            }
-                            out.write(buf, 0, r);
+                    String ct = conn.getContentType();
+                    String ctLower = ct != null ? ct.toLowerCase(Locale.ROOT) : "";
+                    boolean resolvedJson = (isJson && !ctLower.contains("image/")) || ctLower.contains("json");
+                    boolean isWebp = !resolvedJson && (isExtWebp || ctLower.contains("webp"));
+                    boolean isJpg = !resolvedJson && (isExtJpg || ctLower.contains("jpeg") || ctLower.contains("jpg"));
+                    String ext = resolvedJson ? ".json" : (isWebp ? ".webp" : (isJpg ? ".jpg" : ".png"));
+                    File dest = new File(launcherAssetsDir, safeId + ext);
+                    File pngOut = (isWebp || isJpg) ? new File(launcherAssetsDir, safeId + ".png") : dest;
+                    if (!resolvedJson && pngOut.isFile() && pngOut.length() > 0L) return;
+
+                    File tmp = new File(launcherAssetsDir, safeId + ext + ".tmp");
+                    in = conn.getInputStream();
+                    out = new FileOutputStream(tmp);
+                    byte[] buf = new byte[8192];
+                    int r;
+                    long total = 0L;
+                    while ((r = in.read(buf)) != -1) {
+                        total += r;
+                        if (total > MAX_ASSET_BYTES) {
+                            throw new RuntimeException("Asset too large");
                         }
-                        out.flush();
-                        out.close();
-                        out = null;
-                        in.close();
-                        in = null;
-                        if (dest.exists()) dest.delete();
-                        tmp.renameTo(dest);
-                        if (isWebp) {
-                            decodeWebpToPng(dest, pngOut);
-                        }
-                        modelCache.remove(safeId);
-                        capeTextureCache.remove(safeId);
-                        missingCapeRetryAt.remove(safeId);
-                        missingModelRetryAt.remove(safeId);
+                        out.write(buf, 0, r);
                     }
+                    out.flush();
+                    out.close();
+                    out = null;
+                    in.close();
+                    in = null;
+                    if (dest.exists()) dest.delete();
+                    tmp.renameTo(dest);
+                    if (isWebp || isJpg) {
+                        convertImageToPng(dest, pngOut);
+                    } else if (!resolvedJson) {
+                        ensurePngFileValid(dest);
+                    }
+                    modelCache.remove(safeId);
+                    capeTextureCache.remove(safeId);
+                    missingCapeRetryAt.remove(safeId);
+                    missingModelRetryAt.remove(safeId);
                 } catch (Exception e) {
                     System.err.println("[KOMA Cosmetics] Asset download failed for " + itemId + ": " + e.getMessage());
                 } finally {
@@ -776,10 +879,7 @@ public class CosmeticSyncClient {
             public void run() {
                 HttpURLConnection conn = null;
                 try {
-                    URL url = new URL(apiBase + "/data/store-products.json");
-                    conn = (HttpURLConnection) url.openConnection();
-                    conn.setConnectTimeout(5000);
-                    conn.setReadTimeout(8000);
+                    conn = openHttpGet(apiBase + "/data/store-products.json");
                     if (conn.getResponseCode() != 200) return;
                     String body = readResponse(conn);
                     JsonElement parsed = jsonParser.parse(body);
@@ -846,22 +946,44 @@ public class CosmeticSyncClient {
         }
     }
 
-    private File decodeWebpToPng(File webpFile, File pngOut) {
+    private File convertImageToPng(File inputFile, File pngOut) {
         try {
             ensureWebpSpiRegistered();
-            BufferedImage img = ImageIO.read(webpFile);
-            if (img == null) return null;
+            BufferedImage img = ImageIO.read(inputFile);
+            if (img == null) {
+                System.err.println("[KOMA Cosmetics] Could not decode image for PNG conversion: " + inputFile.getName());
+                return null;
+            }
             File parent = pngOut.getParentFile();
             if (parent != null && !parent.exists()) parent.mkdirs();
-            File tmp = new File(parent != null ? parent : webpFile.getParentFile(), pngOut.getName() + ".tmp");
+            File tmp = new File(parent != null ? parent : inputFile.getParentFile(), pngOut.getName() + ".tmp");
             if (ImageIO.write(img, "png", tmp) && tmp.isFile() && tmp.length() > 0L) {
                 if (pngOut.exists()) pngOut.delete();
                 if (tmp.renameTo(pngOut)) return pngOut;
             }
             if (tmp.exists()) tmp.delete();
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            System.err.println("[KOMA Cosmetics] Failed converting " + inputFile.getName() + " to PNG: " + e.getMessage());
         }
         return null;
+    }
+
+    private File ensurePngFileValid(File file) {
+        try {
+            ensureWebpSpiRegistered();
+            BufferedImage img = ImageIO.read(file);
+            if (img != null) {
+                return file;
+            }
+            System.err.println("[KOMA Cosmetics] ImageIO returned null for downloaded image: " + file.getName());
+        } catch (Throwable e) {
+            System.err.println("[KOMA Cosmetics] Downloaded image validation failed for " + file.getName() + ": " + e.getMessage());
+        }
+        return null;
+    }
+
+    private File decodeWebpToPng(File webpFile, File pngOut) {
+        return convertImageToPng(webpFile, pngOut);
     }
 
     private File findAssetFile(String rawId, String ext) {
@@ -1032,10 +1154,7 @@ public class CosmeticSyncClient {
         try {
             String urlStr = appwriteEndpoint + "/databases/" + appwriteDatabase
                     + "/collections/" + COSMETICS_COLLECTION + "/documents/" + docId;
-            conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setRequestMethod("GET");
-            conn.setConnectTimeout(4000);
-            conn.setReadTimeout(4500);
+            conn = openHttpGet(urlStr);
             conn.setRequestProperty("Accept", "application/json");
             conn.setRequestProperty("X-Appwrite-Project", appwriteProject);
             int code = conn.getResponseCode();
@@ -1222,7 +1341,34 @@ public class CosmeticSyncClient {
     }
 
     private void applyCapeSlotFromEquipped(CosmeticProfile profile) {
-        if (profile == null || profile.equipped == null) return;
+        if (profile == null) return;
+        if (profile.customAssets != null) {
+            for (int i = 0; i < profile.customAssets.size(); i++) {
+                CosmeticProfile.CustomAsset asset = profile.customAssets.get(i);
+                if (asset == null || asset.id == null || asset.id.trim().length() == 0) continue;
+                String slot = normalizeSlot(asset.category);
+                String modelOrTex = (asset.modelUrl != null && asset.modelUrl.trim().length() > 0)
+                        ? asset.modelUrl
+                        : (asset.textureDataUrl != null && asset.textureDataUrl.startsWith("http") ? asset.textureDataUrl : "");
+                if (!catalogMap.containsKey(asset.id)) {
+                    catalogMap.put(asset.id, new CatalogItem(
+                            asset.id,
+                            asset.name != null && asset.name.length() > 0 ? asset.name : asset.id,
+                            slot,
+                            asset.attachment != null && asset.attachment.length() > 0 ? asset.attachment : defaultAttachmentForSlot(slot),
+                            asset.primaryColor != null && asset.primaryColor.length() > 0 ? asset.primaryColor : "#7C3AED",
+                            asset.secondaryColor != null && asset.secondaryColor.length() > 0 ? asset.secondaryColor : "#1E1B2E",
+                            asset.accentColor != null && asset.accentColor.length() > 0 ? asset.accentColor : "#A855F7",
+                            modelOrTex,
+                            asset.textureDataUrl != null ? asset.textureDataUrl : "",
+                            asset.modelFormat != null && asset.modelFormat.length() > 0 ? asset.modelFormat : ("capes".equals(slot) ? "texture" : "mcjson"),
+                            asset.animated,
+                            asset.modelTextures
+                    ));
+                }
+            }
+        }
+        if (profile.equipped == null) return;
         CosmeticProfile.EquippedSlot capeSlot = profile.equipped.get("capes");
         if (capeSlot != null && capeSlot.resolveId().length() > 0) {
             if (profile.capeId == null || profile.capeId.length() == 0) {

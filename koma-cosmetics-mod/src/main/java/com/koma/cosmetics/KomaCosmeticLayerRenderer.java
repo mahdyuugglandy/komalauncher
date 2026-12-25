@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.entity.layers.LayerRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 /**
  * Renders KOMA Store & KOMA Clothes cosmetics in Minecraft 1.8.9 Forge:
@@ -73,9 +74,9 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         }
         boolean hasCape = capeId != null && capeId.length() > 0;
         if (hasCape) {
-            ResourceLocation capeTex = client.getOrLoadCapeTexture(capeId, capeModelUrl);
+            ResourceLocation capeTex = client.getOrLoadCapeTexture(capeId, capeModelUrl, profile.capeTextureDataUrl);
             if (capeTex != null) {
-                renderTexturedCape(player, capeTex, ageInTicks, client.isStandardCapeAtlas(capeId));
+                renderTexturedCape(player, client, capeTex, ageInTicks, client.isStandardCapeAtlas(capeId));
             } else {
                 GlStateManager.disableTexture2D();
                 renderFallbackCape(player, capePrimary, capeAccent, ageInTicks);
@@ -100,7 +101,7 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         GlStateManager.popMatrix();
     }
 
-    private void renderTexturedCape(AbstractClientPlayer player, ResourceLocation texture, float ageInTicks, boolean isAtlas) {
+    private void renderTexturedCape(AbstractClientPlayer player, CosmeticSyncClient client, ResourceLocation texture, float ageInTicks, boolean isAtlas) {
         GlStateManager.pushMatrix();
         if (player.isSneaking()) {
             GlStateManager.translate(0f, 0.2f, 0f);
@@ -113,7 +114,7 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
 
         GlStateManager.enableTexture2D();
         GlStateManager.color(1f, 1f, 1f, 1f);
-        bindCrispTexture(texture);
+        bindQualityTexture(client, texture);
 
         double ou1 = isAtlas ? (1d / 64d) : 0d;
         double ov1 = isAtlas ? (1d / 32d) : 0d;
@@ -397,14 +398,14 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
                 float r, g, b, a;
                 if (texLoc != null) {
                     GlStateManager.enableTexture2D();
-                    bindCrispTexture(texLoc);
+                    bindQualityTexture(client, texLoc);
                     r = shade;
                     g = shade;
                     b = shade;
                     a = isLens ? 0.78f : 1.0f;
                 } else if (whiteTex != null) {
                     GlStateManager.enableTexture2D();
-                    bindCrispTexture(whiteTex);
+                    bindQualityTexture(client, whiteTex);
                     float[] rgb = resolveSlotColor(texSlot, p, sec, acc);
                     r = rgb[0] * shade;
                     g = rgb[1] * shade;
@@ -444,10 +445,14 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         GlStateManager.enableTexture2D();
     }
 
-    private void bindCrispTexture(ResourceLocation tex) {
+    private void bindQualityTexture(CosmeticSyncClient client, ResourceLocation tex) {
         playerRenderer.bindTexture(tex);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
+        boolean hiRes = client != null && client.isHighResTexture(tex);
+        int filter = hiRes ? GL11.GL_LINEAR : GL11.GL_NEAREST;
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, filter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, filter);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
     }
 
     private float[] extractFaceUvs(JsonObject face, float texW, float texH, boolean hasTexture) {
