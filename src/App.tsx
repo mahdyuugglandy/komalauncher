@@ -7,6 +7,7 @@ import { BackgroundDrawer } from './components/BackgroundDrawer';
 import { ToastStack } from './components/ToastStack';
 import { StartupBootstrapper } from './components/StartupBootstrapper';
 import { PerformanceOverlay } from './components/PerformanceOverlay';
+import { ChristmasThemeOverlay } from './components/ChristmasThemeOverlay';
 import { HomeView } from './components/views/HomeView';
 import { PlayView } from './components/views/PlayView';
 import { InstallationsView } from './components/views/InstallationsView';
@@ -26,6 +27,7 @@ import {
 function LauncherShell() {
   const { activeSection, resolvedBackgroundUrl, settings } = useLauncher();
   const isFa = settings.language === 'fa';
+  const isChristmas = !settings.customBackgroundUrl && settings.backgroundId === 'koma-christmas';
   const shellRef = useRef<HTMLDivElement>(null);
   useLauncherI18n(isFa, shellRef);
   const [bootDone, setBootDone] = useState(false);
@@ -114,15 +116,24 @@ function LauncherShell() {
         decoding="async"
         className="fixed inset-0 w-full h-full object-cover pointer-events-none select-none transition-opacity duration-200"
         style={{
-          opacity: settings.theme === 'dark' ? 0.08 : 0.05,
+          opacity: isChristmas
+            ? settings.theme === 'dark'
+              ? 0.28
+              : 0.16
+            : settings.theme === 'dark'
+              ? 0.08
+              : 0.05,
         }}
       />
       <div
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none"
         style={{
-          background:
-            settings.theme === 'dark'
+          background: isChristmas
+            ? settings.theme === 'dark'
+              ? 'linear-gradient(180deg, rgba(6,10,22,0.58) 0%, rgba(9,9,13,0.74) 55%, rgba(9,9,13,0.88) 100%)'
+              : 'linear-gradient(180deg, rgba(241,245,249,0.78) 0%, rgba(241,245,249,0.9) 100%)'
+            : settings.theme === 'dark'
               ? 'radial-gradient(ellipse 70% 45% at 20% 0%, rgba(91, 33, 182, 0.14), transparent 70%)'
               : 'none',
         }}
@@ -141,6 +152,7 @@ function LauncherShell() {
         </div>
       </div>
 
+      {isChristmas && <ChristmasThemeOverlay />}
       <BackgroundDrawer />
       <ToastStack />
       <PerformanceOverlay />

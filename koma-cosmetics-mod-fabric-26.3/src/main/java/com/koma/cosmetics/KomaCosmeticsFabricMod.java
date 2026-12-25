@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
@@ -14,7 +14,6 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Fabric 26.3 client entrypoint for KOMA Cosmetics (unobfuscated official Mojang names).
@@ -34,7 +33,7 @@ public class KomaCosmeticsFabricMod implements ClientModInitializer {
     public void onInitializeClient() {
         ASSET_CACHE = new CosmeticAssetCache();
 
-        LivingEntityFeatureRendererRegistrationCallback.EVENT.register(
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register(
             (entityType, entityRenderer, registrationHelper, context) -> {
                 if (entityRenderer instanceof AvatarRenderer<?> avatarRenderer) {
                     registrationHelper.register(new KomaCosmeticLayerRenderer(avatarRenderer, ASSET_CACHE));
@@ -44,15 +43,15 @@ public class KomaCosmeticsFabricMod implements ClientModInitializer {
 
         openStudioKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.komacosmetics.open",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_K,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_K,
             STUDIO_CATEGORY
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openStudioKey.consumeClick()) {
-                if (client.screen == null) {
-                    client.setScreen(new KomaCosmeticsScreen(null, ASSET_CACHE));
+                if (client.gui.screen() == null) {
+                    client.gui.setScreen(new KomaCosmeticsScreen(null, ASSET_CACHE));
                 }
             }
         });
@@ -63,9 +62,9 @@ public class KomaCosmeticsFabricMod implements ClientModInitializer {
                 int by = 8;
                 Button btn = Button.builder(
                     Component.literal("KOMA"),
-                    b -> client.setScreen(new KomaCosmeticsScreen(screen, ASSET_CACHE))
+                    b -> client.gui.setScreen(new KomaCosmeticsScreen(screen, ASSET_CACHE))
                 ).bounds(bx, by, 54, 20).build();
-                Screens.getButtons(screen).add(btn);
+                Screens.getWidgets(screen).add(btn);
             }
         });
     }

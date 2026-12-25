@@ -85,7 +85,7 @@ public class BoomboxScreen extends Screen {
         }).bounds(px + pw - 160, py + 8, 92, 18).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Config"), b -> {
-            if (minecraft != null) minecraft.setScreen(new BoomboxConfigScreen(this));
+            if (minecraft != null) minecraft.gui.setScreen(new BoomboxConfigScreen(this));
         }).bounds(px + pw - 64, py + 8, 54, 18).build());
 
         String prevUrl = urlBox != null ? urlBox.getValue() : "";
@@ -193,7 +193,7 @@ public class BoomboxScreen extends Screen {
             }).bounds(px + pw - 82, tabY, 22, 18).build());
         }
         this.addRenderableWidget(Button.builder(Component.literal("Close"), b -> {
-            if (minecraft != null) minecraft.setScreen(null);
+            if (minecraft != null) minecraft.gui.setScreen(null);
         }).bounds(px + pw - 56, tabY, 44, 18).build());
     }
 

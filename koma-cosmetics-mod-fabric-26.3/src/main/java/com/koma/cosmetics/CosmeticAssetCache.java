@@ -567,8 +567,8 @@ public class CosmeticAssetCache {
             int w = image.getWidth();
             int h = image.getHeight();
             boolean isAtlas = w > 0 && h > 0 && Math.abs((w / (float) h) - 2.0f) < 0.08f;
-            DynamicTexture texture = new DynamicTexture(() -> regKey, image);
             String regKey = ("koma_cape_" + cleanB).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+            DynamicTexture texture = new DynamicTexture(() -> regKey, image);
             Identifier loc = Identifier.fromNamespaceAndPath("komacosmetics", regKey);
             Minecraft.getInstance().getTextureManager().register(loc, texture);
             capeTextureCache.put(cleanA, loc);
@@ -620,8 +620,8 @@ public class CosmeticAssetCache {
         }
         try (FileInputStream fis = new FileInputStream(texFile)) {
             NativeImage image = NativeImage.read(fis);
-            DynamicTexture texture = new DynamicTexture(() -> regKey, image);
             String regKey = ("koma_mtex_" + cacheKey).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+            DynamicTexture texture = new DynamicTexture(() -> regKey, image);
             Identifier loc = Identifier.fromNamespaceAndPath("komacosmetics", regKey);
             Minecraft.getInstance().getTextureManager().register(loc, texture);
             modelTextureCache.put(cacheKey, loc);

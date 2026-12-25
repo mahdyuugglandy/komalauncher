@@ -14,6 +14,11 @@ import type {
 
 export const BUILTIN_BACKGROUNDS = [
   {
+    id: 'koma-christmas',
+    name: 'Christmas Wonderland',
+    url: '/src/assets/images/koma_christmas_scene_1798200045248.jpg',
+  },
+  {
     id: 'amethyst-valley',
     name: 'Amethyst Valley',
     url: '/src/assets/images/koma_hero_bg_1797621552435.jpg',
@@ -35,14 +40,16 @@ export const BUILTIN_BACKGROUNDS = [
   },
 ];
 
+export const CHRISTMAS_SCENE_IMG = '/src/assets/images/koma_christmas_scene_1798200045248.jpg';
+export const CHRISTMAS_SNOWMAN_IMG = '/src/assets/images/koma_christmas_snowman_1798200044897.jpg';
 export const DEFAULT_AVATAR = '/src/assets/images/koma_avatar_default_1797621553150.jpg';
 export const MODPACK_COVER = '/src/assets/images/koma_modpack_fantasy_1797621553661.jpg';
 
 export const ACCENT_PRESETS = [
+  { name: 'Christmas Holly', accent: '#EF4444', secondary: '#15803D' },
   { name: 'Neon Violet', accent: '#A855F7', secondary: '#5B21B6' },
   { name: 'Royal Amethyst', accent: '#9333EA', secondary: '#4C1D95' },
   { name: 'Electric Indigo', accent: '#818CF8', secondary: '#4338CA' },
-  { name: 'Crimson Pulse', accent: '#F43F5E', secondary: '#9F1239' },
   { name: 'Emerald Craft', accent: '#10B981', secondary: '#047857' },
   { name: 'Arctic Cyan', accent: '#06B6D4', secondary: '#0E7490' },
 ];
@@ -50,9 +57,9 @@ export const ACCENT_PRESETS = [
 export const DEFAULT_SETTINGS: LauncherSettings = {
   language: 'en',
   theme: 'dark',
-  accentColor: '#A855F7',
-  secondaryColor: '#5B21B6',
-  backgroundId: 'amethyst-valley',
+  accentColor: '#EF4444',
+  secondaryColor: '#15803D',
+  backgroundId: 'koma-christmas',
   customBackgroundUrl: '',
   backgroundOpacity: 0.42,
   backgroundBlur: false,

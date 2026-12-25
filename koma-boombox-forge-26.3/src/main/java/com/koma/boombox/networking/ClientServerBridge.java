@@ -16,7 +16,7 @@ public final class ClientServerBridge {
         if (data != null && data.ip != null && !data.ip.isBlank()) {
             return data.ip.trim();
         }
-        if (mc.isSingleplayer() || mc.hasSingleplayerServer()) {
+        if (mc.isLocalServer() || mc.hasSingleplayerServer()) {
             return "singleplayer";
         }
         return "unknown";

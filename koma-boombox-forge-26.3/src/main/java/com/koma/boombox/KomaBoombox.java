@@ -21,7 +21,6 @@ import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * KOMA Boombox — Forge 26.3 entrypoint (EventBus 7 + unobfuscated Mojang names).
@@ -77,7 +76,7 @@ public class KomaBoombox {
 
     public static void openBoomboxScreen(String id, String mode, double x, double y, double z, float yaw) {
         ensureClientInitialized();
-        Minecraft.getInstance().setScreen(new BoomboxScreen(
+        Minecraft.getInstance().gui.setScreen(new BoomboxScreen(
             id,
             ClientServerBridge.getPlayerDisplayTag(),
             mode,
@@ -91,8 +90,8 @@ public class KomaBoombox {
 
         private static final KeyMapping OPEN_BOOMBOX_KEY = new KeyMapping(
             "key.koma_boombox.open",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_B,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_B,
             BOOMBOX_CATEGORY
         );
 
@@ -137,7 +136,7 @@ public class KomaBoombox {
                 ensureClientInitialized();
                 Minecraft mc = Minecraft.getInstance();
                 while (OPEN_BOOMBOX_KEY.consumeClick()) {
-                    if (mc.screen == null) {
+                    if (mc.gui.screen() == null) {
                         openPortableBoomboxScreen();
                     }
                 }

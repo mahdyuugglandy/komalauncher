@@ -19,7 +19,6 @@ import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Forge 26.3 entrypoint for KOMA Cosmetics (EventBus 7 + unobfuscated Mojang names).
@@ -41,8 +40,8 @@ public class KomaCosmeticsMod {
 
         private static final KeyMapping OPEN_STUDIO_KEY = new KeyMapping(
             "key.komacosmetics.open",
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_K,
+            InputConstants.Type.KEYBOARD,
+            InputConstants.KEY_K,
             STUDIO_CATEGORY
         );
 
@@ -61,8 +60,8 @@ public class KomaCosmeticsMod {
             TickEvent.ClientTickEvent.Post.BUS.addListener(event -> {
                 Minecraft mc = Minecraft.getInstance();
                 while (OPEN_STUDIO_KEY.consumeClick()) {
-                    if (mc.screen == null) {
-                        mc.setScreen(new KomaCosmeticsScreen(null, ASSET_CACHE));
+                    if (mc.gui.screen() == null) {
+                        mc.gui.setScreen(new KomaCosmeticsScreen(null, ASSET_CACHE));
                     }
                 }
             });
@@ -74,7 +73,7 @@ public class KomaCosmeticsMod {
                     int by = 8;
                     event.addListener(Button.builder(
                         Component.literal("KOMA"),
-                        b -> Minecraft.getInstance().setScreen(new KomaCosmeticsScreen(screen, ASSET_CACHE))
+                        b -> Minecraft.getInstance().gui.setScreen(new KomaCosmeticsScreen(screen, ASSET_CACHE))
                     ).bounds(bx, by, 54, 20).build());
                 }
             });

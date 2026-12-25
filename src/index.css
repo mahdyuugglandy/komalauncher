@@ -93,6 +93,64 @@
   will-change: transform, opacity;
 }
 
+@keyframes koma-snowfall {
+  0% {
+    transform: translate3d(0, -16px, 0);
+  }
+  100% {
+    transform: translate3d(var(--snow-drift, 24px), 104vh, 0);
+  }
+}
+
+.koma-snowflake {
+  position: fixed;
+  top: -12px;
+  pointer-events: none;
+  animation-name: koma-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes koma-bulb-twinkle {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.42;
+    transform: scale(0.86);
+  }
+}
+
+.koma-bulb-twinkle {
+  animation: koma-bulb-twinkle 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes koma-santa-fly {
+  0% {
+    transform: translate3d(-260px, 8px, 0);
+  }
+  25% {
+    transform: translate3d(28vw, -6px, 0);
+  }
+  50% {
+    transform: translate3d(60vw, 10px, 0);
+  }
+  75% {
+    transform: translate3d(88vw, -4px, 0);
+  }
+  100% {
+    transform: translate3d(calc(100vw + 220px), 6px, 0);
+  }
+}
+
+.koma-santa-fly {
+  animation: koma-santa-fly 34s linear infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -100,6 +158,10 @@
   * {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  .koma-snowflake,
+  .koma-santa-fly {
+    display: none;
   }
 }
 

@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { X, Upload } from 'lucide-react';
+import { X, Upload, Snowflake } from 'lucide-react';
 import { useLauncher } from '../context/LauncherContext';
 import { ACCENT_PRESETS, BUILTIN_BACKGROUNDS } from '../data/defaults';
 
@@ -8,6 +8,27 @@ export function BackgroundDrawer() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   if (!isBgDrawerOpen) return null;
+
+  const isFa = settings.language === 'fa';
+  const isChristmas = !settings.customBackgroundUrl && settings.backgroundId === 'koma-christmas';
+
+  const toggleChristmasTheme = () => {
+    if (isChristmas) {
+      updateSettings({
+        backgroundId: 'amethyst-valley',
+        customBackgroundUrl: '',
+        accentColor: '#A855F7',
+        secondaryColor: '#5B21B6',
+      });
+    } else {
+      updateSettings({
+        backgroundId: 'koma-christmas',
+        customBackgroundUrl: '',
+        accentColor: '#EF4444',
+        secondaryColor: '#15803D',
+      });
+    }
+  };
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -35,6 +56,29 @@ export function BackgroundDrawer() {
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* One-Click Christmas Theme Toggle */}
+        <button
+          type="button"
+          onClick={toggleChristmasTheme}
+          className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer ${
+            isChristmas
+              ? 'bg-gradient-to-r from-red-600/20 via-amber-500/15 to-emerald-600/20 border-amber-300/40 text-amber-100'
+              : 'bg-black/5 dark:bg-white/[0.04] border-black/10 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:border-red-400/50'
+          }`}
+        >
+          <span className="flex items-center gap-2 text-xs font-semibold">
+            <Snowflake className={`w-4 h-4 ${isChristmas ? 'text-amber-300' : 'text-sky-400'}`} />
+            {isFa ? 'تم ویژه کریسمس' : 'Christmas Theme'}
+          </span>
+          <span
+            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              isChristmas ? 'bg-red-600 text-white' : 'bg-slate-600/40 text-slate-300'
+            }`}
+          >
+            {isChristmas ? (isFa ? 'فعال' : 'ON') : (isFa ? 'خاموش' : 'OFF')}
+          </span>
+        </button>
 
         {/* Language */}
         <div className="space-y-2">
@@ -82,13 +126,20 @@ export function BackgroundDrawer() {
                 key={bg.id}
                 type="button"
                 onClick={() => updateSettings({ backgroundId: bg.id, customBackgroundUrl: '' })}
-                className={`rounded-lg overflow-hidden border-2 cursor-pointer ${
+                className={`relative rounded-lg overflow-hidden border-2 cursor-pointer text-start ${
                   !settings.customBackgroundUrl && settings.backgroundId === bg.id
-                    ? 'border-purple-500'
+                    ? bg.id === 'koma-christmas'
+                      ? 'border-amber-300'
+                      : 'border-purple-500'
                     : 'border-transparent'
                 }`}
               >
                 <img src={bg.url} alt={bg.name} referrerPolicy="no-referrer" className="w-full h-16 object-cover" />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-1.5 py-1">
+                  <span className="block truncate text-[10px] font-semibold text-white">
+                    {bg.name}
+                  </span>
+                </div>
               </button>
             ))}
           </div>

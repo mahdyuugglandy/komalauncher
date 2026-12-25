@@ -77,7 +77,7 @@ public final class BoomboxWorldRenderer {
 
             ps.pushPose();
             ps.translate(dx, dy, dz);
-            ps.mulPose(Axis.YP.rotationDegrees(-st.yaw));
+            ps.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(-st.yaw)));
             ps.scale(pulse, 1.0f + level * 0.05f, pulse);
 
             collector.submitCustomGeometry(ps, RenderTypes.entityTranslucent(getWhiteTex()), (pose, vc) -> {

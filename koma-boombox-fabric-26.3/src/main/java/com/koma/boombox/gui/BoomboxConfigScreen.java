@@ -172,11 +172,11 @@ public class BoomboxConfigScreen extends Screen {
             KomaBoomboxFabricClient.SYNC_MANAGER.reconnectRelay();
             statusMsg = "Saved!";
             statusColor = 0xFF34D399;
-            if (minecraft != null) minecraft.setScreen(parent);
+            if (minecraft != null) minecraft.gui.setScreen(parent);
         }).bounds(px + 14, py + 250, halfW, 20).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> {
-            if (minecraft != null) minecraft.setScreen(parent);
+            if (minecraft != null) minecraft.gui.setScreen(parent);
         }).bounds(px + 18 + halfW, py + 250, halfW, 20).build());
     }
 

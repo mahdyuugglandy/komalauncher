@@ -7,7 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -127,11 +127,11 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
             Identifier capeTex = cache.getOrLoadCapeTexture(capeId);
             if (capeTex != null) {
                 boolean isAtlas = cache.isStandardCapeAtlas(capeId);
-                submitCapeQuad(poseStack, collector, RenderTypes.entityCutoutNoCull(capeTex), packedLight, ageInTicks, isSprinting, isCrouching, isAtlas);
+                submitCapeQuad(poseStack, collector, RenderTypes.entityCutout(capeTex), packedLight, ageInTicks, isSprinting, isCrouching, isAtlas);
             } else {
                 int[] cp = parseHex(capePrimary, new int[]{30, 16, 51});
                 int[] ca = parseHex(capeAccent, new int[]{192, 132, 252});
-                submitFallbackCape(poseStack, collector, RenderTypes.entityCutoutNoCull(cache.getWhiteTexture()), packedLight, ageInTicks, isSprinting, isCrouching, cp, ca);
+                submitFallbackCape(poseStack, collector, RenderTypes.entityCutout(cache.getWhiteTexture()), packedLight, ageInTicks, isSprinting, isCrouching, cp, ca);
             }
         }
 
@@ -176,7 +176,7 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
         getParentModel().body.translateAndRotate(poseStack);
         poseStack.translate(0.0f, 0.02f, 0.145f);
         float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (isSprinting ? 18f : 0f) + (isCrouching ? 12f : 0f);
-        poseStack.mulPose(Axis.XP.rotationDegrees(sway));
+        poseStack.mulPose(new Matrix4f().rotation(Axis.XP.rotationDegrees(sway)));
 
         float hw = 0.3125f;
         float h = 1.0f;
@@ -219,7 +219,7 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
         getParentModel().body.translateAndRotate(poseStack);
         poseStack.translate(0.0f, 0.02f, 0.145f);
         float sway = 8f + (float) Math.sin(ageInTicks * 0.12f) * 4f + (isSprinting ? 18f : 0f) + (isCrouching ? 12f : 0f);
-        poseStack.mulPose(Axis.XP.rotationDegrees(sway));
+        poseStack.mulPose(new Matrix4f().rotation(Axis.XP.rotationDegrees(sway)));
 
         Map<RenderType, List<BakedQuad>> batches = new LinkedHashMap<>();
         List<BakedQuad> list = batches.computeIfAbsent(rt, k -> new ArrayList<>());
@@ -267,9 +267,9 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
 
         CosmeticProfile.Transform t = slot.ensureTransform();
         poseStack.translate(t.posX * 0.0625f, -t.posY * 0.0625f, -t.posZ * 0.0625f);
-        poseStack.mulPose(Axis.YP.rotationDegrees(t.rotY));
-        poseStack.mulPose(Axis.XP.rotationDegrees(t.rotX));
-        poseStack.mulPose(Axis.ZP.rotationDegrees(t.rotZ));
+        poseStack.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(t.rotY)));
+        poseStack.mulPose(new Matrix4f().rotation(Axis.XP.rotationDegrees(t.rotX)));
+        poseStack.mulPose(new Matrix4f().rotation(Axis.ZP.rotationDegrees(t.rotZ)));
         float userScale = Math.max(0.25f, Math.min(2.5f, t.scale <= 0f ? 1f : t.scale));
         poseStack.scale(userScale, userScale, userScale);
 
@@ -305,7 +305,7 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
         int[] s,
         int[] a
     ) {
-        RenderType solidRt = RenderTypes.entityCutoutNoCull(cache.getWhiteTexture());
+        RenderType solidRt = RenderTypes.entityCutout(cache.getWhiteTexture());
         Map<RenderType, List<BakedQuad>> batches = new LinkedHashMap<>();
         List<BakedQuad> solid = batches.computeIfAbsent(solidRt, k -> new ArrayList<>());
         String lower = itemId.toLowerCase();
@@ -314,15 +314,15 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
         if ("back".equals(att) || lower.contains("wing")) {
             float flap = (float) Math.sin(ageInTicks * 0.14f) * (animated ? 12f : 4f);
             local.pushPose();
-            local.mulPose(Axis.YP.rotationDegrees(22f + flap));
-            local.mulPose(Axis.ZP.rotationDegrees(-18f));
+            local.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(22f + flap)));
+            local.mulPose(new Matrix4f().rotation(Axis.ZP.rotationDegrees(-18f)));
             addShadedBox(solid, local.last().pose(), local.last().normal(), light, -0.32f, -0.05f, 0.04f, 0.56f, 0.18f, 0.04f, p[0], p[1], p[2], 255, false);
             addShadedBox(solid, local.last().pose(), local.last().normal(), light, -0.44f, 0.08f, 0.04f, 0.36f, 0.12f, 0.03f, a[0], a[1], a[2], 255, false);
             local.popPose();
 
             local.pushPose();
-            local.mulPose(Axis.YP.rotationDegrees(-22f - flap));
-            local.mulPose(Axis.ZP.rotationDegrees(18f));
+            local.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(-22f - flap)));
+            local.mulPose(new Matrix4f().rotation(Axis.ZP.rotationDegrees(18f)));
             addShadedBox(solid, local.last().pose(), local.last().normal(), light, 0.32f, -0.05f, 0.04f, 0.56f, 0.18f, 0.04f, p[0], p[1], p[2], 255, false);
             addShadedBox(solid, local.last().pose(), local.last().normal(), light, 0.44f, 0.08f, 0.04f, 0.36f, 0.12f, 0.03f, a[0], a[1], a[2], 255, false);
             local.popPose();
@@ -336,7 +336,7 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
         } else if ("rightShoulder".equals(att) || "leftShoulder".equals(att)) {
             float bob = animated ? (float) Math.sin(ageInTicks * 0.12f) * 0.025f : 0f;
             local.translate(0f, -0.06f + bob, 0f);
-            local.mulPose(Axis.YP.rotationDegrees(45f));
+            local.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(45f)));
             addShadedBox(solid, local.last().pose(), local.last().normal(), light, 0f, 0f, 0f, 0.16f, 0.22f, 0.16f, p[0], p[1], p[2], 255, false);
             addShadedBox(solid, local.last().pose(), local.last().normal(), FULL_BRIGHT, 0f, 0.01f, 0f, 0.09f, 0.12f, 0.18f, a[0], a[1], a[2], 255, true);
         } else {
@@ -451,7 +451,7 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
                 local.translate(0f, animBob, 0f);
             }
             if (wingFlapDeg != 0f && Math.abs(cx) >= 0.025f) {
-                local.mulPose(Axis.YP.rotationDegrees(cx > 0f ? -wingFlapDeg : wingFlapDeg));
+                local.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(cx > 0f ? -wingFlapDeg : wingFlapDeg)));
             }
 
             if (el.has("rotation") && el.get("rotation").isJsonObject()) {
@@ -466,11 +466,11 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
                     if (angle != 0f) {
                         local.translate(ox, oy, oz);
                         if ("x".equals(axis)) {
-                            local.mulPose(Axis.XP.rotationDegrees(angle));
+                            local.mulPose(new Matrix4f().rotation(Axis.XP.rotationDegrees(angle)));
                         } else if ("y".equals(axis)) {
-                            local.mulPose(Axis.YP.rotationDegrees(-angle));
+                            local.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(-angle)));
                         } else if ("z".equals(axis)) {
-                            local.mulPose(Axis.ZP.rotationDegrees(-angle));
+                            local.mulPose(new Matrix4f().rotation(Axis.ZP.rotationDegrees(-angle)));
                         }
                         local.translate(-ox, -oy, -oz);
                     }
@@ -499,7 +499,7 @@ public class KomaCosmeticLayerRenderer extends RenderLayer<AvatarRenderState, Pl
 
                 Identifier texLoc = cache.getOrLoadModelTexture(itemId, model, texSlot, slot.modelTextures, resolvedModelUrl);
                 Identifier bindTex = texLoc != null ? texLoc : cache.getWhiteTexture();
-                RenderType rt = isLens ? RenderTypes.entityTranslucent(bindTex) : RenderTypes.entityCutoutNoCull(bindTex);
+                RenderType rt = isLens ? RenderTypes.entityTranslucent(bindTex) : RenderTypes.entityCutout(bindTex);
 
                 int faceLight = isGlow ? FULL_BRIGHT : light;
                 float shade = isGlow ? 1.0f : directionalShade(faceName);

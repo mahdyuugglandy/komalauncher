@@ -1,0 +1,644 @@
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> gradle setupDecompWorkspace build
+gradle : The term 'gradle' is not recognized as the name of a cmdlet, function, script file, or operable program.
+Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:1 char:1
++ gradle setupDecompWorkspace build
++ ~~~~~~
+    + CategoryInfo          : ObjectNotFound: (gradle:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat setupDecompWorkspace build
+.\gradlew.bat : The term '.\gradlew.bat' is not recognized as the name of a cmdlet, function, script file, or operable
+program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:1 char:1
++ .\gradlew.bat setupDecompWorkspace build
++ ~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (.\gradlew.bat:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> dir
+
+
+    Directory: C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        12/21/2026   7:17 PM                src
+-a----        12/23/2026   8:13 PM            981 build.gradle
+-a----        12/23/2026   8:13 PM           2984 README-BUILD-FA.md
+
+
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> java -version
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> $env:JAVA_HOME
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> dir gradlew*
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> java -version
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Get-ChildItem "C:\Program Files\Eclipse Adoptium","C:\Program Files\Java" -ErrorAction SilentlyContinue
+
+
+    Directory: C:\Program Files\Eclipse Adoptium
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----         5/30/2026   2:20 PM                jdk-21.0.11.10-hotspot
+d-----        12/23/2026  11:02 PM                jdk-25.0.5.10002-hotspot
+d-----        12/20/2026  12:07 AM                jdk-8.0.514.1-hotspot
+
+
+    Directory: C:\Program Files\Java
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----         12/8/2026  12:42 AM                jdk-17.0.21.1
+d-----         12/8/2026  12:41 AM                jre1.8.0_513
+d-----         12/8/2026  12:42 AM                latest
+
+
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Get-ChildItem "C:\Users\User\Documents\GitHub\komalauncher" -Filter gradlew.bat -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+C:\Users\User\Documents\GitHub\komalauncher\koma-launcher\gradlew.bat
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Get-Content .\build.gradle
+buildscript {
+    repositories {
+        jcenter()
+        maven { url = "https://maven.minecraftforge.net/" }
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:2.1-SNAPSHOT'
+    }
+}
+
+apply plugin: 'net.minecraftforge.gradle.forge'
+
+version = "1.0.0"
+group = "com.koma.cosmetics"
+archivesBaseName = "koma-cosmetics-1.8.9"
+
+sourceCompatibility = targetCompatibility = '1.8'
+compileJava {
+    sourceCompatibility = targetCompatibility = '1.8'
+    options.encoding = 'UTF-8'
+}
+
+minecraft {
+    version = "1.8.9-11.15.1.2318-1.8.9"
+    runDir = "run"
+    mappings = "stable_22"
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "mcversion", project.minecraft.version
+
+    from(sourceSets.main.resources.srcDirs) {
+        include 'mcmod.info'
+        expand 'version': project.version, 'mcversion': project.minecraft.version
+    }
+    from(sourceSets.main.resources.srcDirs) {
+        exclude 'mcmod.info'
+    }
+}
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-8.0.514.1-hotspot"
+>> $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Get-Content ..\koma-launcher\gradle\wrapper\gradle-wrapper.properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Get-Content .\build.gradle
+buildscript {
+    repositories {
+        jcenter()
+        maven { url = "https://maven.minecraftforge.net/" }
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:2.1-SNAPSHOT'
+    }
+}
+
+apply plugin: 'net.minecraftforge.gradle.forge'
+
+version = "1.0.0"
+group = "com.koma.cosmetics"
+archivesBaseName = "koma-cosmetics-1.8.9"
+
+sourceCompatibility = targetCompatibility = '1.8'
+compileJava {
+    sourceCompatibility = targetCompatibility = '1.8'
+    options.encoding = 'UTF-8'
+}
+
+minecraft {
+    version = "1.8.9-11.15.1.2318-1.8.9"
+    runDir = "run"
+    mappings = "stable_22"
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "mcversion", project.minecraft.version
+
+    from(sourceSets.main.resources.srcDirs) {
+        include 'mcmod.info'
+        expand 'version': project.version, 'mcversion': project.minecraft.version
+    }
+    from(sourceSets.main.resources.srcDirs) {
+        exclude 'mcmod.info'
+    }
+}
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-8.0.514.1-hotspot"
+>> $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> New-Item -ItemType Directory -Force ".\gradle\wrapper"
+
+
+    Directory: C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod\gradle
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        12/24/2026  12:13 AM                wrapper
+
+
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Copy-Item "..\koma-launcher\gradlew.bat" ".\gradlew.bat"
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Copy-Item "..\koma-launcher\gradle\wrapper\gradle-wrapper.jar" ".\gradle\wrapper\gradle-wrapper.jar"
+Copy-Item : Cannot find path
+'C:\Users\User\Documents\GitHub\komalauncher\koma-launcher\gradle\wrapper\gradle-wrapper.jar' because it does not
+exist.
+At line:1 char:1
++ Copy-Item "..\koma-launcher\gradle\wrapper\gradle-wrapper.jar" ".\gra ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\User\D...dle-wrapper.jar:String) [Copy-Item], ItemNotFoundExce
+   ption
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.CopyItemCommand
+
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> @"
+>> distributionBase=GRADLE_USER_HOME
+>> distributionPath=wrapper/dists
+>> distributionUrl=https\://services.gradle.org/distributions/gradle-2.14.1-bin.zip
+>> zipStoreBase=GRADLE_USER_HOME
+>> zipStorePath=wrapper/dists
+>> "@ | Set-Content ".\gradle\wrapper\gradle-wrapper.properties" -Encoding ASCII
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat --version
+
+ERROR: gradle\wrapper\gradle-wrapper.jar not found.
+Run "gradle wrapper --gradle-version 8.11.1" or import directly into IntelliJ IDEA.
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat setupDecompWorkspace build
+
+ERROR: gradle\wrapper\gradle-wrapper.jar not found.
+Run "gradle wrapper --gradle-version 8.11.1" or import directly into IntelliJ IDEA.
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Get-ChildItem "C:\Users\User" -Filter "gradle-wrapper.jar" -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+C:\Users\User\Desktop\New folder (10)\koma-client-1.0 (2)\KOMA-CLIENT-JAVA\gradle\wrapper\gradle-wrapper.jar
+C:\Users\User\Desktop\New folder (10)\koma-client-1.0 (3)\KOMA-CLIENT-JAVA\gradle\wrapper\gradle-wrapper.jar
+C:\Users\User\Desktop\New folder (10)\koma-client-1.0 (4)\KOMA-CLIENT-JAVA\gradle\wrapper\gradle-wrapper.jar
+C:\Users\User\Desktop\New folder (10)\koma-launcher (10)\koma-launcher\gradle\wrapper\gradle-wrapper.jar
+C:\Users\User\Desktop\New folder (10)\koma-launcher (9)\koma-launcher\gradle\wrapper\gradle-wrapper.jar
+C:\Users\User\Desktop\New folder (10)\KOMA-STUDIO-3.0-clickgui-stage2 (3)\KOMA-CLIENT-JAVA\gradle\wrapper\gradle-wrapper.jar
+C:\Users\User\Desktop\New folder (10)\New folder (4)\koma-launcher\gradle\wrapper\gradle-wrapper.jar
+C:\Users\User\Desktop\New folder (10)\New folder (5)\koma-launcher (7)\koma-launcher\gradle\wrapper\gradle-wrapper.jar
+C:\Users\User\koma-client\KOMA-CLIENT-JAVA\gradle\wrapper\gradle-wrapper.jar
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> & "C:\Program Files\Eclipse Adoptium\jdk-8.0.514.1-hotspot\bin\java.exe" -version
+openjdk version "1.8.0_514"
+OpenJDK Runtime Environment (Temurin)(build 1.8.0_514-b01)
+OpenJDK 64-Bit Server VM (Temurin)(build 25.514-b01, mixed mode)
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat --version
+
+ERROR: gradle\wrapper\gradle-wrapper.jar not found.
+Run "gradle wrapper --gradle-version 8.11.1" or import directly into IntelliJ IDEA.
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat setupDecompWorkspace build
+
+ERROR: gradle\wrapper\gradle-wrapper.jar not found.
+Run "gradle wrapper --gradle-version 8.11.1" or import directly into IntelliJ IDEA.
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Copy-Item "C:\Users\User\koma-client\KOMA-CLIENT-JAVA\gradle\wrapper\gradle-wrapper.jar" ".\gradle\wrapper\gradle-wrapper.jar"
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> dir .\gradle\wrapper\
+
+
+    Directory: C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod\gradle\wrapper
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a----        12/20/2026   1:56 AM          56177 gradle-wrapper.jar
+-a----        12/24/2026  12:13 AM            204 gradle-wrapper.properties
+
+
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat --version
+Downloading https://services.gradle.org/distributions/gradle-2.14.1-bin.zip
+...............Terminate batch job (Y/N)? y
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Get-ChildItem "$env:USERPROFILE\.gradle\wrapper\dists"
+
+
+    Directory: C:\Users\User\.gradle\wrapper\dists
+
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+d-----        12/24/2026  12:15 AM                gradle-2.14.1-bin
+d-----        12/20/2026  12:28 AM                gradle-4.10.3-bin
+d-----        12/18/2026  11:08 PM                gradle-8.11.1-bin
+d-----          9/8/2026   3:50 PM                gradle-9.0.0-bin
+d-----          9/8/2026   4:09 PM                gradle-9.5.1-bin
+-a----          9/8/2026   3:54 PM            181 CACHEDIR.TAG
+
+
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> Get-ChildItem "$env:USERPROFILE\.gradle\wrapper\dists\gradle-2.14.1-bin" -Recurse -Filter "gradle-launcher-2.14.1.jar"
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat --version
+Downloading https://services.gradle.org/distributions/gradle-2.14.1-bin.zip
+..........................................
+
+------------------------------------------------------------
+Gradle 2.14.1
+------------------------------------------------------------
+
+Build time:   2016-07-18 06:38:37 UTC
+Revision:     d9e2113d9fb05a5caabba61798bdb8dfdca83719
+
+Groovy:       2.4.4
+Ant:          Apache Ant(TM) version 1.9.6 compiled on June 29 2015
+JVM:          1.8.0_514 (Temurin 25.514-b01)
+OS:           Windows 10 10.0 amd64
+
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat setupDecompWorkspace build
+Invalid cookie header: "set-cookie: __cf_bm=euuzClvxtiJ21lrvB5qmVLk7gcWeXTjxfvo7N2aM404-1798058983.92583-1.0.1.1-y71NVAmPdwbT8PKaRAv1UAGH36AXlL6sgrCBwfRiC7agMULvrkhsh1u_rhlv_pB9Ofdvcsqezc.Y8.sj7KDSdoUpB4ig26CF29YX_OqXFbNzhSKWeYCT_ver6Sk5VkE3; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:44 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:44 GMT
+Invalid cookie header: "set-cookie: __cf_bm=lISSBRuy0pYKI._ebHagEOU2WUP22.f5a5D399Xl9po-1798058984.5272317-1.0.1.1-ne2CU4DCSms4MTAzK6JFBRwn7kJdEB5KtLUgledC9BcfAb4k03ACWkd5KM8QBkSI1Bm88YrkkFpjscyAHuszUcSVrG4AongLdCggdwyxuA4.fpqBAFksDDLo_WMvJXeQ; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:44 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:44 GMT
+Invalid cookie header: "set-cookie: __cf_bm=yZZxuKYhNiWAqv0eFMXycHXveQw8uMeshHIJh8BaPuI-1798058985.3861542-1.0.1.1-yi3_aKJCcJxkeUCb4UJ.RlxgRnA5IGtjLv2.eGeCQFCC_VvRHNqORaACXlZsORUN4cI1QOn2aIsAXuQQp8SmYyIUcZguR6vJytIwjofoJPULnqx4uNMTxOqiHFhof.mL; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:45 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:45 GMT
+Invalid cookie header: "set-cookie: __cf_bm=aDG3GbnAwCYRkqkespHkor.GV63.w2GGqNUS_CkRhQw-1798058988.2915475-1.0.1.1-1Iajf.5x.fiVOPVeuhfDGL35zF8Rzx_JdH404c526I0tv36AHfJOVga.BH3KmJ3u5v5yBppBe1S3tDArblthzSGESjtdrxcayavPQ.xfrMlZMgbVkulzaaSsKNcx6FPo; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:48 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:48 GMT
+Invalid cookie header: "set-cookie: __cf_bm=cMNLgcRSOC5D5.6noH0nCiBBS.CtfP.O_g_qG1oKYL4-1798058989.109114-1.0.1.1-uV1qx1sLNbWex9U9KSxmw.Pg69LnqYaIgamhwUolMbg2Sf9iqy2RzHRrCqLjNYZKpaoiT72RWEoNPShEW3iiIqynNS5DLAHPzpYxHxnqYtwAYVWKu153ZcTWnYUMOiNr; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:49 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:49 GMT
+Invalid cookie header: "set-cookie: __cf_bm=WwLSrZ_UKkHeh2XqLWPy8yIvfWW9mKmrPXvcLeegyjc-1798058989.7787054-1.0.1.1-vykF.MWi40lvGVGZkIaIi0nPTZyQiy8OWrDgY2EO3Z9CfXLZlNA8QSf_Ovx9AwwJ6nLTGqj9SlAxVx7Ey9ohqoIcxzZNf1wntvUfHqInFfh8yoao1wydpVsOhkaE.kvN; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:49 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:49 GMT
+Invalid cookie header: "set-cookie: __cf_bm=ygFiwnN8aNL5c30GlkV8DzLJXvScFGijg8OrjB9OuNQ-1798058990.450051-1.0.1.1-Cq.CFDFDwotKbRoLRijpFNXkpvmyYPU5qeQ7pAa65oFwxMIwaeBoEY86M151UBqHDG0T14g9ZpO5j91zFdId73pcDagQ0Fc8LGqlf6ndh0GRTQlqzX7u8b3tbqdZzmoR; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:50 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:50 GMT
+Invalid cookie header: "set-cookie: __cf_bm=iVJcxxhaRUknKXNqzlGTuVI0PqGkhNuSKD1h34nMGyw-1798058991.0655916-1.0.1.1-erec01lyGPwiCInRghrMBoQtcvfoT2Ly3tqozUfaWlc9owPTWB44VidW_vBvBEAOc2ngVI_5h3dV5ZqK0P6FpVnxNE0z6vrEFnOsDpnyhH1XKFqO2iS3OTS9ijTCGxGA; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:51 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:51 GMT
+Invalid cookie header: "set-cookie: __cf_bm=fFQvpkycFXAsYWswRC8_ge8ScVLu1bKdeVF3hP5PKzI-1798058992.0255985-1.0.1.1-yQnYohhqjSenqrYpOOvfQ_0YEX9MlEg1hheDvWpa803Ke98mPrq9cWZu7KDRwG6NWqWRu.wJxsBEM5d3y50JUhoACSnl_TMgDyu25QAIJm65v9yOkKbJuJ4KwHK0dB1W; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:52 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:52 GMT
+Invalid cookie header: "set-cookie: __cf_bm=pOl5NTBujGBxWDxhCdiS8DZSaqKhpzn3bauf_x7Ejsg-1798058992.7049937-1.0.1.1-nNwVqZjCk_i.SPmKIZBx820Ntzw5vCTyj8DLOzXhBOWcva.ffnNyLqzEUpdWMLBGJktCQ9ZIQdt2ELYuNcoPS48xIxaLclvg.8agcZF18eZQ69Nr7UIfUmZRW.XMUTVY; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:52 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:52 GMT
+Invalid cookie header: "set-cookie: __cf_bm=QoNIYRcu3BZgaBPLwVQFuRqf9V3VjYYHoJV4ltNcsjA-1798058993.328902-1.0.1.1-QDMD5fVVSMoD87OgtXgdyRcMjqSqfyajeuP.4DAVzHZUSX39_X_T0Vzje8pC07Im8Vw9fCdK3WUcM0f.eit_oZY6Joqu7nMtSwvvzjD2Px3OeVMtHR968_epQXGZ4PrI; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:53 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:53 GMT
+Invalid cookie header: "set-cookie: __cf_bm=rUOfHueU4sDmmbtOSxScQgvOyt49t3X_Lj8uUBlI8SU-1798058993.9887557-1.0.1.1-BDzcBJ8grD8e0CU4Un2wXekuJ3dZY5v7k255iA.UV803AO9y1P33e91mWrJZGR4bgGWUaqnTTpxP1EM_4HCKk5FJRbOrk7VM2fbDVoRKsVkbwBX9HBrQ28aiQBYzFBgi; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:53 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:53 GMT
+Invalid cookie header: "set-cookie: __cf_bm=z1NvAas.wvHPmGazH3ZovjsxFiOC9lYnPJZYA.9CbO0-1798058994.65453-1.0.1.1-CMr1QWza4XD1AqHLyExYP.0ZFmvnEXYtEIGs0RV_yhQp5wap9oHk9nxsoHG4AGO7LJ4mmuoojoaVKgr5FGWwcSanwIqVgVHutMt.KTCq4pWz8Zd4ApQiHKUriPJA3XwX; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:54 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:54 GMT
+Invalid cookie header: "set-cookie: __cf_bm=t0eTK8FkftIW6V6oPZMow9D1DVuQyd8dxNsMbBFm6EM-1798058995.3374708-1.0.1.1-hRHaYjBeXzSL5WcBotepw6EIm1AA4WTsfFMcKFEmKj7pEjDSHysDRnqV0Czh6UxyDq85gsKBTL_ytDnD87IBqXiJmy8G73vqA.fmMWBsb2J7ipoU7E6iBGH3s.XmLbSw; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:55 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:55 GMT
+Invalid cookie header: "set-cookie: __cf_bm=pRmgB46w3BG85eBeCkISBXfaa.ynRbjAGn5xDJuCMgM-1798058995.9695418-1.0.1.1-y2tYZ_Fgewghl.w6vP5rZ7CRGKVLTzU1bpCTCGYVBE2jXJYCZRAOZvGDlw9H092C7dZy00AYSQz7b9w0T3nwQ1BZhHJtoMZcLuZCH33kJBvOuF0lHRXs1sfEQGHUOzSG; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:55 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:55 GMT
+Invalid cookie header: "set-cookie: __cf_bm=4nRaHrt.QU.xwM0vvCLwgJku097q7FLm5iXBG69ykPU-1798058996.627509-1.0.1.1-ouMetVMY59V.BExK0DPYl100YiidumQB4yvzRqbOicej_etIGrb3741otGZTQOEEei8bjJNq1TUGFTZLh_quanh_16Sr9KP.9Bb0Ya.QM8h57UQBx4TWO47ecOHaFowq; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:56 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:56 GMT
+Invalid cookie header: "set-cookie: __cf_bm=4f5FkcNalNxQL92C1uqUP7IbvDlzpPPlhWc9wJifdzg-1798058997.2519596-1.0.1.1-MRA60LMU2iF42UnsvdtE7bC3_OCvUsKHPAMLV9veucbTyPwck90gSSUgdYuPCHq0ko.KbaFgsvc4tzec9EgiQcwStn7X5aKcdM0Ye3Te1y2mY86_DauIgOtFfT9X53FI; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:57 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:57 GMT
+Invalid cookie header: "set-cookie: __cf_bm=pboVThaV9_1YC5MeH.NBaR9LHCgIe0Eepi19h7PyyF0-1798058997.8904512-1.0.1.1-8Gpj8fL5TaeoGbbKSISHbFi4U4l4pKw_ok78_QhlnNsSlCSfDBio8Djajf.KPzjPjxs3t2uZ1c21sALNliWy99ikxTxT1286s7l8UqERITpP75LYoQ6J2ZZqRI64PmmS; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:57 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:57 GMT
+Invalid cookie header: "set-cookie: __cf_bm=uU.QtgDJHZxBWvO94AXryrIG2Ma.btirJ.y8DrJP7FY-1798058998.5373247-1.0.1.1-CHmWD.H1428nOKSwu_X6nYNJREdhAy9YDCxtDtO2KFPpt4FZMmXc1YoOXU7Co958j.kLrgqN1WJ6N1sNJ.XhAIdG4V3wd1suffr_gnyIQb8aUPdSF4cr33k1mvHpqoqW; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:58 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:58 GMT
+Invalid cookie header: "set-cookie: __cf_bm=JN_Bejl9HSFzNmn2NY_IlpBVbulLnhK5hfaKzZF2BlQ-1798058999.139702-1.0.1.1-Pi0YZKWsAyhYhmMn8wuMewDAu_VuHPe4HN4BIZV6klJJisb8UEosOOTGL_buYJxMD3qSRGoNvyuIU7ATC9xs9TCQgaeXCogyfrMB7ypxAeNrKF9OuGuVQ7gRP5hgGgHx; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:19:59 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:19:59 GMT
+Invalid cookie header: "set-cookie: __cf_bm=Z0gZvT_YppSfbgMOTmqo.80t74HTW8PpfLOwoa_erME-1798058999.9868283-1.0.1.1-CsCkv5Ea60hw6Gb69FpeS2CxeTJ6iYl3oQWU76KvjKEe8xdD5o0itCNO7jNDKcH2vnk.Q0tldseY8bwALTXBEq1q9rRj9zEvvj02zyoMZsDDJlvBFyglgOKojP3V4xQI; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:00 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:00 GMT
+Invalid cookie header: "set-cookie: __cf_bm=ZLLp.ucpC9hMYUEWOst5wVDcnogUHN_Vff17thPHADg-1798059002.0468645-1.0.1.1-VT8AatOhZfQyfALdRdSWh_cl.odDSZcQPflEpScJi6I4RyjKLfuYeadA0dPiUzQRnvbkohfHEuu7hvXq8PNj0FPrynqAHWTFxPs7v1zRv7LltNBh3YM.MuK6kBazCunA; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:02 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:02 GMT
+Invalid cookie header: "set-cookie: __cf_bm=01ahii.BGt298jPSpOf1cWtZIOsRMt_qJtiPTT8.KO4-1798059002.6270714-1.0.1.1-d_eDgGoii19bM8PY2FFQuysFwYWvIN1hSCnt_rPXsc60oFk7X7sn5MKKbPxg0Zz0_pIyevEhDEQ55oyzXeH2NxOSRjswAqq498dFAILntlMOso0eG6Niq0__BYTCDPdi; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:02 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:02 GMT
+Invalid cookie header: "set-cookie: __cf_bm=j9IKGtT5.IXW2w8IGseakS6UhrwWVnq5W0sUM3MNIhU-1798059003.227328-1.0.1.1-TecsKonGsqF_DKSdXIXFBaHT8vbktrrGjFTyrl25dxAn.2wlAHfrwV1wnUw_jDTlGvcq0USqT1rgu27zjsQauxOhyxzplcrxgZwoRjhz33ZgIP.T102anREvBuIPuDZU; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:03 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:03 GMT
+Invalid cookie header: "set-cookie: __cf_bm=0QjehmT411zfgdxoc72y8xSbtxkOhcfDH0KZsvNBnuI-1798059003.8761396-1.0.1.1-xnfHPqo8pRNMv3Et9NLzfJ4V1Yqpff92HIFbvUTj7VlGcMmdRfoq35or2M2CXlMDgGap6vS5E.LJGyxsWf1EZ_0wn74DWF9mAMsjdzdDabqbNK6eEDAtz.fkcqoAqAVC; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:03 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:03 GMT
+Invalid cookie header: "set-cookie: __cf_bm=MFKOc975d8Lri8lvg8Ca5bel.N.9NMv.KhICWJl2Pfk-1798059004.5357082-1.0.1.1-ewkU.afxZ8YSL2hC5el68wRDX5DT8VyGuyiLUOdgtCAng47OAEyVp4CicB0te4WCZ4z88zBiF4YiUZ2_WtWWIKSPEMDGwgh4oFt9jiM9al4wOzHN61D9yNgmFmeF7fag; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:04 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:04 GMT
+Invalid cookie header: "set-cookie: __cf_bm=opMsLUs7HxsB8gtDexlbrX83QIimnjcKXEMJx4cLO14-1798059005.2130866-1.0.1.1-f1RKkZRcOtbjVmtKAPl4Dg4tTCNazCCy2fYe7Kq03Td0fhIyiTOSgYqX6P7cSTSkN2J5Tfw250cEwnTBcI1UF9CUQIenXkmP19kHtn4hpM7Q63E2r27bj1zT0qGGMZgd; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:05 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:05 GMT
+Invalid cookie header: "set-cookie: __cf_bm=iK.4dNMO7ul0yiCp7nBp8byPsKWfX4DMrrgaMYaQSgQ-1798059005.8285666-1.0.1.1-lKk64b_D15DMQxav5hEyyBmJfv7a4sPi44T.zfPCNtHSxcX9fK9Dozh03T95Qck27fnlzX5TP.mM7wEXjW_AmX5kh4Ur0fNQRJ8bi9j9MfHjBNZeZNf1ImdvblTwnOAq; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:05 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:05 GMT
+Invalid cookie header: "set-cookie: __cf_bm=KRAz52yeO.vka.p7Dk5xtNlj05u88CbFjMCMnHvfX_M-1798059006.476525-1.0.1.1-vf_2eJbVjLCvAVORtepLFOjg.hrMGN3SrutWAgxiJP2MnR1h_Nm6crpdS7FzXhdgX81NaEsz0pmEXrmXvm4YQPW21DwbKT_IVAjLc93dFn.dWqOZrKXzEDRVvblIEXKp; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:06 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:06 GMT
+Invalid cookie header: "set-cookie: __cf_bm=WctUGVBedP0Pr5IYUpbLbm8CIy7U_gNncjT7UZ_aRVo-1798059007.21503-1.0.1.1-4ytMCG9rGmvuW5aq0sow9ZvSu.dYie2v_WIT0Nxq4oTLDMdh5abaiMBS0MjdbAFVvQjyw7QXBxRnahHVqEHRfgyTI8YD_Q9IMuV8xMgFd6KdqeVgYiOw.UVqp9iNaraH; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:07 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:07 GMT
+Invalid cookie header: "set-cookie: __cf_bm=s.MrtyO26U80vLJPSug_FZEhqjKt3tuVWYCUaxcLU34-1798059007.8874636-1.0.1.1-C92jwBm8VaDcnf25usdNmMUG1Ib0ufFsEs_WI.15_TaxQ6VCWMHBJLBvEGCdBRQc_tJNaadYjkCBfqgYQPTZCQHIji9IHstCG5WBY2vacLW93CzRk4fY8D1oSjHgIjZb; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:07 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:07 GMT
+Invalid cookie header: "set-cookie: __cf_bm=16a0DXMsXbWMsk_nVkDKoxFCKFPy5Ty7gQzcAjk0cpM-1798059008.5058744-1.0.1.1-NTuo0cHzOLb4LLtSlhWHxX.j6QpVFNBVdsmoe4G2iXjAQXnmJF1QVzg1lsoFtJmWhrboiQL_4PWOllZhlb4DCnsEXJ8UoIor9aRVkoF15o.VrJseFDJpeSmmUGL6eTp.; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:08 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:08 GMT
+Invalid cookie header: "set-cookie: __cf_bm=Q64vx_aW8F3.i68bboAMmMnVDN_GKYh937WJGWn5jcM-1798059009.176217-1.0.1.1-e.9AdSyGY3tVIbptqyKAj6Ini7Bx8L_i0WS2mk7GlJwn5yZ5Wx3BfM1JJFXiFBV.6RIUvJKhU86_1coyy_1_aWYlXO2fAoLsaGfCRKj2PaZIh8a3aGiSjgAjGpHEaYgk; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:09 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:09 GMT
+Invalid cookie header: "set-cookie: __cf_bm=pIf5A0ESKz5oQNIcxAy2L7bOEUc7aHJMqW1XOHVlPME-1798059009.7881398-1.0.1.1-aFX_GMFBP8XMLAvMwaenOc6FMIjD8vhcS00cr7ciaXBnTw9jmU0VPzhKRjCoRXorZ8wDoxl3q0yChpjw6x7WlT7oeQpOhFC53M550P5Rj4X5hNML9zl25eaZnlox3109; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:09 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:09 GMT
+Invalid cookie header: "set-cookie: __cf_bm=xvBgw2PBkrDoO7XUFl5w.WiTq_PDiWiZbn0deUxmpfk-1798059010.4667537-1.0.1.1-0RGO.AHtadzL5RaPp86sBFodMR_WDAZbqJLW.UBVrGMWHmnCqIyZV3eJfnnLfhh1kdHXTY4c7A2hZkGoHKrm7hW08EejN6T026hH_9_3Rrm2gs96VR1JNvmk.UYWyClX; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:10 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:10 GMT
+Invalid cookie header: "set-cookie: __cf_bm=.VGW5QjbPBjRuzFYBRJBBygKLETgEBoqzj_fOgIJIi8-1798059011.1005993-1.0.1.1-c82kvQHHmD85NQyzHRM.ad.UAEGImUUh3eiLoFJaybKTpfFt7pjhyA0zheJzaCUj_Pg7AyT4FtWE0Z9sNGo06BSo9pGc3aVVGLNMcI8sUZx2gQgPJiPeMjksvXV..Fbv; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:11 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:11 GMT
+Invalid cookie header: "set-cookie: __cf_bm=saI7eV.niXantZEfEGQq.RsspCyiSQi_p1P2RnFsziw-1798059011.7403984-1.0.1.1-5t.QXnBcxI4ykEKUUqjVeoFB5x03w0TRGlq5zjxJXMsCQb.2n44tfE16gsCcAc1wPSkrjfOCYw8rjdYn2n_nm5dv9eAGsvvayXWgsYnCGe9M5xwD.O3FKpOzyIcqGmFY; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:11 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:11 GMT
+Invalid cookie header: "set-cookie: __cf_bm=yS5qe7xNgo3XnFcV0eqWp3Ck7t43oWDArPIzeHXt0Po-1798059012.4270048-1.0.1.1-n0EhxBGBfVP_xSmCDGe78BGih.dWfkQ6.FtCtM0fBFNjrorZFF6jeclwfdBEYv2_xclbEetDZKuu4DUsmiLpZomh86Vx31HUfOG6BiCGiML1Q9Ho9vjnS1Lej2MATfCc; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:12 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:12 GMT
+Invalid cookie header: "set-cookie: __cf_bm=FVulZ2lWGUcyTxNk1MZaNcHugh21.3kL8riNqT5juZ8-1798059013.0268493-1.0.1.1-cTwiHbCmfM.lCuY99dt30nLndJf4ho8WmO1mhkv1nb8VEe9gNhY1FX11EOQtT0jH9Furf20cZz3H_XBBBaMX5B0mSnHcaNHLCLwBrqUF_tTip53g9Fa4LpMw.9B5kOLW; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:13 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:13 GMT
+Invalid cookie header: "set-cookie: __cf_bm=HgU7gcygj8ca0hy30qXKdEnSe3tpeSDjGZZ8iCZWpEU-1798059014.4708505-1.0.1.1-YZ5ihYcXHPICPAtKW6gg_JDWiMH0UENEsxsmjwE44M_Z6_RhMSzhud8SnGQxtyoAfcKnEP10o4crfe32ZvT9xmWUM10fAW155ploYokG1y0TweBrnazzN9vqT8hJ67lz; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:14 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:14 GMT
+Invalid cookie header: "set-cookie: __cf_bm=UjqOUltOAkv53aMFS6awsu9h_8q4vZs2__F6ibfPjfw-1798059014.8502128-1.0.1.1-NMugutqM8doJcZ3WQGM5t5YpMfHzfS7s6EtcUch_925jdk8m.33BvWqwewkd6fqU9noCxwJK6em4VcQY.GCILW0HGRRpCdjB64caMNc5a0TqNnebOYMs4Jm6tlFAX0Kl; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:14 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:14 GMT
+Invalid cookie header: "set-cookie: __cf_bm=6gfViQc_7rCvyh5yG.jp96WDyjkAg0lDaeY7f9Dvm3A-1798059015.2284133-1.0.1.1-dkqHe6GCNqEgvkwBKGPf2epUMhUUFotDzBI6_i0u76clk.5pwGTkwAzwu2xjlRLmNrs6L73tgpW1OKudNZNrgdtaDSgTHNJzOmZ8PeMoqDkekIvTj5W8ofHIqFFJBCnZ; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:15 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:15 GMT
+Invalid cookie header: "set-cookie: __cf_bm=gntioye7Ku45KDwLmHlPdLfi3jN5aD0svyRwsDy7NrY-1798059015.5940287-1.0.1.1-H4eEm2MRYIDbN8QXze4sRVuBC6lghbEPKTm_pke6qEKmNyZxsQx1Ppna4jI0yNg6vcwb40o.iNxZKyx3v6wyusCEbosP936MWuYBpbS.gjnDCXbWUw44LFjN5Y_liHLq; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:15 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:15 GMT
+Invalid cookie header: "set-cookie: __cf_bm=A4WYJsD1T3J_hm2S9.iK15ZjHwuZ03_Apto.he0VbMU-1798059015.978739-1.0.1.1-sMLimT6.Yg60JdpME2z0KQ4pPWoNds8c9W_VBRwwPKGaXbNBQseXGsAFN0AetX3Ry25zOAlz7vVIBFihyxCgJJzoss6peEySrmMFrA374A_trv7x_i5rK883PwPAyVv.; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:15 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:15 GMT
+Invalid cookie header: "set-cookie: __cf_bm=YeoyWIkvCBksr1C_qIbYMXSwrE8KT2GGUp.AabbKomA-1798059016.3275044-1.0.1.1-6OgSjjbiFVsBFH9_95r8l6JwlQlJuPNo3TMdxs1BmfIX8alkbByXItVhoPhyP2m3TuVx0J80qmzpEse0w_Ck0Q0dObsiNI4IU81E1Yo7BxQWCBYxCsegZxM94c1joPu4; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:16 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:16 GMT
+Invalid cookie header: "set-cookie: __cf_bm=Pe1CXfbfVzbIOjQMljrjoaDOqdIjexoMcgE1tCnj7zc-1798059016.7078044-1.0.1.1-BdeOF4DYCRLekp3JpgYO0Yz3_kgxUcIXJQ.zUklxzs3wXbR17K_pS2eI2TwUv1dJRKpIQC1pyku57hra18QKFQMYtu8mXNYXMLMjt.2iVJrJ3j_OA4KPGGoeESTYgNgm; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:16 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:16 GMT
+Invalid cookie header: "set-cookie: __cf_bm=MrPdIDEOr6R7GI_O9AgfhbQz8cIL_oX0_M7g22YRcRA-1798059017.0602083-1.0.1.1-3jHxBureLuKLz50mAZYnTKOg2Zg_XDWkM4Dh6y0YB36mVpMz852abOGLmCEnIjEZ0Px7xwUCzD_3heFCRHbYTtfLeHzimOOlNVmY7RxAeK3_wV4tafFQNi2Vn_PbOo2W; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:17 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:17 GMT
+Invalid cookie header: "set-cookie: __cf_bm=dBV2C7NjH_4_M1vJIrEmST601BY9oVXHe_qWw6pmdAc-1798059017.427857-1.0.1.1-CEjDIa1EZbCP4iJh741Dm8zm7AxT9lY7XtE2.Yn2tGV.r5uKz25mXzdUdXXplCHqyUhKIu88snkbo6pztSJe18xrYJ5zkwOamY97mjxqHtd2sAwGIRHulqlIHfcFUEMK; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:17 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:17 GMT
+Invalid cookie header: "set-cookie: __cf_bm=m0XsWbVQfOn0d_u_P_enHYfo.EnyIK8AIBEbPR_5Bbk-1798059017.7888594-1.0.1.1-DXK2QuQ2OtcTKexXM3EQrd8avJF6kfmzospb6f8bfffaw14xlOjuczu3V4ij2yOnJyEwz4_h_OXP0JZZWIb4F5BtUBlbC2x3HcDW5hdUVcg28onsCBjhwi8nsuiQOdhh; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:17 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:17 GMT
+Invalid cookie header: "set-cookie: __cf_bm=9wO9xkGP_OI4pQ8thrW8EaOjfV5c44kSzORfCAsWdL8-1798059018.6884053-1.0.1.1-fQz_EHrJ0NN6tZFwKBJiHXxvSofTBiOXiEAxC0uxeD5Ar7xnsbKEGPrwpmzDpJpcdTcZTfn_4Rg6NKVqB9BkJQWmJEb5a118HAJQkTST3XjSurUJ5sbAveEFk0xXzXph; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:18 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:18 GMT
+Invalid cookie header: "set-cookie: __cf_bm=nTne4XdhI6lLWD2CarY0qtgOZhU0xg1bnPWsTeqC0Po-1798059019.091015-1.0.1.1-_USX9SO6QHsFXJVxRQwI3WwS0nOPod_6LA9Q86PuvGDAKpzcqDuIVPVtPzkwYDjZyAhwDVUl6Ylny0umbi9RAgagYcLr7vqP8MsrYSnOaZwVdXCoyQM1Yvm2YzvwnRhn; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:19 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:19 GMT
+Invalid cookie header: "set-cookie: __cf_bm=ARl5nAzmjoI989lYXuCdsjwNj83DQ4ufI8dDd_DoDxw-1798059019.4279532-1.0.1.1-AN5bmuOXF0SNcmOydIyKn89H7I3hIs_cYqukzSlga2QZ0rSHXTm.FUw6FZ8JwiBoREwmfubBeKF9G1bXJrjm0S3BzAz.NccD0WEcBF76EaDAW1pCWmZ2HS5KPpnSHTS5; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:19 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:19 GMT
+Invalid cookie header: "set-cookie: __cf_bm=9UB9g54AHpS.PbnKmTQPE.z91wfPck.5B5thjeDpe6Y-1798059019.788934-1.0.1.1-v3h_Ej3WwZq_L1VpoZC__iEjp3ZjLvSrv92ykdvZ9xHEZ5znUhDNmKL9Z2FJ3t.Qe4..VnoJKw39wFz6m26QfJBvTGoNiRLTP.dk7pkVhFE.VHq4Bdi2cF9fb3kxceSt; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:19 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:19 GMT
+Invalid cookie header: "set-cookie: __cf_bm=WhQOKBxAeAON1K6Odovc.erfyMH0cP.3ngJC5pZq.xQ-1798059020.1531122-1.0.1.1-tSNUOtr_uVFf4dATFlKVF3wdJM0h7mgNmL2wlOAakNj.lD9J6XjO4ZvGjIrRWXSLHsRJG0_LhawfAMv38EiPql_ycrkCuGXahdx5CJN6FAvBgcnFmzTK37vKvRj9j9v1; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:20 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:20 GMT
+Invalid cookie header: "set-cookie: __cf_bm=0Df6KY6yRDF5_gDSzs2rJtAhK4v5.3r7iUqKijgh1i4-1798059020.508092-1.0.1.1-Pk0el8aGA4YdYo1S8KxOaJXbFLoS_3uLSSRNl7KU6dZsZE5FZeg7L_f2FeI8.ehkxr1DkeBgwj0yAN8ImuDBMZ9eQBeNX6Z_e8Gvzn7nwOBGwWUSOSedZH92jeHwGlxT; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:20 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:20 GMT
+Invalid cookie header: "set-cookie: __cf_bm=NpNJn8Pr2fqTqGwSMZXGr70nsycBklisw983n86jFZA-1798059020.859862-1.0.1.1-etEKvyLnG8RT7tYOsaeltyCivaHF5Pb6RybBHyjRmmwgNqW.MLRZ30pg14x15AjnF3fgtv2.KdZhRBZKauBy1EoXhKI4EDUtvWn76QUlVIzAFa2Kse3oYrjqy8fFyaeF; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:20 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:20 GMT
+Invalid cookie header: "set-cookie: __cf_bm=NpAJIsZMGzILWD6crsMYj7jGgmkTxWHJuqm0SB5FMwc-1798059021.2013838-1.0.1.1-ZV0Bh1DwEGF3QUkaPmrktj0efDnuvvcvHIy7ForxvVFG_RTVQxM.69XM7xojqCaZm6xIt4iwCSRe3Y009tuav5_pM6vJRbi6UxJSmeK2g84nYnhY_PgSaLI2iexW5OL1; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:21 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:21 GMT
+WARNING: You are using an unsupported version of ForgeGradle.
+Please consider upgrading to ForgeGradle 5 and helping in the efforts to get old versions working on the modern toolchain.
+See https://gist.github.com/TheCurle/fe7ad3ede188cbdd15c235cc75d52d4a for more info on contributing.
+#################################################
+         ForgeGradle 2.1.3-g6a7c715
+  https://github.com/MinecraftForge/ForgeGradle
+#################################################
+               Powered by MCP unknown
+             http://modcoderpack.com
+         by: Searge, ProfMobius, Fesh0r,
+         R4wk, ZeuX, IngisKahn, bspkrs
+#################################################
+:deobfCompileDummyTask
+:deobfProvidedDummyTask
+:getVersionJson
+:extractUserdev
+:extractDependencyATs SKIPPED
+:extractMcpData
+Invalid cookie header: "set-cookie: __cf_bm=9_dy8LLzqhvx4zb9Ghu1daOo8AIFIBxcPgkBBJbCEiw-1798059029.579004-1.0.1.1-htKt3QIAdx1ND17y_Nhi3VBkR956iHcyZiO.wb8KXgNHMEE2VFEEG4LSLfAFLbGNPxKM7Lei9hXQD7kHaY8zw_F0.BpbhTiCI2eQOMeyu1IaXjK5E3ggJz.wihRjq5Rp; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:29 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:29 GMT
+Invalid cookie header: "set-cookie: __cf_bm=O3w4oXmG5R20F2fVfa9cYeHB2N53tuFiQG3t_6xbL5o-1798059029.9482076-1.0.1.1-RmIMpBEBJAgyU0YIlqYqsoioyTwSsSIeqwJW73VCx454bJFQ5WBK109yn_anDmSBm2dsmef4Pf8a_sx7yPgKNbPkj14K5ndir5ZeXDQXgc4m36V5mHs6rQPQNUhLNUa8; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:30 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:30 GMT
+:extractMcpData SKIPPED
+:extractMcpMappings
+Invalid cookie header: "set-cookie: __cf_bm=246EHZ4Jdat074sOOB575kF9XFHsnKBzyyrM4x1AgeA-1798059033.787592-1.0.1.1-wwTVqgVSiechPxMO3eB6nzN8L8t7Qm7GPqI0CiFAiwn8gjTaqmVW5ZW0_rBI3whSBcoJ3.OkugK9x9dwZv73Hirfhdpw.9lmonk2jlEqRr_NF0wFVctwOFHtt0ygdzuw; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:34 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:34 GMT
+Invalid cookie header: "set-cookie: __cf_bm=WXgvZ_9tV88IFHbH6kWBCuPaSjdSJIjxXqzqrGxae0g-1798059034.1489503-1.0.1.1-8pxFAMiY09I1iCw84SE499Ylm1_oy6MkFEY_yAr9CcqGHFzjiH3RTO10SRLNjsdKPkml02PmKteElDN_bCwS73OlkozVZv1ZLMmZAVEW.Y2wIZttwYHQ0PDvCF26wmu.; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=maven.org; Expires=Wed, 23 Dec 2026 21:20:34 GMT". Invalid 'expires' attribute: Wed, 23 Dec 2026 21:20:34 GMT
+:extractMcpMappings SKIPPED
+:genSrgs SKIPPED
+:downloadClient SKIPPED
+:downloadServer SKIPPED
+:splitServerJar SKIPPED
+:mergeJars SKIPPED
+:deobfMcSRG SKIPPED
+:decompileMc SKIPPED
+:fixMcSources SKIPPED
+:applySourcePatches SKIPPED
+:remapMcSources SKIPPED
+:recompileMc SKIPPED
+:extractNatives FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Could not evaluate onlyIf predicate for task ':extractNatives'.
+> Java heap space
+
+* Try:
+Run with --stacktrace option to get the stack trace. Run with --info or --debug option to get more log output.
+
+BUILD FAILED
+
+Total time: 1 mins 2.065 secs
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat setupDecompWorkspace build --stacktrace
+WARNING: You are using an unsupported version of ForgeGradle.
+Please consider upgrading to ForgeGradle 5 and helping in the efforts to get old versions working on the modern toolchain.
+See https://gist.github.com/TheCurle/fe7ad3ede188cbdd15c235cc75d52d4a for more info on contributing.
+#################################################
+         ForgeGradle 2.1.3-g6a7c715
+  https://github.com/MinecraftForge/ForgeGradle
+#################################################
+               Powered by MCP unknown
+             http://modcoderpack.com
+         by: Searge, ProfMobius, Fesh0r,
+         R4wk, ZeuX, IngisKahn, bspkrs
+#################################################
+:deobfCompileDummyTask
+:deobfProvidedDummyTask
+:getVersionJson
+:extractUserdev UP-TO-DATE
+:extractDependencyATs SKIPPED
+:extractMcpData SKIPPED
+:extractMcpMappings SKIPPED
+:genSrgs SKIPPED
+:downloadClient SKIPPED
+:downloadServer SKIPPED
+:splitServerJar SKIPPED
+:mergeJars SKIPPED
+:deobfMcSRG SKIPPED
+:decompileMc SKIPPED
+:fixMcSources SKIPPED
+:applySourcePatches FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':applySourcePatches'.
+> Java heap space
+
+* Try:
+Run with --info or --debug option to get more log output.
+
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':applySourcePatches'.
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeActions(ExecuteActionsTaskExecuter.java:69)
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:46)
+        at org.gradle.api.internal.tasks.execution.PostExecutionAnalysisTaskExecuter.execute(PostExecutionAnalysisTaskExecuter.java:35)
+        at org.gradle.api.internal.tasks.execution.SkipUpToDateTaskExecuter.execute(SkipUpToDateTaskExecuter.java:66)
+        at org.gradle.api.internal.tasks.execution.ValidatingTaskExecuter.execute(ValidatingTaskExecuter.java:58)
+        at org.gradle.api.internal.tasks.execution.SkipEmptySourceFilesTaskExecuter.execute(SkipEmptySourceFilesTaskExecuter.java:52)
+        at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:52)
+        at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:53)
+        at org.gradle.api.internal.tasks.execution.ExecuteAtMostOnceTaskExecuter.execute(ExecuteAtMostOnceTaskExecuter.java:43)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter$EventFiringTaskWorker.execute(DefaultTaskGraphExecuter.java:203)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter$EventFiringTaskWorker.execute(DefaultTaskGraphExecuter.java:185)
+        at org.gradle.execution.taskgraph.AbstractTaskPlanExecutor$TaskExecutorWorker.processTask(AbstractTaskPlanExecutor.java:66)
+        at org.gradle.execution.taskgraph.AbstractTaskPlanExecutor$TaskExecutorWorker.run(AbstractTaskPlanExecutor.java:50)
+        at org.gradle.execution.taskgraph.DefaultTaskPlanExecutor.process(DefaultTaskPlanExecutor.java:25)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter.execute(DefaultTaskGraphExecuter.java:110)
+        at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:37)
+        at org.gradle.execution.DefaultBuildExecuter.execute(DefaultBuildExecuter.java:37)
+        at org.gradle.execution.DefaultBuildExecuter.access$000(DefaultBuildExecuter.java:23)
+        at org.gradle.execution.DefaultBuildExecuter$1.proceed(DefaultBuildExecuter.java:43)
+        at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:32)
+        at org.gradle.execution.DefaultBuildExecuter.execute(DefaultBuildExecuter.java:37)
+        at org.gradle.execution.DefaultBuildExecuter.execute(DefaultBuildExecuter.java:30)
+        at org.gradle.initialization.DefaultGradleLauncher$4.run(DefaultGradleLauncher.java:153)
+        at org.gradle.internal.Factories$1.create(Factories.java:22)
+        at org.gradle.internal.progress.DefaultBuildOperationExecutor.run(DefaultBuildOperationExecutor.java:91)
+        at org.gradle.internal.progress.DefaultBuildOperationExecutor.run(DefaultBuildOperationExecutor.java:53)
+        at org.gradle.initialization.DefaultGradleLauncher.doBuildStages(DefaultGradleLauncher.java:150)
+        at org.gradle.initialization.DefaultGradleLauncher.access$200(DefaultGradleLauncher.java:32)
+        at org.gradle.initialization.DefaultGradleLauncher$1.create(DefaultGradleLauncher.java:98)
+        at org.gradle.initialization.DefaultGradleLauncher$1.create(DefaultGradleLauncher.java:92)
+        at org.gradle.internal.progress.DefaultBuildOperationExecutor.run(DefaultBuildOperationExecutor.java:91)
+        at org.gradle.internal.progress.DefaultBuildOperationExecutor.run(DefaultBuildOperationExecutor.java:63)
+        at org.gradle.initialization.DefaultGradleLauncher.doBuild(DefaultGradleLauncher.java:92)
+        at org.gradle.initialization.DefaultGradleLauncher.run(DefaultGradleLauncher.java:83)
+        at org.gradle.launcher.exec.InProcessBuildActionExecuter$DefaultBuildController.run(InProcessBuildActionExecuter.java:99)
+        at org.gradle.tooling.internal.provider.ExecuteBuildActionRunner.run(ExecuteBuildActionRunner.java:28)
+        at org.gradle.launcher.exec.ChainingBuildActionRunner.run(ChainingBuildActionRunner.java:35)
+        at org.gradle.launcher.exec.InProcessBuildActionExecuter.execute(InProcessBuildActionExecuter.java:48)
+        at org.gradle.launcher.exec.InProcessBuildActionExecuter.execute(InProcessBuildActionExecuter.java:30)
+        at org.gradle.launcher.exec.ContinuousBuildActionExecuter.execute(ContinuousBuildActionExecuter.java:81)
+        at org.gradle.launcher.exec.ContinuousBuildActionExecuter.execute(ContinuousBuildActionExecuter.java:46)
+        at org.gradle.launcher.exec.DaemonUsageSuggestingBuildActionExecuter.execute(DaemonUsageSuggestingBuildActionExecuter.java:51)
+        at org.gradle.launcher.exec.DaemonUsageSuggestingBuildActionExecuter.execute(DaemonUsageSuggestingBuildActionExecuter.java:28)
+        at org.gradle.launcher.cli.RunBuildAction.run(RunBuildAction.java:43)
+        at org.gradle.internal.Actions$RunnableActionAdapter.execute(Actions.java:173)
+        at org.gradle.launcher.cli.CommandLineActionFactory$ParseAndBuildAction.execute(CommandLineActionFactory.java:239)
+        at org.gradle.launcher.cli.CommandLineActionFactory$ParseAndBuildAction.execute(CommandLineActionFactory.java:212)
+        at org.gradle.launcher.cli.JavaRuntimeValidationAction.execute(JavaRuntimeValidationAction.java:35)
+        at org.gradle.launcher.cli.JavaRuntimeValidationAction.execute(JavaRuntimeValidationAction.java:24)
+        at org.gradle.launcher.cli.ExceptionReportingAction.execute(ExceptionReportingAction.java:33)
+        at org.gradle.launcher.cli.ExceptionReportingAction.execute(ExceptionReportingAction.java:22)
+        at org.gradle.launcher.cli.CommandLineActionFactory$WithLogging.execute(CommandLineActionFactory.java:205)
+        at org.gradle.launcher.cli.CommandLineActionFactory$WithLogging.execute(CommandLineActionFactory.java:169)
+        at org.gradle.launcher.Main.doAction(Main.java:33)
+        at org.gradle.launcher.bootstrap.EntryPoint.run(EntryPoint.java:45)
+        at org.gradle.launcher.bootstrap.ProcessBootstrap.runNoExit(ProcessBootstrap.java:55)
+        at org.gradle.launcher.bootstrap.ProcessBootstrap.run(ProcessBootstrap.java:36)
+        at org.gradle.launcher.GradleMain.main(GradleMain.java:23)
+        at org.gradle.wrapper.BootstrapMainStarter.start(BootstrapMainStarter.java:31)
+        at org.gradle.wrapper.WrapperExecutor.execute(WrapperExecutor.java:108)
+        at org.gradle.wrapper.GradleWrapperMain.main(GradleWrapperMain.java:61)
+Caused by: java.lang.OutOfMemoryError: Java heap space
+        at net.minecraftforge.gradle.tasks.PatchSourcesTask$2.visitFile(PatchSourcesTask.java:178)
+        at org.gradle.api.internal.file.archive.ZipFileTree.visit(ZipFileTree.java:91)
+        at org.gradle.api.internal.file.collections.FileTreeAdapter.visit(FileTreeAdapter.java:109)
+        at net.minecraftforge.gradle.tasks.PatchSourcesTask.inject(PatchSourcesTask.java:196)
+        at net.minecraftforge.gradle.tasks.PatchSourcesTask.doStuffMiddle(PatchSourcesTask.java:146)
+        at net.minecraftforge.gradle.tasks.AbstractEditJarTask.doTask(AbstractEditJarTask.java:75)
+        at org.gradle.internal.reflect.JavaMethod.invoke(JavaMethod.java:75)
+        at org.gradle.api.internal.project.taskfactory.AnnotationProcessingTaskFactory$StandardTaskAction.doExecute(AnnotationProcessingTaskFactory.java:228)
+        at org.gradle.api.internal.project.taskfactory.AnnotationProcessingTaskFactory$StandardTaskAction.execute(AnnotationProcessingTaskFactory.java:221)
+        at org.gradle.api.internal.project.taskfactory.AnnotationProcessingTaskFactory$StandardTaskAction.execute(AnnotationProcessingTaskFactory.java:210)
+        at org.gradle.api.internal.AbstractTask$TaskActionWrapper.execute(AbstractTask.java:621)
+        at org.gradle.api.internal.AbstractTask$TaskActionWrapper.execute(AbstractTask.java:604)
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeAction(ExecuteActionsTaskExecuter.java:80)
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeActions(ExecuteActionsTaskExecuter.java:61)
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:46)
+        at org.gradle.api.internal.tasks.execution.PostExecutionAnalysisTaskExecuter.execute(PostExecutionAnalysisTaskExecuter.java:35)
+        at org.gradle.api.internal.tasks.execution.SkipUpToDateTaskExecuter.execute(SkipUpToDateTaskExecuter.java:66)
+        at org.gradle.api.internal.tasks.execution.ValidatingTaskExecuter.execute(ValidatingTaskExecuter.java:58)
+        at org.gradle.api.internal.tasks.execution.SkipEmptySourceFilesTaskExecuter.execute(SkipEmptySourceFilesTaskExecuter.java:52)
+        at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:52)
+        at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:53)
+        at org.gradle.api.internal.tasks.execution.ExecuteAtMostOnceTaskExecuter.execute(ExecuteAtMostOnceTaskExecuter.java:43)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter$EventFiringTaskWorker.execute(DefaultTaskGraphExecuter.java:203)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter$EventFiringTaskWorker.execute(DefaultTaskGraphExecuter.java:185)
+        at org.gradle.execution.taskgraph.AbstractTaskPlanExecutor$TaskExecutorWorker.processTask(AbstractTaskPlanExecutor.java:66)
+
+
+BUILD FAILED
+
+Total time: 12.223 secs
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod> .\gradlew.bat setupDecompWorkspace build --stacktrace
+WARNING: You are using an unsupported version of ForgeGradle.
+Please consider upgrading to ForgeGradle 5 and helping in the efforts to get old versions working on the modern toolchain.
+See https://gist.github.com/TheCurle/fe7ad3ede188cbdd15c235cc75d52d4a for more info on contributing.
+#################################################
+         ForgeGradle 2.1.3-g6a7c715
+  https://github.com/MinecraftForge/ForgeGradle
+#################################################
+               Powered by MCP unknown
+             http://modcoderpack.com
+         by: Searge, ProfMobius, Fesh0r,
+         R4wk, ZeuX, IngisKahn, bspkrs
+#################################################
+:deobfCompileDummyTask
+:deobfProvidedDummyTask
+:getVersionJson
+:extractUserdev UP-TO-DATE
+:extractDependencyATs SKIPPED
+:extractMcpData SKIPPED
+:extractMcpMappings SKIPPED
+:genSrgs SKIPPED
+:downloadClient SKIPPED
+:downloadServer SKIPPED
+:splitServerJar SKIPPED
+:mergeJars SKIPPED
+:deobfMcSRG SKIPPED
+:decompileMc SKIPPED
+:fixMcSources SKIPPED
+:applySourcePatches FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':applySourcePatches'.
+> Java heap space
+
+* Try:
+Run with --info or --debug option to get more log output.
+
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':applySourcePatches'.
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeActions(ExecuteActionsTaskExecuter.java:69)
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:46)
+        at org.gradle.api.internal.tasks.execution.PostExecutionAnalysisTaskExecuter.execute(PostExecutionAnalysisTaskExecuter.java:35)
+        at org.gradle.api.internal.tasks.execution.SkipUpToDateTaskExecuter.execute(SkipUpToDateTaskExecuter.java:66)
+        at org.gradle.api.internal.tasks.execution.ValidatingTaskExecuter.execute(ValidatingTaskExecuter.java:58)
+        at org.gradle.api.internal.tasks.execution.SkipEmptySourceFilesTaskExecuter.execute(SkipEmptySourceFilesTaskExecuter.java:52)
+        at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:52)
+        at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:53)
+        at org.gradle.api.internal.tasks.execution.ExecuteAtMostOnceTaskExecuter.execute(ExecuteAtMostOnceTaskExecuter.java:43)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter$EventFiringTaskWorker.execute(DefaultTaskGraphExecuter.java:203)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter$EventFiringTaskWorker.execute(DefaultTaskGraphExecuter.java:185)
+        at org.gradle.execution.taskgraph.AbstractTaskPlanExecutor$TaskExecutorWorker.processTask(AbstractTaskPlanExecutor.java:66)
+        at org.gradle.execution.taskgraph.AbstractTaskPlanExecutor$TaskExecutorWorker.run(AbstractTaskPlanExecutor.java:50)
+        at org.gradle.execution.taskgraph.DefaultTaskPlanExecutor.process(DefaultTaskPlanExecutor.java:25)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter.execute(DefaultTaskGraphExecuter.java:110)
+        at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:37)
+        at org.gradle.execution.DefaultBuildExecuter.execute(DefaultBuildExecuter.java:37)
+        at org.gradle.execution.DefaultBuildExecuter.access$000(DefaultBuildExecuter.java:23)
+        at org.gradle.execution.DefaultBuildExecuter$1.proceed(DefaultBuildExecuter.java:43)
+        at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:32)
+        at org.gradle.execution.DefaultBuildExecuter.execute(DefaultBuildExecuter.java:37)
+        at org.gradle.execution.DefaultBuildExecuter.execute(DefaultBuildExecuter.java:30)
+        at org.gradle.initialization.DefaultGradleLauncher$4.run(DefaultGradleLauncher.java:153)
+        at org.gradle.internal.Factories$1.create(Factories.java:22)
+        at org.gradle.internal.progress.DefaultBuildOperationExecutor.run(DefaultBuildOperationExecutor.java:91)
+        at org.gradle.internal.progress.DefaultBuildOperationExecutor.run(DefaultBuildOperationExecutor.java:53)
+        at org.gradle.initialization.DefaultGradleLauncher.doBuildStages(DefaultGradleLauncher.java:150)
+        at org.gradle.initialization.DefaultGradleLauncher.access$200(DefaultGradleLauncher.java:32)
+        at org.gradle.initialization.DefaultGradleLauncher$1.create(DefaultGradleLauncher.java:98)
+        at org.gradle.initialization.DefaultGradleLauncher$1.create(DefaultGradleLauncher.java:92)
+        at org.gradle.internal.progress.DefaultBuildOperationExecutor.run(DefaultBuildOperationExecutor.java:91)
+        at org.gradle.internal.progress.DefaultBuildOperationExecutor.run(DefaultBuildOperationExecutor.java:63)
+        at org.gradle.initialization.DefaultGradleLauncher.doBuild(DefaultGradleLauncher.java:92)
+        at org.gradle.initialization.DefaultGradleLauncher.run(DefaultGradleLauncher.java:83)
+        at org.gradle.launcher.exec.InProcessBuildActionExecuter$DefaultBuildController.run(InProcessBuildActionExecuter.java:99)
+        at org.gradle.tooling.internal.provider.ExecuteBuildActionRunner.run(ExecuteBuildActionRunner.java:28)
+        at org.gradle.launcher.exec.ChainingBuildActionRunner.run(ChainingBuildActionRunner.java:35)
+        at org.gradle.launcher.exec.InProcessBuildActionExecuter.execute(InProcessBuildActionExecuter.java:48)
+        at org.gradle.launcher.exec.InProcessBuildActionExecuter.execute(InProcessBuildActionExecuter.java:30)
+        at org.gradle.launcher.exec.ContinuousBuildActionExecuter.execute(ContinuousBuildActionExecuter.java:81)
+        at org.gradle.launcher.exec.ContinuousBuildActionExecuter.execute(ContinuousBuildActionExecuter.java:46)
+        at org.gradle.launcher.exec.DaemonUsageSuggestingBuildActionExecuter.execute(DaemonUsageSuggestingBuildActionExecuter.java:51)
+        at org.gradle.launcher.exec.DaemonUsageSuggestingBuildActionExecuter.execute(DaemonUsageSuggestingBuildActionExecuter.java:28)
+        at org.gradle.launcher.cli.RunBuildAction.run(RunBuildAction.java:43)
+        at org.gradle.internal.Actions$RunnableActionAdapter.execute(Actions.java:173)
+        at org.gradle.launcher.cli.CommandLineActionFactory$ParseAndBuildAction.execute(CommandLineActionFactory.java:239)
+        at org.gradle.launcher.cli.CommandLineActionFactory$ParseAndBuildAction.execute(CommandLineActionFactory.java:212)
+        at org.gradle.launcher.cli.JavaRuntimeValidationAction.execute(JavaRuntimeValidationAction.java:35)
+        at org.gradle.launcher.cli.JavaRuntimeValidationAction.execute(JavaRuntimeValidationAction.java:24)
+        at org.gradle.launcher.cli.ExceptionReportingAction.execute(ExceptionReportingAction.java:33)
+        at org.gradle.launcher.cli.ExceptionReportingAction.execute(ExceptionReportingAction.java:22)
+        at org.gradle.launcher.cli.CommandLineActionFactory$WithLogging.execute(CommandLineActionFactory.java:205)
+        at org.gradle.launcher.cli.CommandLineActionFactory$WithLogging.execute(CommandLineActionFactory.java:169)
+        at org.gradle.launcher.Main.doAction(Main.java:33)
+        at org.gradle.launcher.bootstrap.EntryPoint.run(EntryPoint.java:45)
+        at org.gradle.launcher.bootstrap.ProcessBootstrap.runNoExit(ProcessBootstrap.java:55)
+        at org.gradle.launcher.bootstrap.ProcessBootstrap.run(ProcessBootstrap.java:36)
+        at org.gradle.launcher.GradleMain.main(GradleMain.java:23)
+        at org.gradle.wrapper.BootstrapMainStarter.start(BootstrapMainStarter.java:31)
+        at org.gradle.wrapper.WrapperExecutor.execute(WrapperExecutor.java:108)
+        at org.gradle.wrapper.GradleWrapperMain.main(GradleWrapperMain.java:61)
+Caused by: java.lang.OutOfMemoryError: Java heap space
+        at net.minecraftforge.gradle.tasks.PatchSourcesTask$2.visitFile(PatchSourcesTask.java:178)
+        at org.gradle.api.internal.file.archive.ZipFileTree.visit(ZipFileTree.java:91)
+        at org.gradle.api.internal.file.collections.FileTreeAdapter.visit(FileTreeAdapter.java:109)
+        at net.minecraftforge.gradle.tasks.PatchSourcesTask.inject(PatchSourcesTask.java:196)
+        at net.minecraftforge.gradle.tasks.PatchSourcesTask.doStuffMiddle(PatchSourcesTask.java:146)
+        at net.minecraftforge.gradle.tasks.AbstractEditJarTask.doTask(AbstractEditJarTask.java:75)
+        at org.gradle.internal.reflect.JavaMethod.invoke(JavaMethod.java:75)
+        at org.gradle.api.internal.project.taskfactory.AnnotationProcessingTaskFactory$StandardTaskAction.doExecute(AnnotationProcessingTaskFactory.java:228)
+        at org.gradle.api.internal.project.taskfactory.AnnotationProcessingTaskFactory$StandardTaskAction.execute(AnnotationProcessingTaskFactory.java:221)
+        at org.gradle.api.internal.project.taskfactory.AnnotationProcessingTaskFactory$StandardTaskAction.execute(AnnotationProcessingTaskFactory.java:210)
+        at org.gradle.api.internal.AbstractTask$TaskActionWrapper.execute(AbstractTask.java:621)
+        at org.gradle.api.internal.AbstractTask$TaskActionWrapper.execute(AbstractTask.java:604)
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeAction(ExecuteActionsTaskExecuter.java:80)
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeActions(ExecuteActionsTaskExecuter.java:61)
+        at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.execute(ExecuteActionsTaskExecuter.java:46)
+        at org.gradle.api.internal.tasks.execution.PostExecutionAnalysisTaskExecuter.execute(PostExecutionAnalysisTaskExecuter.java:35)
+        at org.gradle.api.internal.tasks.execution.SkipUpToDateTaskExecuter.execute(SkipUpToDateTaskExecuter.java:66)
+        at org.gradle.api.internal.tasks.execution.ValidatingTaskExecuter.execute(ValidatingTaskExecuter.java:58)
+        at org.gradle.api.internal.tasks.execution.SkipEmptySourceFilesTaskExecuter.execute(SkipEmptySourceFilesTaskExecuter.java:52)
+        at org.gradle.api.internal.tasks.execution.SkipTaskWithNoActionsExecuter.execute(SkipTaskWithNoActionsExecuter.java:52)
+        at org.gradle.api.internal.tasks.execution.SkipOnlyIfTaskExecuter.execute(SkipOnlyIfTaskExecuter.java:53)
+        at org.gradle.api.internal.tasks.execution.ExecuteAtMostOnceTaskExecuter.execute(ExecuteAtMostOnceTaskExecuter.java:43)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter$EventFiringTaskWorker.execute(DefaultTaskGraphExecuter.java:203)
+        at org.gradle.execution.taskgraph.DefaultTaskGraphExecuter$EventFiringTaskWorker.execute(DefaultTaskGraphExecuter.java:185)
+        at org.gradle.execution.taskgraph.AbstractTaskPlanExecutor$TaskExecutorWorker.processTask(AbstractTaskPlanExecutor.java:66)
+
+
+BUILD FAILED
+
+Total time: 11.28 secs
+PS C:\Users\User\Documents\GitHub\komalauncher\koma-cosmetics-mod>

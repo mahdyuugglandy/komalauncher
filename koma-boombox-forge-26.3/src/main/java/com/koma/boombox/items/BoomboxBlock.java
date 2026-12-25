@@ -1,7 +1,6 @@
 package com.koma.boombox.items;
 
 import com.koma.boombox.KomaBoombox;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
@@ -23,19 +22,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * Placeable 3D KOMA Boombox block for Forge 26.3.
  */
 public class BoomboxBlock extends HorizontalDirectionalBlock implements EntityBlock {
-    public static final MapCodec<BoomboxBlock> CODEC = simpleCodec(BoomboxBlock::new);
-
     private static final VoxelShape SHAPE_NS = Block.box(1, 0, 5, 15, 11, 11);
     private static final VoxelShape SHAPE_EW = Block.box(5, 0, 1, 11, 11, 15);
 
     public BoomboxBlock(Properties properties) {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
-    }
-
-    @Override
-    protected MapCodec<? extends BoomboxBlock> codec() {
-        return CODEC;
     }
 
     @Override

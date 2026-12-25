@@ -165,10 +165,28 @@ public final class DifferentialUpdateService {
             if (!override.isBlank()) {
                 return Path.of(override).toAbsolutePath().normalize();
             }
+            // Prefer the actual parent of app/koma-launcher-app.jar from the running code source
+            java.security.CodeSource cs = DifferentialUpdateService.class.getProtectionDomain().getCodeSource();
+            if (cs != null && cs.getLocation() != null) {
+                Path jarPath = Path.of(cs.getLocation().toURI()).toAbsolutePath().normalize();
+                if (Files.isRegularFile(jarPath)) {
+                    Path parent = jarPath.getParent();
+                    if (parent != null && "app".equalsIgnoreCase(String.valueOf(parent.getFileName()))) {
+                        Path root = parent.getParent();
+                        if (root != null && Files.isDirectory(root)) {
+                            return root;
+                        }
+                    }
+                }
+            }
             String cmd = ProcessHandle.current().info().command().orElse("");
-            if (!cmd.isBlank() && cmd.toLowerCase(Locale.ROOT).endsWith("koma launcher.exe")) {
-                Path exeDir = Path.of(cmd).toAbsolutePath().normalize().getParent();
-                if (exeDir != null) return exeDir;
+            if (!cmd.isBlank()) {
+                Path exePath = Path.of(cmd).toAbsolutePath().normalize();
+                Path exeDir = exePath.getParent();
+                if (exeDir != null && (cmd.toLowerCase(Locale.ROOT).endsWith("koma launcher.exe")
+                    || Files.isRegularFile(exeDir.resolve("app").resolve("koma-launcher-app.jar")))) {
+                    return exeDir;
+                }
             }
         } catch (Exception ignored) {
         }
@@ -425,6 +443,10 @@ public final class DifferentialUpdateService {
             if (hasPatchFiles && !severeCorruption && !plan.filesToDownload.isEmpty()) {
                 plan.mode = "PATCH";
                 plan.updateAvailable = true;
+            } else if (hasPatchFiles && plan.filesToDownload.isEmpty()) {
+                // Every file hash already matches the target release; avoid infinite update-restart loop
+                plan.mode = "NONE";
+                plan.updateAvailable = false;
             } else if (!plan.fullInstallerUrl.isBlank()) {
                 plan.mode = "FULL";
                 plan.updateAvailable = true;
@@ -442,8 +464,31 @@ public final class DifferentialUpdateService {
             plan.updateAvailable = false;
         }
 
+        // Surface any failure recorded by the previous detached updater run instead of silently looping
+        String prevError = consumeLastUpdaterFailureMessage();
+        if (!prevError.isBlank() && plan.error.isBlank()) {
+            plan.error = prevError;
+        }
+
         this.lastPlan = plan;
         return plan;
+    }
+
+    private String consumeLastUpdaterFailureMessage() {
+        try {
+            Path marker = appPaths.getDownloadsCacheDirectory().resolve("updates").resolve("last-update-result.json");
+            if (!Files.isRegularFile(marker)) return "";
+            String raw = Files.readString(marker, StandardCharsets.UTF_8).replace("\uFEFF", "");
+            Files.deleteIfExists(marker);
+            JsonNode n = JsonUtils.mapper().readTree(raw);
+            if ("failed".equalsIgnoreCase(n.path("status").asText(""))) {
+                String msg = n.path("message").asText("").trim();
+                logManager.warn("DiffUpdater", "Previous update attempt failed: " + msg);
+                return msg.isBlank() ? "Previous update could not be installed." : ("Previous update failed: " + msg);
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
     }
 
     public boolean startUpdateAsync(EventListener listener) {
@@ -756,15 +801,30 @@ public final class DifferentialUpdateService {
             Path ps1Path = updatesRoot.resolve("apply-differential-update.ps1");
             Path metaPath = stagedDir.resolve(".koma-patch-meta.json");
 
+            String resolvedExe = currentExe;
+            if (resolvedExe == null || resolvedExe.isBlank() || !resolvedExe.toLowerCase(Locale.ROOT).endsWith(".exe")) {
+                Path candidateExe = installRoot.resolve("KOMA Launcher.exe");
+                if (Files.isRegularFile(candidateExe)) {
+                    resolvedExe = candidateExe.toAbsolutePath().toString();
+                }
+            }
+            Path resultMarker = updatesRoot.resolve("last-update-result.json");
+            Path logFile = appPaths.getLogsDirectory().resolve("updater.log");
+            Path hashCacheFile = appPaths.getDownloadsCacheDirectory().resolve("hash-cache.json");
+
             String psScript = buildPowerShellPatchHelper(
                 pid,
                 stagedDir.toAbsolutePath(),
                 backupDir.toAbsolutePath(),
                 installRoot.toAbsolutePath(),
                 metaPath.toAbsolutePath(),
-                currentExe
+                resolvedExe == null ? "" : resolvedExe,
+                resultMarker.toAbsolutePath(),
+                logFile.toAbsolutePath(),
+                hashCacheFile.toAbsolutePath()
             );
-            Files.writeString(ps1Path, psScript, StandardCharsets.UTF_8);
+            // Write UTF-8 WITH BOM so Windows PowerShell 5.1 handles Unicode/space paths safely
+            Files.writeString(ps1Path, "\uFEFF" + psScript, StandardCharsets.UTF_8);
             new ProcessBuilder(
                 "powershell.exe",
                 "-NoProfile",
@@ -772,7 +832,7 @@ public final class DifferentialUpdateService {
                 "-WindowStyle", "Hidden",
                 "-File", ps1Path.toAbsolutePath().toString()
             ).start();
-            logManager.info("DiffUpdater", "Launched independent PowerShell patch updater helper for PID " + pid);
+            logManager.info("DiffUpdater", "Launched independent PowerShell patch updater helper for PID " + pid + " target=" + installRoot);
             return true;
         }
         return false;
@@ -784,15 +844,22 @@ public final class DifferentialUpdateService {
         Path backupDir,
         Path targetRoot,
         Path metaFile,
-        String exePath
+        String exePath,
+        Path resultMarker,
+        Path logFile,
+        Path hashCacheFile
     ) {
         String sStage = stageDir.toString().replace("'", "''");
         String sBackup = backupDir.toString().replace("'", "''");
         String sTarget = targetRoot.toString().replace("'", "''");
         String sMeta = metaFile.toString().replace("'", "''");
         String sExe = exePath.replace("'", "''");
+        String sMarker = resultMarker.toString().replace("'", "''");
+        String sLog = logFile.toString().replace("'", "''");
+        String sHashCache = hashCacheFile.toString().replace("'", "''");
 
         return """
+            param([switch]$Elevated)
             $ErrorActionPreference = 'Stop'
             $targetPid = %d
             $stageDir = '%s'
@@ -800,14 +867,92 @@ public final class DifferentialUpdateService {
             $installRoot = '%s'
             $metaFile = '%s'
             $exePath = '%s'
+            $resultMarker = '%s'
+            $logFile = '%s'
+            $hashCacheFile = '%s'
 
-            # Wait up to 30 seconds for main launcher process to exit cleanly
-            for ($i = 0; $i -lt 30; $i++) {
+            function Write-Log([string]$msg) {
+                try {
+                    $logDir = Split-Path -Parent $logFile
+                    if ($logDir -and -not (Test-Path -LiteralPath $logDir)) { New-Item -ItemType Directory -Force -Path $logDir | Out-Null }
+                    $line = "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] $msg"
+                    Add-Content -LiteralPath $logFile -Value $line -Encoding UTF8
+                } catch {}
+            }
+
+            function Write-Result([string]$status, [string]$message) {
+                try {
+                    $mDir = Split-Path -Parent $resultMarker
+                    if ($mDir -and -not (Test-Path -LiteralPath $mDir)) { New-Item -ItemType Directory -Force -Path $mDir | Out-Null }
+                    @{ status = $status; message = $message; timestamp = (Get-Date).ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath $resultMarker -Encoding UTF8
+                } catch {}
+            }
+
+            function Test-DirWritable([string]$dirPath) {
+                try {
+                    if (-not (Test-Path -LiteralPath $dirPath)) { New-Item -ItemType Directory -Force -Path $dirPath | Out-Null }
+                    $probe = Join-Path $dirPath ".koma-write-test-$([guid]::NewGuid().ToString('N'))"
+                    Set-Content -LiteralPath $probe -Value "ok" -ErrorAction Stop
+                    Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+                    return $true
+                } catch {
+                    return $false
+                }
+            }
+
+            function Copy-WithRetry([string]$src, [string]$dst, [int]$maxAttempts = 12) {
+                $dstParent = Split-Path -Parent $dst
+                if (-not (Test-Path -LiteralPath $dstParent)) {
+                    New-Item -ItemType Directory -Force -Path $dstParent | Out-Null
+                }
+                $tmpDst = "$dst.koma_new"
+                for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+                    try {
+                        Copy-Item -LiteralPath $src -Destination $tmpDst -Force -ErrorAction Stop
+                        Move-Item -LiteralPath $tmpDst -Destination $dst -Force -ErrorAction Stop
+                        return
+                    } catch {
+                        if (Test-Path -LiteralPath $tmpDst) { Remove-Item -LiteralPath $tmpDst -Force -ErrorAction SilentlyContinue }
+                        if ($attempt -eq $maxAttempts) { throw }
+                        Start-Sleep -Milliseconds 500
+                    }
+                }
+            }
+
+            Write-Log "Updater started (PID=$targetPid, installRoot=$installRoot, elevated=$Elevated)"
+
+            # Wait up to 45 seconds for main launcher process to exit cleanly
+            for ($i = 0; $i -lt 45; $i++) {
                 if (-not (Get-Process -Id $targetPid -ErrorAction SilentlyContinue)) { break }
                 Start-Sleep -Seconds 1
             }
+            Start-Sleep -Milliseconds 600
 
-            $meta = Get-Content -LiteralPath $metaFile -Raw | ConvertFrom-Json
+            # If install folder requires admin rights (e.g. C:\\Program Files), self-elevate cleanly once
+            $probeDir = Join-Path $installRoot 'app'
+            if (-not (Test-DirWritable $probeDir)) {
+                if (-not $Elevated) {
+                    Write-Log "Install folder not writable; requesting UAC elevation..."
+                    try {
+                        Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',$PSCommandPath,'-Elevated') -Wait
+                        exit 0
+                    } catch {
+                        Write-Log "UAC elevation denied or failed: $($_.Exception.Message)"
+                        Write-Result "failed" "Administrator permission required to update files in $installRoot"
+                        if ($exePath -and (Test-Path -LiteralPath $exePath)) { Start-Process -FilePath $exePath }
+                        Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+                        exit 1
+                    }
+                } else {
+                    Write-Log "Still not writable even when elevated: $probeDir"
+                    Write-Result "failed" "Cannot write update files to $probeDir"
+                    if ($exePath -and (Test-Path -LiteralPath $exePath)) { Start-Process -FilePath $exePath }
+                    Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+                    exit 1
+                }
+            }
+
+            $meta = Get-Content -LiteralPath $metaFile -Raw -Encoding UTF8 | ConvertFrom-Json
             New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
             $replaced = @()
 
@@ -824,22 +969,19 @@ public final class DifferentialUpdateService {
                     }
                 }
 
-                # 2. Backup existing files & replace atomically
+                # 2. Backup existing files & replace atomically with lock retry
                 foreach ($f in $meta.files) {
                     $rel = $f.path -replace '/', '\\'
                     $src = Join-Path $stageDir $rel
                     $dst = Join-Path $installRoot $rel
                     $bkp = Join-Path $backupDir $rel
-                    $dstParent = Split-Path -Parent $dst
-                    if (-not (Test-Path -LiteralPath $dstParent)) {
-                        New-Item -ItemType Directory -Force -Path $dstParent | Out-Null
-                    }
                     if (Test-Path -LiteralPath $dst) {
                         $bkpParent = Split-Path -Parent $bkp
                         New-Item -ItemType Directory -Force -Path $bkpParent | Out-Null
                         Copy-Item -LiteralPath $dst -Destination $bkp -Force
                     }
-                    Copy-Item -LiteralPath $src -Destination $dst -Force
+                    Write-Log "Replacing $rel -> $dst"
+                    Copy-WithRetry $src $dst 12
                     $replaced += $f
                     $postHash = (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash.ToLower()
                     if ($postHash -ne $f.sha256.ToLower()) {
@@ -847,11 +989,16 @@ public final class DifferentialUpdateService {
                     }
                 }
 
-                # 3. Clean staging & backup on verified success
+                # 3. Clean staging, backup & stale hash cache on verified success
+                Remove-Item -LiteralPath $hashCacheFile -Force -ErrorAction SilentlyContinue
                 Remove-Item -LiteralPath $stageDir -Recurse -Force -ErrorAction SilentlyContinue
                 Remove-Item -LiteralPath $backupDir -Recurse -Force -ErrorAction SilentlyContinue
+                Write-Result "ok" "Update applied successfully"
+                Write-Log "Update completed and verified successfully!"
             } catch {
-                # Automatic rollback: restore every replaced file from backup
+                $errMsg = $_.Exception.Message
+                Write-Log "UPDATE FAILED: $errMsg — rolling back..."
+                Write-Result "failed" $errMsg
                 foreach ($f in $replaced) {
                     $rel = $f.path -replace '/', '\\'
                     $dst = Join-Path $installRoot $rel
@@ -863,12 +1010,17 @@ public final class DifferentialUpdateService {
                     }
                 }
             } finally {
+                if (-not $exePath -or -not (Test-Path -LiteralPath $exePath)) {
+                    $fallbackExe = Join-Path $installRoot 'KOMA Launcher.exe'
+                    if (Test-Path -LiteralPath $fallbackExe) { $exePath = $fallbackExe }
+                }
                 if ($exePath -and (Test-Path -LiteralPath $exePath)) {
-                    Start-Process -FilePath $exePath
+                    Write-Log "Relaunching $exePath"
+                    Start-Process -FilePath $exePath -WorkingDirectory $installRoot
                 }
                 Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
             }
-            """.formatted(pid, sStage, sBackup, sTarget, sMeta, sExe);
+            """.formatted(pid, sStage, sBackup, sTarget, sMeta, sExe, sMarker, sLog, sHashCache);
     }
 
     /**

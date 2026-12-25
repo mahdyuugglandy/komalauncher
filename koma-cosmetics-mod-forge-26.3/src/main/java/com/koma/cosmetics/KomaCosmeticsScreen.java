@@ -160,7 +160,7 @@ public class KomaCosmeticsScreen extends Screen {
                 dirty = false;
                 cache.saveAndSyncLocalProfileAsync(profile);
             }
-            if (this.minecraft != null) this.minecraft.setScreen(parent);
+            if (this.minecraft != null) this.minecraft.gui.setScreen(parent);
         }).bounds(width / 2 - 6, height - 28, 96, 20).build());
     }
 
