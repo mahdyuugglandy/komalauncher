@@ -16,6 +16,7 @@ public class CosmeticProfile {
     public String komaUsername = "";
     public String playerUuid = "";
     public String username = "";
+    public String selectedSkinId = "";
     public String skinModel = "Classic";
     public String capeId = "";
     public String capeColor = "#1E1033";

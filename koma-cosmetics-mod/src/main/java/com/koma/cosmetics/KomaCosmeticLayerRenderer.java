@@ -50,7 +50,11 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         CosmeticProfile profile = client.getProfile(player);
         if (profile == null) return;
 
+        float savedBrightX = OpenGlHelper.lastBrightnessX;
+        float savedBrightY = OpenGlHelper.lastBrightnessY;
+
         GlStateManager.pushMatrix();
+        GlStateManager.disableLighting();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
         GlStateManager.enableAlpha();
@@ -63,13 +67,19 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         String capePrimary = profile.capeColor;
         String capeAccent = "#C084FC";
         String capeModelUrl = null;
-        if (profile.equipped != null && profile.equipped.get("capes") != null) {
-            CosmeticProfile.EquippedSlot capeSlot = profile.equipped.get("capes");
-            if (capeSlot.resolveId().length() > 0) {
-                if (capeId == null || capeId.length() == 0) capeId = capeSlot.resolveId();
-                if (capeSlot.primaryColor != null && capeSlot.primaryColor.length() > 0) capePrimary = capeSlot.primaryColor;
-                if (capeSlot.accentColor != null && capeSlot.accentColor.length() > 0) capeAccent = capeSlot.accentColor;
-                if (capeSlot.modelUrl != null && capeSlot.modelUrl.length() > 0) capeModelUrl = capeSlot.modelUrl;
+        if (profile.equipped != null) {
+            for (java.util.Map.Entry<String, CosmeticProfile.EquippedSlot> entry : profile.equipped.entrySet()) {
+                CosmeticProfile.EquippedSlot eq = entry.getValue();
+                if (eq == null) continue;
+                String normKey = CosmeticSyncClient.normalizeSlot(entry.getKey());
+                String normCat = CosmeticSyncClient.normalizeSlot(eq.category);
+                if (!"capes".equals(normKey) && !"capes".equals(normCat)) continue;
+                if (eq.resolveId().length() > 0) {
+                    if (capeId == null || capeId.length() == 0) capeId = eq.resolveId();
+                    if (eq.primaryColor != null && eq.primaryColor.length() > 0) capePrimary = eq.primaryColor;
+                    if (eq.accentColor != null && eq.accentColor.length() > 0) capeAccent = eq.accentColor;
+                    if (eq.modelUrl != null && eq.modelUrl.length() > 0) capeModelUrl = eq.modelUrl;
+                }
             }
         }
         boolean hasCape = capeId != null && capeId.length() > 0;
@@ -84,19 +94,25 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
             }
         }
 
-        // 2. Render equipped custom mcjson 3D models & fallback accessories
+        // 2. Render equipped custom mcjson 3D models & refined fallback accessories
         if (profile.equipped != null) {
-            for (CosmeticProfile.EquippedSlot slot : profile.equipped.values()) {
+            for (java.util.Map.Entry<String, CosmeticProfile.EquippedSlot> entry : profile.equipped.entrySet()) {
+                CosmeticProfile.EquippedSlot slot = entry.getValue();
                 if (slot == null) continue;
                 String id = slot.resolveId();
-                if (id.length() == 0 || "capes".equalsIgnoreCase(slot.category)) continue;
-                renderAccessory(player, client, slot, id, ageInTicks, hasCape);
+                String normCat = CosmeticSyncClient.normalizeSlot(slot.category != null && slot.category.length() > 0 ? slot.category : entry.getKey());
+                if (id.length() == 0 || "capes".equals(normCat) || "capes".equals(CosmeticSyncClient.normalizeSlot(entry.getKey()))) continue;
+                renderAccessory(player, client, slot, normCat, id, ageInTicks, hasCape);
             }
         }
 
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, savedBrightX, savedBrightY);
+        GlStateManager.depthMask(true);
         GlStateManager.enableTexture2D();
         GlStateManager.enableCull();
         GlStateManager.disableBlend();
+        GlStateManager.alphaFunc(GL11.GL_GREATER, 0.1f);
+        GlStateManager.enableLighting();
         GlStateManager.color(1f, 1f, 1f, 1f);
         GlStateManager.popMatrix();
     }
@@ -166,6 +182,7 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
             AbstractClientPlayer player,
             CosmeticSyncClient client,
             CosmeticProfile.EquippedSlot slot,
+            String normCat,
             String itemId,
             float ageInTicks,
             boolean hasCape
@@ -175,7 +192,12 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
             GlStateManager.translate(0f, 0.2f, 0f);
         }
 
-        String att = (slot.attachment != null && slot.attachment.length() > 0) ? slot.attachment : defaultAttachmentForSlot(slot.category);
+        CosmeticSyncClient.CatalogItem meta = client.getCatalogItem(itemId);
+        String att = (slot.attachment != null && slot.attachment.trim().length() > 0)
+                ? slot.attachment.trim()
+                : ((meta != null && meta.attachment != null && meta.attachment.trim().length() > 0)
+                    ? meta.attachment.trim()
+                    : CosmeticSyncClient.defaultAttachmentForSlot(normCat));
         if ("head".equals(att) || "face".equals(att)) {
             playerRenderer.getMainModel().bipedHead.postRender(0.0625f);
             if ("head".equals(att)) {
@@ -205,7 +227,6 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         float s = Math.max(0.25f, Math.min(2.5f, t.scale <= 0f ? 1f : t.scale));
         GlStateManager.scale(s, s, s);
 
-        CosmeticSyncClient.CatalogItem meta = client.getCatalogItem(itemId);
         float[] p = parseHex(firstNonEmpty(slot.primaryColor, meta != null ? meta.primaryColor : null), new float[]{0.486f, 0.227f, 0.929f});
         float[] sec = parseHex(firstNonEmpty(slot.secondaryColor, meta != null ? meta.secondaryColor : null), new float[]{0.118f, 0.106f, 0.18f});
         float[] acc = parseHex(firstNonEmpty(slot.accentColor, meta != null ? meta.accentColor : null), new float[]{0.659f, 0.333f, 0.969f});
@@ -213,12 +234,12 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
         String resolvedModelUrl = firstNonEmpty(slot.modelUrl, meta != null ? meta.modelUrl : null);
         boolean isAnimated = slot.animated || (meta != null && meta.animated);
 
-        JsonObject model = client.getOrLoadMcJsonModel(itemId, resolvedModelUrl);
+        JsonObject model = client.getOrLoadMcJsonModel(itemId, normCat, resolvedModelUrl);
         if (model != null && model.has("elements") && model.get("elements").isJsonArray()) {
             renderMcJsonModel(player, client, model, slot, itemId, resolvedModelUrl, att, isAnimated, ageInTicks, p, sec, acc);
         } else {
             GlStateManager.disableTexture2D();
-            renderProceduralFallback(slot, itemId, att, isAnimated, ageInTicks, p, sec, acc);
+            renderProceduralFallback(slot, normCat, itemId, att, isAnimated, ageInTicks, p, sec, acc);
             GlStateManager.enableTexture2D();
         }
 
@@ -572,6 +593,7 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
 
     private void renderProceduralFallback(
             CosmeticProfile.EquippedSlot slot,
+            String normCat,
             String itemId,
             String att,
             boolean animated,
@@ -580,51 +602,53 @@ public class KomaCosmeticLayerRenderer implements LayerRenderer<AbstractClientPl
             float[] sec,
             float[] acc
     ) {
-        float bob = animated ? (float) Math.sin(ageInTicks * 0.12f) * 0.03f : 0f;
-        String key = ((slot.geometryKey != null ? slot.geometryKey : "") + " " + itemId).toLowerCase();
-        String cat = slot.category != null ? slot.category.toLowerCase() : "";
+        float bob = animated ? (float) Math.sin(ageInTicks * 0.12f) * 0.025f : 0f;
+        String key = ((slot.geometryKey != null ? slot.geometryKey : "") + " " + (slot.name != null ? slot.name : "") + " " + itemId).toLowerCase();
 
-        if ("glasses".equals(cat) || "face".equals(att)) {
-            drawBox(-0.13f, 0f, -0.01f, 0.20f, 0.025f, 0.03f, sec[0], sec[1], sec[2], 1f);
-            drawBox(0.13f, 0f, -0.01f, 0.20f, 0.025f, 0.03f, sec[0], sec[1], sec[2], 1f);
-            drawBox(0f, -0.005f, -0.01f, 0.08f, 0.02f, 0.025f, sec[0], sec[1], sec[2], 1f);
-            drawBox(-0.13f, 0.035f, -0.008f, 0.18f, 0.075f, 0.016f, acc[0], acc[1], acc[2], 0.62f);
-            drawBox(0.13f, 0.035f, -0.008f, 0.18f, 0.075f, 0.016f, acc[0], acc[1], acc[2], 0.62f);
-        } else if ("hats".equals(cat)) {
+        if ("glasses".equals(normCat) || "face".equals(att)) {
+            drawBox(-0.13f, -0.01f, -0.012f, 0.19f, 0.022f, 0.026f, sec[0], sec[1], sec[2], 1f);
+            drawBox(0.13f, -0.01f, -0.012f, 0.19f, 0.022f, 0.026f, sec[0], sec[1], sec[2], 1f);
+            drawBox(0f, -0.012f, -0.012f, 0.07f, 0.018f, 0.022f, sec[0], sec[1], sec[2], 1f);
+            drawBox(-0.13f, 0.032f, -0.008f, 0.17f, 0.068f, 0.014f, acc[0], acc[1], acc[2], 0.65f);
+            drawBox(0.13f, 0.032f, -0.008f, 0.17f, 0.068f, 0.014f, acc[0], acc[1], acc[2], 0.65f);
+        } else if ("hats".equals(normCat) || "head".equals(att)) {
             if (key.contains("halo")) {
-                GlStateManager.translate(0f, -0.14f + bob, 0f);
-                drawBox(0f, 0f, -0.20f, 0.40f, 0.05f, 0.05f, p[0], p[1], p[2], 1f);
-                drawBox(0f, 0f, 0.20f, 0.40f, 0.05f, 0.05f, p[0], p[1], p[2], 1f);
-                drawBox(-0.20f, 0f, 0f, 0.05f, 0.05f, 0.40f, p[0], p[1], p[2], 1f);
-                drawBox(0.20f, 0f, 0f, 0.05f, 0.05f, 0.40f, p[0], p[1], p[2], 1f);
+                GlStateManager.translate(0f, -0.15f + bob, 0f);
+                drawBox(0f, 0f, -0.19f, 0.34f, 0.036f, 0.036f, p[0], p[1], p[2], 1f);
+                drawBox(0f, 0f, 0.19f, 0.34f, 0.036f, 0.036f, p[0], p[1], p[2], 1f);
+                drawBox(-0.19f, 0f, 0f, 0.036f, 0.036f, 0.34f, p[0], p[1], p[2], 1f);
+                drawBox(0.19f, 0f, 0f, 0.036f, 0.036f, 0.34f, p[0], p[1], p[2], 1f);
             } else if (key.contains("crown")) {
-                drawBox(0f, -0.02f, 0f, 0.54f, 0.09f, 0.54f, p[0], p[1], p[2], 1f);
-                drawBox(-0.20f, -0.11f, -0.20f, 0.09f, 0.11f, 0.09f, p[0], p[1], p[2], 1f);
-                drawBox(0.20f, -0.11f, -0.20f, 0.09f, 0.11f, 0.09f, p[0], p[1], p[2], 1f);
-                drawBox(0f, -0.13f, -0.22f, 0.11f, 0.13f, 0.08f, acc[0], acc[1], acc[2], 1f);
+                drawBox(0f, -0.02f, 0f, 0.50f, 0.065f, 0.50f, p[0], p[1], p[2], 1f);
+                drawBox(0f, 0.012f, 0f, 0.52f, 0.02f, 0.52f, sec[0], sec[1], sec[2], 1f);
+                drawBox(-0.19f, -0.085f, -0.19f, 0.07f, 0.085f, 0.07f, p[0], p[1], p[2], 1f);
+                drawBox(0.19f, -0.085f, -0.19f, 0.07f, 0.085f, 0.07f, p[0], p[1], p[2], 1f);
+                drawBox(-0.19f, -0.085f, 0.19f, 0.07f, 0.085f, 0.07f, p[0], p[1], p[2], 1f);
+                drawBox(0.19f, -0.085f, 0.19f, 0.07f, 0.085f, 0.07f, p[0], p[1], p[2], 1f);
+                drawBox(0f, -0.10f, -0.21f, 0.085f, 0.10f, 0.065f, acc[0], acc[1], acc[2], 1f);
             } else {
-                drawBox(0f, -0.03f, 0f, 0.54f, 0.12f, 0.54f, p[0], p[1], p[2], 1f);
-                drawBox(0f, -0.12f, -0.24f, 0.12f, 0.12f, 0.07f, acc[0], acc[1], acc[2], 1f);
+                drawBox(0f, 0.005f, 0f, 0.53f, 0.032f, 0.53f, sec[0], sec[1], sec[2], 1f);
+                drawBox(0f, -0.045f, 0f, 0.46f, 0.085f, 0.46f, p[0], p[1], p[2], 1f);
+                drawBox(0f, -0.04f, -0.24f, 0.11f, 0.055f, 0.04f, acc[0], acc[1], acc[2], 1f);
             }
-        } else if ("wings".equals(cat) || "back".equals(att) || key.contains("wing")) {
-            float flap = (float) Math.sin(ageInTicks * 0.14f) * (animated ? 12f : 4f);
-            GlStateManager.pushMatrix();
-            GlStateManager.rotate(22f + flap, 0f, 1f, 0f);
-            GlStateManager.rotate(-18f, 0f, 0f, 1f);
-            drawBox(-0.32f, -0.05f, 0.04f, 0.56f, 0.18f, 0.04f, p[0], p[1], p[2], 1f);
-            drawBox(-0.44f, 0.08f, 0.04f, 0.36f, 0.12f, 0.03f, acc[0], acc[1], acc[2], 1f);
-            GlStateManager.popMatrix();
-            GlStateManager.pushMatrix();
-            GlStateManager.rotate(-22f - flap, 0f, 1f, 0f);
-            GlStateManager.rotate(18f, 0f, 0f, 1f);
-            drawBox(0.32f, -0.05f, 0.04f, 0.56f, 0.18f, 0.04f, p[0], p[1], p[2], 1f);
-            drawBox(0.44f, 0.08f, 0.04f, 0.36f, 0.12f, 0.03f, acc[0], acc[1], acc[2], 1f);
-            GlStateManager.popMatrix();
+        } else if ("back".equals(normCat) || "back".equals(att) || key.contains("wing")) {
+            float flap = (float) Math.sin(ageInTicks * 0.14f) * (animated ? 11f : 4f);
+            for (int side = -1; side <= 1; side += 2) {
+                GlStateManager.pushMatrix();
+                GlStateManager.rotate(side * (-24f - flap), 0f, 1f, 0f);
+                GlStateManager.rotate(side * 16f, 0f, 0f, 1f);
+                drawBox(side * 0.12f, -0.02f, 0.025f, 0.20f, 0.055f, 0.028f, sec[0], sec[1], sec[2], 1f);
+                drawBox(side * 0.28f, -0.06f, 0.028f, 0.28f, 0.085f, 0.024f, p[0], p[1], p[2], 1f);
+                drawBox(side * 0.42f, -0.09f, 0.030f, 0.18f, 0.060f, 0.020f, acc[0], acc[1], acc[2], 1f);
+                drawBox(side * 0.30f, 0.02f, 0.030f, 0.24f, 0.060f, 0.018f, p[0], p[1], p[2], 1f);
+                drawBox(side * 0.20f, 0.08f, 0.032f, 0.18f, 0.055f, 0.016f, acc[0], acc[1], acc[2], 1f);
+                GlStateManager.popMatrix();
+            }
         } else {
             GlStateManager.translate(0f, -0.06f + bob, 0f);
             GlStateManager.rotate(45f, 0f, 1f, 0f);
-            drawBox(0f, 0f, 0f, 0.16f, 0.22f, 0.16f, p[0], p[1], p[2], 1f);
-            drawBox(0f, 0.01f, 0f, 0.09f, 0.12f, 0.18f, acc[0], acc[1], acc[2], 1f);
+            drawBox(0f, 0f, 0f, 0.14f, 0.20f, 0.14f, p[0], p[1], p[2], 1f);
+            drawBox(0f, 0.01f, 0f, 0.08f, 0.11f, 0.16f, acc[0], acc[1], acc[2], 1f);
         }
     }
 
