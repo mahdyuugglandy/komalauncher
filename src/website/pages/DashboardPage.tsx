@@ -10,12 +10,19 @@ import {
   Check,
   Loader2,
   ShoppingBag,
+  Coins,
+  Wallet,
+  Gift,
+  RefreshCw,
 } from 'lucide-react';
 import { getFriendlyAppwriteError } from '../appwrite';
 import { updateAppwritePassword, updateAppwriteUsername } from '../appwriteService';
 import { RARITY_STYLE, storeApi } from '../storeApi';
+import { economyApi, formatCoins, TX_TYPE_LABELS } from '../economyApi';
 import { StoreCosmeticPreview } from '../components/StoreCosmeticPreview';
 import type {
+  CoinTransaction,
+  CoinWallet,
   InventoryItem,
   NewsArticle,
   WebUser,
@@ -25,10 +32,12 @@ import type {
 interface DashboardPageProps {
   user: WebUser;
   apiToken: string | null;
-  initialTab?: 'profile' | 'inventory';
+  coinBalance?: number | null;
+  initialTab?: 'profile' | 'inventory' | 'wallet';
   repo: string | null;
   news: NewsArticle[];
   onUserUpdated: (user: WebUser) => void;
+  onRefreshEconomy?: () => void;
   onLogout: () => void;
   onNavigate: (route: WebsiteRoute) => void;
 }
@@ -36,15 +45,17 @@ interface DashboardPageProps {
 export function DashboardPage({
   user,
   apiToken,
+  coinBalance = null,
   initialTab = 'profile',
   repo,
   news,
   onUserUpdated,
+  onRefreshEconomy,
   onLogout,
   onNavigate,
 }: DashboardPageProps) {
   const isAppwrite = user.provider === 'appwrite';
-  const [section, setSection] = useState<'profile' | 'inventory'>(initialTab);
+  const [section, setSection] = useState<'profile' | 'inventory' | 'wallet'>(initialTab);
   const [username, setUsername] = useState(user.username);
   const [profileMsg, setProfileMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -60,6 +71,11 @@ export function DashboardPage({
   const [equipBusyId, setEquipBusyId] = useState<string | null>(null);
   const [profileVersion, setProfileVersion] = useState<number>(1);
 
+  const [wallet, setWallet] = useState<CoinWallet | null>(null);
+  const [transactions, setTransactions] = useState<CoinTransaction[]>([]);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [walletError, setWalletError] = useState('');
+
   useEffect(() => {
     setSection(initialTab);
   }, [initialTab]);
@@ -74,9 +90,31 @@ export function DashboardPage({
     setInvLoading(false);
   }, [user, apiToken]);
 
+  const loadWallet = useCallback(async () => {
+    setWalletLoading(true);
+    setWalletError('');
+    const [meRes, txRes] = await Promise.all([
+      economyApi.getMe(user, apiToken),
+      economyApi.getTransactions(user, apiToken, 100),
+    ]);
+    if (meRes.ok && meRes.data?.wallet) {
+      setWallet(meRes.data.wallet);
+    } else if (!meRes.ok) {
+      setWalletError(meRes.error || 'خطا در دریافت اطلاعات کیف پول.');
+    }
+    if (txRes.ok && txRes.data?.items) {
+      setTransactions(txRes.data.items);
+    }
+    setWalletLoading(false);
+  }, [user, apiToken]);
+
   useEffect(() => {
     void loadInventory();
   }, [loadInventory]);
+
+  useEffect(() => {
+    void loadWallet();
+  }, [loadWallet]);
 
   const handleToggleEquip = async (item: InventoryItem) => {
     setEquipBusyId(item.productId);
@@ -200,6 +238,7 @@ export function DashboardPage({
       <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#111119] border border-white/[0.08] w-fit">
         {[
           { id: 'profile' as const, label: 'حساب KOMA', icon: Shield },
+          { id: 'wallet' as const, label: `کیف پول (${formatCoins(wallet?.balance ?? coinBalance ?? 0)})`, icon: Wallet },
           { id: 'inventory' as const, label: `انبار من (${inventory.length})`, icon: Package },
         ].map((t) => {
           const Icon = t.icon;
@@ -250,11 +289,29 @@ export function DashboardPage({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/[0.07]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-white/[0.07]">
             <div className="rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1">
               <div className="text-[11px] text-slate-500">KOMA User ID</div>
               <div className="text-xs font-mono text-purple-200 truncate" dir="ltr" title={user.id}>
                 {user.id}
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#09090D]/80 border border-amber-500/25 p-3.5 space-y-1">
+              <div className="text-[11px] text-slate-400 flex items-center gap-1">
+                <Coins className="w-3.5 h-3.5 text-amber-300" />
+                موجودی KOMA Coin
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-amber-300 font-mono tabular-nums" dir="ltr">
+                  {wallet ? formatCoins(wallet.balance) : coinBalance !== null ? formatCoins(coinBalance) : '—'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSection('wallet')}
+                  className="text-[10px] text-purple-300 hover:text-purple-200 cursor-pointer"
+                >
+                  جزئیات
+                </button>
               </div>
             </div>
             <div className="rounded-xl bg-[#09090D]/80 border border-white/[0.06] p-3.5 space-y-1">
@@ -269,6 +326,131 @@ export function DashboardPage({
                 v{profileVersion}
               </div>
             </div>
+          </div>
+        </section>
+      )}
+
+      {/* WALLET & TRANSACTION HISTORY */}
+      {section === 'wallet' && (
+        <section className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                <Coins className="w-5 h-5 text-amber-300" />
+                کیف پول و تراکنش‌های KOMA Coin
+              </h2>
+              <p className="text-xs text-slate-400">
+                تمام موجودی‌ها و تراکنش‌ها به‌صورت سرورمحور در دیتابیس حساب KOMA ذخیره و اعتبارسنجی می‌شوند.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void loadWallet();
+                  onRefreshEconomy?.();
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${walletLoading ? 'animate-spin' : ''}`} />
+                بروزرسانی
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate({ page: 'referral' })}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer"
+              >
+                <Gift className="w-3.5 h-3.5" />
+                کسب سکه با دعوت دوستان
+              </button>
+            </div>
+          </div>
+
+          {walletError && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+              {walletError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="rounded-2xl border border-amber-500/30 bg-[linear-gradient(135deg,#1D140A_0%,#100E18_65%)] p-5 space-y-1.5">
+              <div className="text-xs text-slate-400">موجودی قابل خرج</div>
+              <div className="text-3xl font-extrabold text-amber-300 font-mono tabular-nums" dir="ltr">
+                {wallet ? formatCoins(wallet.balance) : coinBalance !== null ? formatCoins(coinBalance) : '—'}
+              </div>
+              <div className="text-[11px] text-amber-200/70">KOMA Coin</div>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/20 bg-[#111119] p-5 space-y-1.5">
+              <div className="text-xs text-slate-400">مجموع سکه‌های دریافت‌شده</div>
+              <div className="text-2xl font-extrabold text-emerald-300 font-mono tabular-nums" dir="ltr">
+                +{wallet ? formatCoins(wallet.totalEarned) : '0'}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-rose-500/20 bg-[#111119] p-5 space-y-1.5">
+              <div className="text-xs text-slate-400">مجموع سکه‌های خرج‌شده</div>
+              <div className="text-2xl font-extrabold text-rose-300 font-mono tabular-nums" dir="ltr">
+                -{wallet ? formatCoins(wallet.totalSpent) : '0'}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111119] overflow-hidden">
+            <div className="px-5 py-4 border-b border-white/[0.07] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white">تاریخچه کامل تراکنش‌ها ({transactions.length})</h3>
+            </div>
+            {walletLoading && transactions.length === 0 ? (
+              <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                در حال بارگذاری تراکنش‌ها...
+              </div>
+            ) : transactions.length === 0 ? (
+              <div className="py-12 px-5 text-center text-xs text-slate-400 space-y-2">
+                <p className="font-semibold text-slate-200">هنوز تراکنشی ثبت نشده است</p>
+                <p>با دعوت دوستانتان از بخش KOMA Referral اولین سکه‌های خود را دریافت کنید.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead className="bg-[#0B0A11] text-slate-400 border-b border-white/[0.06]">
+                    <tr>
+                      <th className="py-3 px-4 font-semibold">تاریخ</th>
+                      <th className="py-3 px-4 font-semibold">نوع تراکنش</th>
+                      <th className="py-3 px-4 font-semibold">مقدار</th>
+                      <th className="py-3 px-4 font-semibold">موجودی بعد</th>
+                      <th className="py-3 px-4 font-semibold">توضیحات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {transactions.map((tx) => {
+                      const isPositive = tx.amount > 0;
+                      return (
+                        <tr key={tx.id} className="hover:bg-white/[0.02]">
+                          <td className="py-3 px-4 font-mono text-slate-400 whitespace-nowrap tabular-nums" dir="ltr">
+                            {tx.createdAt.slice(0, 16).replace('T', ' ')}
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-slate-200 whitespace-nowrap">
+                            {TX_TYPE_LABELS[tx.type] || tx.type}
+                          </td>
+                          <td
+                            className={`py-3 px-4 font-mono font-bold whitespace-nowrap tabular-nums ${
+                              isPositive ? 'text-emerald-300' : 'text-rose-300'
+                            }`}
+                            dir="ltr"
+                          >
+                            {isPositive ? '+' : ''}
+                            {tx.amount.toLocaleString('en-US')}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-amber-200 whitespace-nowrap tabular-nums" dir="ltr">
+                            {formatCoins(tx.balanceAfter)}
+                          </td>
+                          <td className="py-3 px-4 text-slate-300">{tx.reason}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </section>
       )}

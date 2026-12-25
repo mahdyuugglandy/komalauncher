@@ -38,9 +38,10 @@ export interface StoreProductRecord {
   accentColor: string;
   animated: boolean;
   compatibility: string[];
-  price: number; // Always 0 in free release; kept ready for future paid marketplace
+  price: number; // Legacy USD price (kept 0)
   priceCents: number;
-  currency: 'USD';
+  priceCoins?: number; // KOMA Coin price (0 = free)
+  currency: 'USD' | 'KOMA_COIN';
   isFree: boolean;
   enabled: boolean;
   featured: boolean;
@@ -71,6 +72,7 @@ export interface CosmeticOwnershipRecord {
   productId: string;
   claimedAt: string;
   pricePaid: number;
+  currency?: 'USD' | 'KOMA_COIN';
   status: 'OWNED';
   equipped: boolean;
   equippedSlot?: string;
@@ -84,8 +86,92 @@ export interface ClaimHistoryRecord {
   productId: string;
   productName: string;
   pricePaid: number;
-  currency: 'USD';
+  currency: 'USD' | 'KOMA_COIN';
   claimedAt: string;
+}
+
+export type CoinTransactionType =
+  | 'REFERRAL_INVITER_REWARD'
+  | 'REFERRAL_INVITEE_REWARD'
+  | 'PURCHASE'
+  | 'PURCHASE_REFUND'
+  | 'ADMIN_CREDIT'
+  | 'ADMIN_DEBIT';
+
+export type ReferralStatus = 'PENDING' | 'COMPLETED' | 'REJECTED' | 'FLAGGED';
+
+export interface CoinWalletRecord {
+  userId: string;
+  username: string;
+  email: string;
+  balance: number;
+  totalEarned: number;
+  totalSpent: number;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReferralCodeRecord {
+  code: string;
+  userId: string;
+  username: string;
+  email: string;
+  createdAt: string;
+  active: boolean;
+}
+
+export interface ReferralRecord {
+  id: string;
+  code: string;
+  inviterUserId: string;
+  inviterUsername: string;
+  inviteeUserId: string;
+  inviteeUsername: string;
+  inviteeEmail: string;
+  status: ReferralStatus;
+  flagReason?: string;
+  inviterReward: number;
+  inviteeReward: number;
+  rewardedAt?: string | null;
+  ipHash?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReferralRewardRecord {
+  id: string;
+  referralId: string;
+  userId: string;
+  role: 'INVITER' | 'INVITEE';
+  amount: number;
+  transactionId: string;
+  createdAt: string;
+}
+
+export interface CoinTransactionRecord {
+  id: string;
+  userId: string;
+  username?: string;
+  type: CoinTransactionType;
+  amount: number; // positive = credit, negative = debit
+  balanceAfter: number;
+  reason: string;
+  referenceId?: string;
+  actorUserId?: string;
+  idempotencyKey?: string;
+  createdAt: string;
+}
+
+export interface EconomySettingsRecord {
+  id: 'default';
+  referralEnabled: boolean;
+  inviterReward: number;
+  inviteeReward: number;
+  maxReferralsPerIpPerDay: number;
+  requireManualReviewOnFlag: boolean;
+  updatedAt: string;
+  updatedBy?: string;
 }
 
 export const STORE_CATEGORIES: StoreCategory[] = [

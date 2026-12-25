@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   Loader2,
   Package,
+  Coins,
 } from 'lucide-react';
 import type {
   StoreCategory,
@@ -19,13 +20,16 @@ import type {
   WebsiteRoute,
 } from '../types';
 import { RARITY_STYLE, storeApi } from '../storeApi';
+import { emitEconomyUpdated, formatCoins } from '../economyApi';
 import { StoreCosmeticPreview } from '../components/StoreCosmeticPreview';
 import { ProductDetailModal } from '../components/ProductDetailModal';
 
 interface StorePageProps {
   user: WebUser | null;
   apiToken: string | null;
+  coinBalance?: number | null;
   initialProductId?: string | null;
+  onRefreshEconomy?: () => void;
   onNavigate: (route: WebsiteRoute) => void;
   onRequireLogin: (productId: string) => void;
 }
@@ -41,7 +45,9 @@ const SORT_OPTIONS: Array<{ id: string; label: string }> = [
 export function StorePage({
   user,
   apiToken,
+  coinBalance = null,
   initialProductId,
+  onRefreshEconomy,
   onNavigate,
   onRequireLogin,
 }: StorePageProps) {
@@ -144,12 +150,26 @@ export function StorePage({
       onRequireLogin(product.id);
       return;
     }
+    const priceCoins = Math.max(0, Math.floor(Number(product.priceCoins) || 0));
+    if (priceCoins > 0 && typeof coinBalance === 'number' && coinBalance < priceCoins) {
+      showToast('err', `موجودی کافی نیست! برای این آیتم به ${formatCoins(priceCoins)} KOMA Coin نیاز دارید.`);
+      return;
+    }
     setClaimingId(product.id);
     try {
       const res = await storeApi.claimProduct(product.id, user, apiToken);
       if (res.ok && res.data?.product) {
         handleProductUpdated(res.data.product);
-        showToast('ok', `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`);
+        if (priceCoins > 0) {
+          onRefreshEconomy?.();
+          emitEconomyUpdated();
+        }
+        showToast(
+          'ok',
+          priceCoins > 0
+            ? `${product.name} با ${formatCoins(priceCoins)} KOMA Coin خریداری و به انبار اضافه شد!`
+            : `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`
+        );
       } else if (res.code === 'ALREADY_OWNED') {
         handleProductUpdated({ ...product, owned: true });
       } else {
@@ -220,13 +240,13 @@ export function StorePage({
             <div className="lg:col-span-7 space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-400/35 text-[11px] font-semibold text-purple-200">
                 <Sparkles className="w-3.5 h-3.5 text-fuchsia-300" />
-                نسخه افتتاحیه KOMA Store · تمام آیتم‌ها $0 و رایگان
+                KOMA Store · آیتم‌های رایگان و قابل خرید با KOMA Coin
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight">
                 فروشگاه لوازم تزئینی <span className="koma-brand-wordmark text-purple-400">KOMA</span>
               </h1>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
-                بال‌ها، شنل‌های متحرک، عینک‌های سه‌بعدی، کلاه‌ها و همراهان سه‌بعدی را به‌صورت کاملاً رایگان دریافت کنید و به‌محض ورود به KOMA Launcher در بخش Clothes ببینید و تجهیز کنید.
+                بال‌ها، شنل‌های متحرک، عینک‌های سه‌بعدی، کلاه‌ها و همراهان سه‌بعدی را به‌صورت رایگان یا با <strong>KOMA Coin</strong> (قابل دریافت از سیستم دعوت دوستان) تهیه کنید و به‌محض ورود به KOMA Launcher در بخش Clothes تجهیز کنید.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -244,6 +264,18 @@ export function StorePage({
                     <ShieldCheck className="w-4 h-4 text-emerald-400" />
                     <span>حساب KOMA فعال: {user.username}</span>
                   </div>
+                )}
+
+                {user && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate({ page: 'dashboard', tab: 'wallet' })}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-xs sm:text-sm font-bold text-amber-300 cursor-pointer font-mono tabular-nums"
+                    dir="ltr"
+                  >
+                    <Coins className="w-4 h-4" />
+                    <span>{coinBalance !== null ? `${formatCoins(coinBalance)} COIN` : 'WALLET'}</span>
+                  </button>
                 )}
 
                 {user && (
@@ -274,9 +306,19 @@ export function StorePage({
                         {featuredProduct.name}
                       </div>
                     </div>
-                    <span className="px-3 py-1 rounded-lg bg-purple-600/25 border border-purple-400/40 text-xs font-bold text-purple-200 font-mono shrink-0">
-                      $0 FREE
-                    </span>
+                    {(featuredProduct.priceCoins || 0) > 0 ? (
+                      <span
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs font-bold text-amber-300 font-mono shrink-0"
+                        dir="ltr"
+                      >
+                        <Coins className="w-3.5 h-3.5" />
+                        {formatCoins(featuredProduct.priceCoins || 0)}
+                      </span>
+                    ) : (
+                      <span className="px-3 py-1 rounded-lg bg-purple-600/25 border border-purple-400/40 text-xs font-bold text-purple-200 font-mono shrink-0">
+                        $0 FREE
+                      </span>
+                    )}
                   </div>
                 </button>
               </div>
@@ -442,14 +484,22 @@ export function StorePage({
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-extrabold text-white font-mono" dir="ltr">
-                            $0
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                            FREE
-                          </span>
-                        </div>
+                        {(product.priceCoins || 0) > 0 ? (
+                          <div className="flex items-center gap-1 text-amber-300 font-mono font-extrabold text-xs" dir="ltr">
+                            <Coins className="w-3.5 h-3.5 shrink-0" />
+                            <span>{formatCoins(product.priceCoins || 0)}</span>
+                            <span className="text-[10px] font-semibold text-amber-200/80">COIN</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-extrabold text-white font-mono" dir="ltr">
+                              $0
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                              FREE
+                            </span>
+                          </div>
+                        )}
 
                         <button
                           type="button"
@@ -458,7 +508,9 @@ export function StorePage({
                           className={`px-3.5 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap cursor-pointer transition-all inline-flex items-center gap-1.5 ${
                             isOwned
                               ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/25'
-                              : 'bg-purple-600 hover:bg-purple-500 text-white shadow-md shadow-purple-900/40'
+                              : (product.priceCoins || 0) > 0
+                                ? 'bg-amber-500/20 border border-amber-500/45 text-amber-200 hover:bg-amber-500/30'
+                                : 'bg-purple-600 hover:bg-purple-500 text-white shadow-md shadow-purple-900/40'
                           }`}
                         >
                           {isClaiming ? (
@@ -468,6 +520,8 @@ export function StorePage({
                               <Check className="w-3.5 h-3.5" />
                               OWNED
                             </>
+                          ) : (product.priceCoins || 0) > 0 ? (
+                            'خرید با سکه'
                           ) : (
                             'GET NOW'
                           )}
@@ -501,8 +555,10 @@ export function StorePage({
           categoryLabel={categoryMap[activeProduct.category]?.faName || activeProduct.category}
           user={user}
           apiToken={apiToken}
+          coinBalance={coinBalance}
           onClose={() => setActiveProduct(null)}
           onClaimed={handleProductUpdated}
+          onRefreshEconomy={onRefreshEconomy}
           onNavigate={onNavigate}
           onRequireLogin={(id) => {
             setActiveProduct(null);

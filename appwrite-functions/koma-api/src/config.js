@@ -8,6 +8,12 @@ export const TABLES = {
   PROFILES: 'cosmetics_profiles',
   GAME_TICKETS: 'game_tickets',
   GAME_SESSIONS: 'game_sessions',
+  COIN_WALLETS: 'coin_wallets',
+  REFERRAL_CODES: 'referral_codes',
+  REFERRALS: 'referrals',
+  REFERRAL_REWARDS: 'referral_rewards',
+  COIN_TRANSACTIONS: 'coin_transactions',
+  ECONOMY_SETTINGS: 'economy_settings',
 };
 
 export const ADMIN_TEAM_ID = 'admins';

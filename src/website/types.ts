@@ -95,7 +95,8 @@ export interface StoreProduct {
   compatibility: string[];
   price: number;
   priceCents: number;
-  currency: 'USD';
+  priceCoins?: number;
+  currency: 'USD' | 'KOMA_COIN';
   isFree: boolean;
   enabled: boolean;
   featured: boolean;
@@ -157,12 +158,126 @@ export interface AdminStoreStats {
   uniqueOwners: number;
 }
 
+export type CoinTransactionType =
+  | 'REFERRAL_INVITER_REWARD'
+  | 'REFERRAL_INVITEE_REWARD'
+  | 'PURCHASE'
+  | 'PURCHASE_REFUND'
+  | 'ADMIN_CREDIT'
+  | 'ADMIN_DEBIT';
+
+export type ReferralStatus = 'PENDING' | 'COMPLETED' | 'REJECTED' | 'FLAGGED';
+
+export interface CoinWallet {
+  userId: string;
+  username: string;
+  email: string;
+  balance: number;
+  totalEarned: number;
+  totalSpent: number;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CoinTransaction {
+  id: string;
+  userId: string;
+  username?: string;
+  type: CoinTransactionType;
+  amount: number;
+  balanceAfter: number;
+  reason: string;
+  referenceId?: string;
+  actorUserId?: string;
+  createdAt: string;
+}
+
+export interface EconomySettings {
+  referralEnabled: boolean;
+  inviterReward: number;
+  inviteeReward: number;
+  maxReferralsPerIpPerDay: number;
+  requireManualReviewOnFlag: boolean;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface EconomyMeResponse {
+  wallet: CoinWallet;
+  recentTransactions: CoinTransaction[];
+  settings: Pick<EconomySettings, 'referralEnabled' | 'inviterReward' | 'inviteeReward'>;
+}
+
+export interface ReferralEntry {
+  id: string;
+  code: string;
+  inviterUserId: string;
+  inviterUsername: string;
+  inviteeUserId: string;
+  inviteeUsername: string;
+  inviteeEmail?: string;
+  status: ReferralStatus;
+  flagReason?: string;
+  inviterReward: number;
+  inviteeReward: number;
+  rewardedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReferralMeResponse {
+  code: string;
+  link: string;
+  stats: {
+    total: number;
+    pending: number;
+    completed: number;
+    flagged: number;
+    rejected: number;
+    totalRewardsEarned: number;
+  };
+  invitedBy: {
+    inviterUsername: string;
+    status: ReferralStatus;
+    rewardAmount: number;
+    createdAt: string;
+  } | null;
+  referrals: ReferralEntry[];
+  settings: Pick<EconomySettings, 'referralEnabled' | 'inviterReward' | 'inviteeReward'>;
+}
+
+export interface AdminEconomyOverview {
+  totals: {
+    totalCoinsDistributed: number;
+    totalCoinsSpent: number;
+    circulatingSupply: number;
+    totalWallets: number;
+    totalReferrals: number;
+    completedReferrals: number;
+    pendingReferrals: number;
+    flaggedReferrals: number;
+    rejectedReferrals: number;
+    suspiciousCount: number;
+  };
+  settings: EconomySettings;
+  wallets: CoinWallet[];
+  suspiciousFlags: Array<{
+    id: string;
+    type: 'REFERRAL_FLAGGED' | 'LARGE_ADJUSTMENT' | 'HIGH_VOLUME_USER';
+    subject: string;
+    detail: string;
+    createdAt: string;
+  }>;
+}
+
 export type WebsiteRoute =
   | { page: 'home' }
   | { page: 'store'; productId?: string }
+  | { page: 'referral' }
   | { page: 'download' }
   | { page: 'news' }
   | { page: 'news-detail'; id: string }
-  | { page: 'auth'; mode?: 'login' | 'register' | 'forgot' }
-  | { page: 'dashboard'; tab?: 'profile' | 'inventory' }
+  | { page: 'auth'; mode?: 'login' | 'register' | 'forgot'; refCode?: string }
+  | { page: 'dashboard'; tab?: 'profile' | 'inventory' | 'wallet' }
   | { page: 'admin' };

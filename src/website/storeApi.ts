@@ -240,7 +240,7 @@ function annotateProductsWithInventory(
   });
 }
 
-async function resolveAuthHeaders(user: WebUser | null, apiToken: string | null): Promise<Record<string, string>> {
+export async function resolveAuthHeaders(user: WebUser | null, apiToken: string | null): Promise<Record<string, string>> {
   const headers: Record<string, string> = {};
   if (apiToken) {
     headers.Authorization = `Bearer ${apiToken}`;
@@ -505,6 +505,14 @@ export const storeApi = {
     const product = products?.find((p) => p.id === id || p.slug === id);
     if (!product) {
       return { ok: false, status: 404, error: 'آیتم موردنظر یافت نشد.' };
+    }
+    if ((product.priceCoins || 0) > 0) {
+      return {
+        ok: false,
+        status: 503,
+        code: 'BACKEND_REQUIRED_FOR_COINS',
+        error: 'برای خرید آیتم با KOMA Coin، اتصال به سرور بک‌اند (koma-api) الزامی است.',
+      };
     }
     const state = await loadCloudInventoryState(user);
     if (state.ownedIds.includes(product.id)) {

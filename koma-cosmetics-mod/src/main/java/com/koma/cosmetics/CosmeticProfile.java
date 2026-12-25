@@ -36,6 +36,7 @@ public class CosmeticProfile {
         public String secondaryColor = "#1E1B2E";
         public String accentColor = "#A855F7";
         public boolean animated = false;
+        public Map<String, String> modelTextures = new HashMap<String, String>();
         public Transform transform = new Transform();
 
         public String resolveId() {

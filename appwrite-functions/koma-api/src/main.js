@@ -36,6 +36,7 @@ import {
   makeDocId,
   mapStoreCategoryToClothesSlot,
   normalizeHex,
+  normalizePriceCoins,
   normalizeProductRecord,
   normalizeServerKey,
   parseRequestBody,
@@ -46,6 +47,7 @@ import {
   sanitizeText,
   serializeProductForDb,
 } from './utils.js';
+import { applyWalletMutation, handleEconomyAndReferralRoutes } from './economy.js';
 
 let publicCatalogCache = { items: null, expiresAt: 0 };
 
@@ -179,11 +181,14 @@ async function loadUserOwnerships(userId) {
 
 function buildPublicProduct(product, ownership = null) {
   const { _docId, ...rest } = product;
+  const priceCoins = normalizePriceCoins(product.priceCoins);
   return {
     ...rest,
     price: 0,
     priceCents: 0,
-    isFree: true,
+    priceCoins,
+    currency: priceCoins > 0 ? 'KOMA_COIN' : 'USD',
+    isFree: priceCoins === 0,
     owned: Boolean(ownership),
     equipped: Boolean(ownership?.equipped),
     claimedAt: ownership?.claimedAt || null,
@@ -476,8 +481,9 @@ function validateAdminProductInput(body, existing = null) {
         : existing?.compatibility || ['1.8.9 Forge', 'KOMA Clothes 3D'],
       price: 0,
       priceCents: 0,
-      currency: 'USD',
-      isFree: true,
+      priceCoins: normalizePriceCoins(body.priceCoins !== undefined ? body.priceCoins : existing?.priceCoins),
+      currency: normalizePriceCoins(body.priceCoins !== undefined ? body.priceCoins : existing?.priceCoins) > 0 ? 'KOMA_COIN' : 'USD',
+      isFree: normalizePriceCoins(body.priceCoins !== undefined ? body.priceCoins : existing?.priceCoins) === 0,
       enabled: body.enabled !== undefined ? Boolean(body.enabled) : (existing?.enabled ?? true),
       featured: body.featured !== undefined ? Boolean(body.featured) : (existing?.featured ?? false),
       claimCount: existing?.claimCount ?? 0,
@@ -513,6 +519,27 @@ export default async function handler({ req, res, error }) {
         },
         corsHeaders
       );
+    }
+
+    // --- Economy & Referral Routes ---
+    if (
+      path.startsWith('/api/economy/') ||
+      path.startsWith('/api/referral/') ||
+      path.startsWith('/api/admin/economy/')
+    ) {
+      const actor = await verifyUserJwt(req);
+      const handled = await handleEconomyAndReferralRoutes({
+        req,
+        res,
+        method,
+        path,
+        corsHeaders,
+        actor,
+        sendJson,
+        parseRequestBody,
+        getQueryParam,
+      });
+      if (handled !== null) return handled;
     }
 
     // --- Public Store Catalog ---
@@ -570,8 +597,8 @@ export default async function handler({ req, res, error }) {
       return sendJson(res, 200, buildPublicProduct(product, ownership), corsHeaders);
     }
 
-    // --- Claim Free Cosmetic ---
-    const claimMatch = path.match(/^\/api\/store\/products\/([^/]+)\/claim$/);
+    // --- Claim Free or Purchase Paid (KOMA Coin) Cosmetic ---
+    const claimMatch = path.match(/^\/api\/store\/products\/([^/]+)\/(claim|purchase)$/);
     if (method === 'POST' && claimMatch) {
       const actor = await verifyUserJwt(req);
       if (!actor) {
@@ -598,12 +625,52 @@ export default async function handler({ req, res, error }) {
         if (!isNotFoundError(err)) throw err;
       }
 
+      const priceCoins = normalizePriceCoins(product.priceCoins);
+      let walletAfter = null;
+      let debited = false;
+      if (priceCoins > 0) {
+        try {
+          const debitRes = await applyWalletMutation({
+            userId: actor.id,
+            username: actor.username,
+            email: actor.email,
+            delta: -priceCoins,
+            type: 'PURCHASE',
+            reason: `خرید آیتم فروشگاه: ${product.name}`,
+            referenceId: product.id,
+            actorUserId: actor.id,
+            idempotencyKey: `purchase:${actor.id}:${product.id}`,
+          });
+          if (debitRes.duplicate) {
+            return sendJson(
+              res,
+              409,
+              { code: 'ALREADY_OWNED', error: 'تراکنش خرید این آیتم قبلاً ثبت شده است.' },
+              corsHeaders
+            );
+          }
+          walletAfter = debitRes.wallet;
+          debited = true;
+        } catch (debitErr) {
+          if (debitErr?.code === 'INSUFFICIENT_COINS') {
+            return sendJson(
+              res,
+              409,
+              { code: 'INSUFFICIENT_COINS', error: `موجودی KOMA Coin کافی نیست. قیمت این آیتم ${priceCoins} سکه است.` },
+              corsHeaders
+            );
+          }
+          throw debitErr;
+        }
+      }
+
       const now = new Date().toISOString();
       const ownershipData = {
         userId: actor.id,
         productId: product.id,
         claimedAt: now,
-        pricePaid: 0,
+        pricePaid: priceCoins,
+        currency: priceCoins > 0 ? 'KOMA_COIN' : 'USD',
         status: 'OWNED',
         equipped: false,
         equippedSlot: mapStoreCategoryToClothesSlot(product.category),
@@ -614,6 +681,20 @@ export default async function handler({ req, res, error }) {
       try {
         createdOwnership = await createDocument(TABLES.OWNERSHIP, ownershipId, ownershipData);
       } catch (err) {
+        // Atomic compensation: refund coins immediately if ownership grant fails
+        if (debited && priceCoins > 0) {
+          await applyWalletMutation({
+            userId: actor.id,
+            username: actor.username,
+            email: actor.email,
+            delta: priceCoins,
+            type: 'PURCHASE_REFUND',
+            reason: `بازگشت وجه به دلیل خطا در ثبت مالکیت ${product.name}`,
+            referenceId: product.id,
+            actorUserId: actor.id,
+            idempotencyKey: `purchase_refund:${actor.id}:${product.id}`,
+          }).catch(() => {});
+        }
         if (err.status === 409) {
           return sendJson(
             res,
@@ -641,9 +722,13 @@ export default async function handler({ req, res, error }) {
         201,
         {
           ok: true,
-          message: `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`,
+          message:
+            priceCoins > 0
+              ? `${product.name} با پرداخت ${priceCoins} KOMA Coin خریداری و به انبار شما اضافه شد!`
+              : `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`,
           ownership: { id: ownershipId, ...ownershipData },
           profileVersion,
+          walletBalance: walletAfter ? walletAfter.balance : undefined,
           product: publicProd,
         },
         corsHeaders

@@ -10,9 +10,16 @@ import {
   type GitHubSession,
 } from './githubCms';
 import { clearStoreAuthCache } from './storeApi';
+import {
+  clearPendingRefCode,
+  economyApi,
+  readPendingRefCode,
+  savePendingRefCode,
+} from './economyApi';
 import { WebsiteLayout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
 import { StorePage } from './pages/StorePage';
+import { ReferralPage } from './pages/ReferralPage';
 import { DownloadPage } from './pages/DownloadPage';
 import { NewsDetailPage, NewsPage } from './pages/NewsPage';
 import { AuthPage } from './pages/AuthPage';
@@ -21,22 +28,43 @@ import { AdminPage } from './pages/AdminPage';
 import type { LauncherRelease, NewsArticle, WebUser, WebsiteRoute } from './types';
 
 function parseHashRoute(): WebsiteRoute {
-  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  // Capture ?ref=CODE from either window.location.search or hash query string
+  try {
+    const searchRef = new URLSearchParams(window.location.search).get('ref');
+    if (searchRef) savePendingRefCode(searchRef);
+  } catch {
+    // ignore
+  }
+
+  const fullHash = window.location.hash.replace(/^#\/?/, '').trim();
+  const [rawPath, hashQuery] = fullHash.split('?');
+  let hashRef: string | null = null;
+  if (hashQuery) {
+    try {
+      hashRef = new URLSearchParams(hashQuery).get('ref');
+      if (hashRef) savePendingRefCode(hashRef);
+    } catch {
+      // ignore
+    }
+  }
+  const raw = (rawPath || '').trim();
   if (!raw || raw === '/') return { page: 'home' };
   if (raw === 'store') return { page: 'store' };
   if (raw.startsWith('store/')) {
     return { page: 'store', productId: decodeURIComponent(raw.slice(6)) };
   }
+  if (raw === 'referral') return { page: 'referral' };
   if (raw === 'download') return { page: 'download' };
   if (raw === 'news') return { page: 'news' };
   if (raw.startsWith('news/')) {
     return { page: 'news-detail', id: decodeURIComponent(raw.slice(5)) };
   }
-  if (raw === 'login') return { page: 'auth', mode: 'login' };
-  if (raw === 'register') return { page: 'auth', mode: 'register' };
+  if (raw === 'login') return { page: 'auth', mode: 'login', ...(hashRef ? { refCode: hashRef } : {}) };
+  if (raw === 'register') return { page: 'auth', mode: 'register', ...(hashRef ? { refCode: hashRef } : {}) };
   if (raw === 'forgot') return { page: 'auth', mode: 'forgot' };
   if (raw === 'dashboard') return { page: 'dashboard', tab: 'profile' };
   if (raw === 'dashboard/inventory') return { page: 'dashboard', tab: 'inventory' };
+  if (raw === 'dashboard/wallet') return { page: 'dashboard', tab: 'wallet' };
   if (raw === 'admin') return { page: 'admin' };
   return { page: 'home' };
 }
@@ -47,6 +75,8 @@ function routeToHash(route: WebsiteRoute): string {
       return '#/';
     case 'store':
       return route.productId ? `#/store/${encodeURIComponent(route.productId)}` : '#/store';
+    case 'referral':
+      return '#/referral';
     case 'download':
       return '#/download';
     case 'news':
@@ -54,9 +84,12 @@ function routeToHash(route: WebsiteRoute): string {
     case 'news-detail':
       return `#/news/${encodeURIComponent(route.id)}`;
     case 'auth':
-      return `#/${route.mode || 'login'}`;
+      return route.refCode
+        ? `#/${route.mode || 'login'}?ref=${encodeURIComponent(route.refCode)}`
+        : `#/${route.mode || 'login'}`;
     case 'dashboard':
       if (route.tab === 'inventory') return '#/dashboard/inventory';
+      if (route.tab === 'wallet') return '#/dashboard/wallet';
       return '#/dashboard';
     case 'admin':
       return '#/admin';
@@ -75,6 +108,8 @@ export default function WebsiteApp() {
   const [user, setUser] = useState<WebUser | null>(() => loadSavedGitHubSession()?.user || null);
   const [authReady, setAuthReady] = useState(() => !isAppwriteConfigured());
   const [pendingProductId, setPendingProductId] = useState<string | null>(null);
+  const [coinBalance, setCoinBalance] = useState<number | null>(null);
+  const [referralBanner, setReferralBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const loadPublicData = useCallback(async (activeGhSession?: GitHubSession | null) => {
     const session = activeGhSession !== undefined ? activeGhSession : ghSession;
@@ -121,6 +156,63 @@ export default function WebsiteApp() {
       cancelled = true;
     };
   }, []);
+
+  const refreshEconomy = useCallback(
+    async (targetUser?: WebUser | null, targetToken?: string | null) => {
+      const activeUser = targetUser !== undefined ? targetUser : user;
+      const activeToken = targetToken !== undefined ? targetToken : apiToken;
+      if (!activeUser) {
+        setCoinBalance(null);
+        return;
+      }
+      const res = await economyApi.getMe(activeUser, activeToken);
+      if (res.ok && res.data?.wallet) {
+        setCoinBalance(res.data.wallet.balance);
+      }
+    },
+    [user, apiToken]
+  );
+
+  useEffect(() => {
+    void refreshEconomy();
+  }, [refreshEconomy]);
+
+  useEffect(() => {
+    const onEconUpdate = () => void refreshEconomy();
+    window.addEventListener('koma-economy-updated', onEconUpdate);
+    return () => window.removeEventListener('koma-economy-updated', onEconUpdate);
+  }, [refreshEconomy]);
+
+  const tryAttributePendingReferral = useCallback(
+    async (activeUser: WebUser, activeToken: string | null) => {
+      const code = readPendingRefCode();
+      if (!code) return;
+      const res = await economyApi.attributeReferral(code, activeUser, activeToken);
+      const terminalCodes = new Set([
+        'SELF_REFERRAL',
+        'ALREADY_REFERRED',
+        'REFERRAL_DISABLED',
+        'CODE_NOT_FOUND',
+        'CODE_INACTIVE',
+      ]);
+      if (res.ok && res.data) {
+        clearPendingRefCode();
+        setReferralBanner({
+          type: 'ok',
+          text: res.data.message || 'کد دعوت با موفقیت روی حساب شما ثبت شد!',
+        });
+        window.setTimeout(() => setReferralBanner(null), 7000);
+        void refreshEconomy(activeUser, activeToken);
+      } else if (res.code && terminalCodes.has(res.code)) {
+        clearPendingRefCode();
+        if (res.error) {
+          setReferralBanner({ type: 'err', text: res.error });
+          window.setTimeout(() => setReferralBanner(null), 6000);
+        }
+      }
+    },
+    [refreshEconomy]
+  );
 
   useEffect(() => {
     const onHash = () => setRoute(parseHashRoute());
@@ -169,6 +261,8 @@ export default function WebsiteApp() {
     clearStoreAuthCache();
     setUser(nextUser);
     void loadPublicData(null);
+    void tryAttributePendingReferral(nextUser, null);
+    void refreshEconomy(nextUser, null);
     if (pendingProductId) {
       const id = pendingProductId;
       setPendingProductId(null);
@@ -186,6 +280,8 @@ export default function WebsiteApp() {
     clearStoreAuthCache();
     setApiToken(token);
     setUser(nextUser);
+    void tryAttributePendingReferral(nextUser, token);
+    void refreshEconomy(nextUser, token);
     if (pendingProductId) {
       returnToPendingOr({ page: 'dashboard', tab: 'profile' });
     }
@@ -205,6 +301,7 @@ export default function WebsiteApp() {
       setApiToken(null);
     }
     setUser(null);
+    setCoinBalance(null);
     setPendingProductId(null);
     navigate({ page: 'home' });
   };
@@ -262,9 +359,21 @@ export default function WebsiteApp() {
           <StorePage
             user={user}
             apiToken={apiToken}
+            coinBalance={coinBalance}
             initialProductId={route.productId || null}
+            onRefreshEconomy={() => void refreshEconomy()}
             onNavigate={navigate}
             onRequireLogin={handleRequireLoginForProduct}
+          />
+        );
+      case 'referral':
+        return (
+          <ReferralPage
+            user={user}
+            apiToken={apiToken}
+            coinBalance={coinBalance}
+            onRefreshEconomy={() => void refreshEconomy()}
+            onNavigate={navigate}
           />
         );
       case 'download':
@@ -281,9 +390,11 @@ export default function WebsiteApp() {
             <DashboardPage
               user={user}
               apiToken={apiToken}
+              coinBalance={coinBalance}
               repo={ghSession?.repo || null}
               news={news}
               onUserUpdated={setUser}
+              onRefreshEconomy={() => void refreshEconomy()}
               onLogout={handleLogout}
               onNavigate={navigate}
             />
@@ -292,6 +403,7 @@ export default function WebsiteApp() {
         return (
           <AuthPage
             initialMode={route.mode}
+            initialRefCode={route.refCode || readPendingRefCode()}
             onAppwriteAuth={handleAppwriteAuth}
             onGitHubLogin={handleGitHubLogin}
             onApiLogin={handleApiLogin}
@@ -304,6 +416,7 @@ export default function WebsiteApp() {
           return (
             <AuthPage
               initialMode="login"
+              initialRefCode={readPendingRefCode()}
               onAppwriteAuth={handleAppwriteAuth}
               onGitHubLogin={handleGitHubLogin}
               onApiLogin={handleApiLogin}
@@ -315,10 +428,12 @@ export default function WebsiteApp() {
           <DashboardPage
             user={user}
             apiToken={apiToken}
+            coinBalance={coinBalance}
             initialTab={route.tab || 'profile'}
             repo={ghSession?.repo || null}
             news={news}
             onUserUpdated={setUser}
+            onRefreshEconomy={() => void refreshEconomy()}
             onLogout={handleLogout}
             onNavigate={navigate}
           />
@@ -333,8 +448,25 @@ export default function WebsiteApp() {
       route={route}
       onNavigate={navigate}
       user={user}
+      coinBalance={coinBalance}
       latestVersion={latestRelease?.version || '1.0.0'}
     >
+      {referralBanner && (
+        <div
+          role="status"
+          className={`max-w-6xl mx-auto px-5 sm:px-8 pt-4`}
+        >
+          <div
+            className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
+              referralBanner.type === 'ok'
+                ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
+                : 'bg-amber-500/10 border-amber-500/35 text-amber-200'
+            }`}
+          >
+            {referralBanner.text}
+          </div>
+        </div>
+      )}
       {renderPage()}
     </WebsiteLayout>
   );

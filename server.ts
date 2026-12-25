@@ -10,7 +10,14 @@ import {
   mapStoreCategoryToClothesSlot,
   STORE_CATEGORIES,
   type ClaimHistoryRecord,
+  type CoinTransactionRecord,
+  type CoinTransactionType,
+  type CoinWalletRecord,
   type CosmeticOwnershipRecord,
+  type EconomySettingsRecord,
+  type ReferralCodeRecord,
+  type ReferralRecord,
+  type ReferralRewardRecord,
   type StoreCategoryId,
   type StoreProductRecord,
   type StoreRarity,
@@ -99,6 +106,12 @@ interface ServerStore {
   cosmeticOwnership: CosmeticOwnershipRecord[];
   claimHistory: ClaimHistoryRecord[];
   profileVersions: Record<string, number>;
+  coinWallets: CoinWalletRecord[];
+  referralCodes: ReferralCodeRecord[];
+  referrals: ReferralRecord[];
+  referralRewards: ReferralRewardRecord[];
+  coinTransactions: CoinTransactionRecord[];
+  economySettings: EconomySettingsRecord;
 }
 
 interface AuthedRequest extends Request {
@@ -230,6 +243,31 @@ function loadStore(): ServerStore {
     claimHistory: Array.isArray(loaded.claimHistory) ? loaded.claimHistory : [],
     profileVersions:
       loaded.profileVersions && typeof loaded.profileVersions === 'object' ? loaded.profileVersions : {},
+    coinWallets: Array.isArray(loaded.coinWallets) ? loaded.coinWallets : [],
+    referralCodes: Array.isArray(loaded.referralCodes) ? loaded.referralCodes : [],
+    referrals: Array.isArray(loaded.referrals) ? loaded.referrals : [],
+    referralRewards: Array.isArray(loaded.referralRewards) ? loaded.referralRewards : [],
+    coinTransactions: Array.isArray(loaded.coinTransactions) ? loaded.coinTransactions : [],
+    economySettings: loaded.economySettings && typeof loaded.economySettings === 'object'
+      ? {
+          id: 'default',
+          referralEnabled: loaded.economySettings.referralEnabled !== false,
+          inviterReward: Math.max(0, Math.min(100000, Math.floor(Number(loaded.economySettings.inviterReward ?? 50)))),
+          inviteeReward: Math.max(0, Math.min(100000, Math.floor(Number(loaded.economySettings.inviteeReward ?? 25)))),
+          maxReferralsPerIpPerDay: Math.max(1, Math.min(100, Math.floor(Number(loaded.economySettings.maxReferralsPerIpPerDay ?? 5)))),
+          requireManualReviewOnFlag: loaded.economySettings.requireManualReviewOnFlag !== false,
+          updatedAt: loaded.economySettings.updatedAt || new Date().toISOString(),
+          updatedBy: loaded.economySettings.updatedBy,
+        }
+      : {
+          id: 'default',
+          referralEnabled: true,
+          inviterReward: 50,
+          inviteeReward: 25,
+          maxReferralsPerIpPerDay: 5,
+          requireManualReviewOnFlag: true,
+          updatedAt: new Date().toISOString(),
+        },
   };
   fs.mkdirSync(STORE_ASSETS_DIR, { recursive: true });
 
@@ -1266,6 +1304,174 @@ function isProductOwnedByUser(userId: string, productId: string): boolean {
   return store.cosmeticOwnership.some((o) => o.userId === userId && o.productId === productId);
 }
 
+function normalizePriceCoins(value: unknown): number {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.min(1_000_000, Math.floor(num));
+}
+
+function deriveReferralCode(userId: string): string {
+  const digest = crypto.createHash('sha256').update(`koma_ref:${userId}`).digest('hex').slice(0, 8).toUpperCase();
+  return `KOMA-${digest}`;
+}
+
+function normalizeReferralCode(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
+}
+
+function getOrCreateWallet(userId: string, username = 'KOMA Player', email = ''): CoinWalletRecord {
+  let wallet = store.coinWallets.find((w) => w.userId === userId);
+  if (!wallet) {
+    const now = new Date().toISOString();
+    wallet = {
+      userId,
+      username: sanitizeText(username, 120) || 'KOMA Player',
+      email: sanitizeText(email, 200),
+      balance: 0,
+      totalEarned: 0,
+      totalSpent: 0,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    store.coinWallets.push(wallet);
+    saveStore();
+  }
+  return wallet;
+}
+
+function mutateWalletLocal(params: {
+  userId: string;
+  username?: string;
+  email?: string;
+  delta: number;
+  type: CoinTransactionType;
+  reason: string;
+  referenceId?: string;
+  actorUserId?: string;
+  idempotencyKey?: string;
+}): { ok: true; duplicate: boolean; wallet: CoinWalletRecord; transaction: CoinTransactionRecord } | { ok: false; code: 'INVALID_AMOUNT' | 'INSUFFICIENT_COINS'; error: string } {
+  const delta = Math.trunc(Number(params.delta));
+  if (!Number.isFinite(delta) || delta === 0) {
+    return { ok: false, code: 'INVALID_AMOUNT', error: 'مقدار تراکنش نامعتبر است.' };
+  }
+  if (params.idempotencyKey) {
+    const existingTx = store.coinTransactions.find((t) => t.idempotencyKey === params.idempotencyKey);
+    if (existingTx) {
+      const wallet = getOrCreateWallet(params.userId, params.username, params.email);
+      return { ok: true, duplicate: true, wallet, transaction: existingTx };
+    }
+  }
+  const wallet = getOrCreateWallet(params.userId, params.username, params.email);
+  const nextBalance = wallet.balance + delta;
+  if (nextBalance < 0) {
+    return { ok: false, code: 'INSUFFICIENT_COINS', error: 'موجودی KOMA Coin کافی نیست.' };
+  }
+  const now = new Date().toISOString();
+  wallet.balance = nextBalance;
+  if (delta > 0) wallet.totalEarned += delta;
+  else wallet.totalSpent += Math.abs(delta);
+  if (params.username) wallet.username = sanitizeText(params.username, 120);
+  wallet.version += 1;
+  wallet.updatedAt = now;
+
+  const tx: CoinTransactionRecord = {
+    id: `tx-${crypto.randomUUID()}`,
+    userId: params.userId,
+    username: wallet.username,
+    type: params.type,
+    amount: delta,
+    balanceAfter: nextBalance,
+    reason: sanitizeText(params.reason, 400),
+    referenceId: params.referenceId,
+    actorUserId: params.actorUserId,
+    idempotencyKey: params.idempotencyKey,
+    createdAt: now,
+  };
+  store.coinTransactions.unshift(tx);
+  return { ok: true, duplicate: false, wallet, transaction: tx };
+}
+
+function getOrCreateReferralCode(actor: VerifiedActor): ReferralCodeRecord {
+  let rec = store.referralCodes.find((r) => r.userId === actor.id);
+  if (!rec) {
+    rec = {
+      code: deriveReferralCode(actor.id),
+      userId: actor.id,
+      username: actor.username,
+      email: actor.email,
+      createdAt: new Date().toISOString(),
+      active: true,
+    };
+    store.referralCodes.push(rec);
+    saveStore();
+  }
+  return rec;
+}
+
+function grantReferralRewardsLocal(ref: ReferralRecord, actorUserId: string) {
+  const now = new Date().toISOString();
+  if (ref.inviterReward > 0) {
+    const exists = store.referralRewards.some((r) => r.referralId === ref.id && r.role === 'INVITER');
+    if (!exists) {
+      const res = mutateWalletLocal({
+        userId: ref.inviterUserId,
+        username: ref.inviterUsername,
+        delta: ref.inviterReward,
+        type: 'REFERRAL_INVITER_REWARD',
+        reason: `پاداش دعوت موفق کاربر ${ref.inviteeUsername}`,
+        referenceId: ref.id,
+        actorUserId,
+        idempotencyKey: `ref_rew_inviter:${ref.id}`,
+      });
+      if (res.ok) {
+        store.referralRewards.push({
+          id: `rew-${crypto.randomUUID()}`,
+          referralId: ref.id,
+          userId: ref.inviterUserId,
+          role: 'INVITER',
+          amount: ref.inviterReward,
+          transactionId: res.transaction.id,
+          createdAt: now,
+        });
+      }
+    }
+  }
+  if (ref.inviteeReward > 0) {
+    const exists = store.referralRewards.some((r) => r.referralId === ref.id && r.role === 'INVITEE');
+    if (!exists) {
+      const res = mutateWalletLocal({
+        userId: ref.inviteeUserId,
+        username: ref.inviteeUsername,
+        email: ref.inviteeEmail,
+        delta: ref.inviteeReward,
+        type: 'REFERRAL_INVITEE_REWARD',
+        reason: `پاداش عضویت با کد دعوت ${ref.code}`,
+        referenceId: ref.id,
+        actorUserId,
+        idempotencyKey: `ref_rew_invitee:${ref.id}`,
+      });
+      if (res.ok) {
+        store.referralRewards.push({
+          id: `rew-${crypto.randomUUID()}`,
+          referralId: ref.id,
+          userId: ref.inviteeUserId,
+          role: 'INVITEE',
+          amount: ref.inviteeReward,
+          transactionId: res.transaction.id,
+          createdAt: now,
+        });
+      }
+    }
+  }
+  ref.status = 'COMPLETED';
+  ref.flagReason = undefined;
+  ref.rewardedAt = now;
+  ref.updatedAt = now;
+  saveStore();
+}
+
 function buildPublicProduct(
   product: StoreProductRecord,
   userId?: string | null
@@ -1273,11 +1479,14 @@ function buildPublicProduct(
   const ownership = userId
     ? store.cosmeticOwnership.find((o) => o.userId === userId && o.productId === product.id) || null
     : null;
+  const priceCoins = normalizePriceCoins(product.priceCoins);
   return {
     ...product,
     price: 0,
     priceCents: 0,
-    isFree: true,
+    priceCoins,
+    currency: priceCoins > 0 ? 'KOMA_COIN' : 'USD',
+    isFree: priceCoins === 0,
     owned: Boolean(ownership),
     equipped: Boolean(ownership?.equipped),
     claimedAt: ownership?.claimedAt || null,
@@ -1365,8 +1574,8 @@ app.get('/api/store/products/:id', async (req: AuthedRequest, res) => {
   res.json(buildPublicProduct(product, actor?.id || null));
 });
 
-// --- Store Claiming System (Free $0, KOMA Account Only, Duplicate-Protected) ---
-app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireStoreAuth, (req: AuthedRequest, res) => {
+// --- Store Claiming / Coin Purchase System (KOMA Account Only, Atomic & Duplicate-Protected) ---
+function handleStoreClaimOrPurchase(req: AuthedRequest, res: Response) {
   const actor = req.actor!;
   const productId = sanitizeText(req.params.id, 120);
   const product = store.storeProducts.find((p) => p.id === productId || p.slug === productId);
@@ -1385,15 +1594,45 @@ app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireS
     return;
   }
 
-  // Enforce $0 free release server-side (ready for future pricing checks)
-  const pricePaid = 0;
+  const priceCoins = normalizePriceCoins(product.priceCoins);
+  let walletAfter: CoinWalletRecord | null = null;
+  if (priceCoins > 0) {
+    const debit = mutateWalletLocal({
+      userId: actor.id,
+      username: actor.username,
+      email: actor.email,
+      delta: -priceCoins,
+      type: 'PURCHASE',
+      reason: `خرید آیتم فروشگاه: ${product.name}`,
+      referenceId: product.id,
+      actorUserId: actor.id,
+      idempotencyKey: `purchase:${actor.id}:${product.id}`,
+    });
+    if (!debit.ok) {
+      res.status(409).json({
+        code: debit.code,
+        error: `موجودی KOMA Coin کافی نیست. قیمت این آیتم ${priceCoins} سکه است.`,
+      });
+      return;
+    }
+    if (debit.duplicate) {
+      res.status(409).json({
+        code: 'ALREADY_OWNED',
+        error: 'تراکنش خرید این آیتم قبلاً ثبت شده است.',
+      });
+      return;
+    }
+    walletAfter = debit.wallet;
+  }
+
   const now = new Date().toISOString();
   const ownership: CosmeticOwnershipRecord = {
     id: `own-${crypto.randomUUID()}`,
     userId: actor.id,
     productId: product.id,
     claimedAt: now,
-    pricePaid,
+    pricePaid: priceCoins,
+    currency: priceCoins > 0 ? 'KOMA_COIN' : 'USD',
     status: 'OWNED',
     equipped: false,
     equippedSlot: mapStoreCategoryToClothesSlot(product.category),
@@ -1405,8 +1644,8 @@ app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireS
     userId: actor.id,
     productId: product.id,
     productName: product.name,
-    pricePaid,
-    currency: 'USD',
+    pricePaid: priceCoins,
+    currency: priceCoins > 0 ? 'KOMA_COIN' : 'USD',
     claimedAt: now,
   });
   product.claimCount = (product.claimCount || 0) + 1;
@@ -1416,11 +1655,320 @@ app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireS
 
   res.status(201).json({
     ok: true,
-    message: `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`,
+    message:
+      priceCoins > 0
+        ? `${product.name} با پرداخت ${priceCoins} KOMA Coin خریداری و به انبار حساب KOMA شما اضافه شد!`
+        : `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`,
     ownership,
     profileVersion,
+    walletBalance: walletAfter ? walletAfter.balance : undefined,
     product: buildPublicProduct(product, actor.id),
   });
+}
+
+app.post('/api/store/products/:id/claim', rateLimit(30, 5 * 60 * 1000), requireStoreAuth, handleStoreClaimOrPurchase);
+app.post('/api/store/products/:id/purchase', rateLimit(30, 5 * 60 * 1000), requireStoreAuth, handleStoreClaimOrPurchase);
+
+// --- KOMA Coin Economy Endpoints ---
+app.get('/api/economy/me', requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const wallet = getOrCreateWallet(actor.id, actor.username, actor.email);
+  const recentTransactions = store.coinTransactions
+    .filter((t) => t.userId === actor.id)
+    .slice(0, 20);
+  res.json({
+    wallet,
+    recentTransactions,
+    settings: {
+      referralEnabled: store.economySettings.referralEnabled,
+      inviterReward: store.economySettings.inviterReward,
+      inviteeReward: store.economySettings.inviteeReward,
+    },
+  });
+});
+
+app.get('/api/economy/transactions', requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+  const items = store.coinTransactions
+    .filter((t) => t.userId === actor.id)
+    .slice(0, limit);
+  res.json({ items });
+});
+
+// --- KOMA Referral Endpoints ---
+app.get('/api/referral/me', requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const codeRec = getOrCreateReferralCode(actor);
+  const siteBase = (process.env.KOMA_PUBLIC_SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '');
+  const sent = store.referrals.filter((r) => r.inviterUserId === actor.id);
+  const invitedRec = store.referrals.find((r) => r.inviteeUserId === actor.id) || null;
+  res.json({
+    code: codeRec.code,
+    link: `${siteBase}/#/register?ref=${encodeURIComponent(codeRec.code)}`,
+    stats: {
+      total: sent.length,
+      pending: sent.filter((r) => r.status === 'PENDING').length,
+      completed: sent.filter((r) => r.status === 'COMPLETED').length,
+      flagged: sent.filter((r) => r.status === 'FLAGGED').length,
+      rejected: sent.filter((r) => r.status === 'REJECTED').length,
+      totalRewardsEarned: sent
+        .filter((r) => r.status === 'COMPLETED')
+        .reduce((sum, r) => sum + r.inviterReward, 0),
+    },
+    invitedBy: invitedRec
+      ? {
+          inviterUsername: invitedRec.inviterUsername,
+          status: invitedRec.status,
+          rewardAmount: invitedRec.inviteeReward,
+          createdAt: invitedRec.createdAt,
+        }
+      : null,
+    referrals: sent.map(({ inviteeEmail: _e, ipHash: _ip, ...rest }) => rest),
+    settings: {
+      referralEnabled: store.economySettings.referralEnabled,
+      inviterReward: store.economySettings.inviterReward,
+      inviteeReward: store.economySettings.inviteeReward,
+    },
+  });
+});
+
+app.post('/api/referral/attribute', rateLimit(20, 10 * 60 * 1000), requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  if (!store.economySettings.referralEnabled) {
+    res.status(403).json({ code: 'REFERRAL_DISABLED', error: 'سیستم دعوت دوستان در حال حاضر غیرفعال است.' });
+    return;
+  }
+  const code = normalizeReferralCode(req.body?.code);
+  if (!code || code.length < 4) {
+    res.status(400).json({ code: 'INVALID_CODE', error: 'کد دعوت واردشده نامعتبر است.' });
+    return;
+  }
+  const codeRec = store.referralCodes.find((r) => r.code === code);
+  if (!codeRec) {
+    res.status(404).json({ code: 'CODE_NOT_FOUND', error: 'کد دعوت یافت نشد.' });
+    return;
+  }
+  if (!codeRec.active) {
+    res.status(400).json({ code: 'CODE_INACTIVE', error: 'این کد دعوت غیرفعال شده است.' });
+    return;
+  }
+  if (
+    codeRec.userId === actor.id ||
+    (codeRec.email && codeRec.email.toLowerCase() === actor.email.toLowerCase())
+  ) {
+    res.status(400).json({ code: 'SELF_REFERRAL', error: 'امکان استفاده از کد دعوت خودتان وجود ندارد.' });
+    return;
+  }
+  if (store.referrals.some((r) => r.inviteeUserId === actor.id)) {
+    res.status(409).json({ code: 'ALREADY_REFERRED', error: 'حساب شما قبلاً با یک کد دعوت ثبت شده است.' });
+    return;
+  }
+  const ipHash = hashToken(`koma_ip:${req.ip || req.socket.remoteAddress || 'unknown'}`).slice(0, 32);
+  const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const sameIpCount = store.referrals.filter((r) => r.ipHash === ipHash && r.createdAt >= sinceIso).length;
+  const isSuspicious = sameIpCount >= store.economySettings.maxReferralsPerIpPerDay;
+  const now = new Date().toISOString();
+  const rec: ReferralRecord = {
+    id: `ref-${crypto.randomUUID()}`,
+    code: codeRec.code,
+    inviterUserId: codeRec.userId,
+    inviterUsername: codeRec.username,
+    inviteeUserId: actor.id,
+    inviteeUsername: actor.username,
+    inviteeEmail: actor.email,
+    status: isSuspicious ? 'FLAGGED' : 'PENDING',
+    flagReason: isSuspicious ? 'تعداد بالای ثبت دعوت از یک آدرس IP در ۲۴ ساعت گذشته' : undefined,
+    inviterReward: store.economySettings.inviterReward,
+    inviteeReward: store.economySettings.inviteeReward,
+    rewardedAt: null,
+    ipHash,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.referrals.unshift(rec);
+  saveStore();
+
+  if (isSuspicious && store.economySettings.requireManualReviewOnFlag) {
+    res.status(201).json({
+      ok: true,
+      status: 'FLAGGED',
+      referral: rec,
+      message: 'دعوت ثبت شد و جهت بررسی امنیتی در صف تایید ادمین قرار گرفت.',
+    });
+    return;
+  }
+  grantReferralRewardsLocal(rec, actor.id);
+  res.status(201).json({
+    ok: true,
+    status: 'COMPLETED',
+    referral: rec,
+    message: `کد دعوت با موفقیت تایید شد! ${rec.inviteeReward} KOMA Coin به حساب شما و ${rec.inviterReward} سکه به دعوت‌کننده واریز شد.`,
+  });
+});
+
+app.post('/api/referral/complete', requireStoreAuth, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const rec = store.referrals.find((r) => r.inviteeUserId === actor.id);
+  if (!rec) {
+    res.status(404).json({ error: 'دعوت در حال انتظاری برای حساب شما یافت نشد.' });
+    return;
+  }
+  if (rec.status === 'COMPLETED') {
+    res.json({ ok: true, status: 'COMPLETED', referral: rec, message: 'پاداش این دعوت قبلاً واریز شده است.' });
+    return;
+  }
+  if (rec.status !== 'PENDING') {
+    res.status(409).json({ code: 'REFERRAL_NOT_ELIGIBLE', error: 'این دعوت قابل تکمیل نیست.' });
+    return;
+  }
+  grantReferralRewardsLocal(rec, actor.id);
+  res.json({ ok: true, status: 'COMPLETED', referral: rec });
+});
+
+// --- Admin Economy & Referral Endpoints ---
+app.get('/api/admin/economy/overview', requireStoreAdmin, (_req, res) => {
+  const totalCoinsDistributed = store.coinTransactions.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  const totalCoinsSpent = store.coinTransactions.filter((t) => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+  const circulatingSupply = store.coinWallets.reduce((s, w) => s + w.balance, 0);
+  const suspiciousFlags = [
+    ...store.referrals
+      .filter((r) => r.status === 'FLAGGED')
+      .map((r) => ({
+        id: `flag-ref-${r.id}`,
+        type: 'REFERRAL_FLAGGED' as const,
+        subject: `${r.inviterUsername} ← ${r.inviteeUsername}`,
+        detail: r.flagReason || 'دعوت مشکوک نیازمند بررسی دستی',
+        createdAt: r.createdAt,
+      })),
+    ...store.coinTransactions
+      .filter((t) => (t.type === 'ADMIN_CREDIT' || t.type === 'ADMIN_DEBIT') && Math.abs(t.amount) >= 1000)
+      .map((t) => ({
+        id: `flag-tx-${t.id}`,
+        type: 'LARGE_ADJUSTMENT' as const,
+        subject: t.username || t.userId,
+        detail: `تغییر دستی بزرگ: ${t.amount > 0 ? '+' : ''}${t.amount} سکه (${t.reason})`,
+        createdAt: t.createdAt,
+      })),
+  ];
+  res.json({
+    totals: {
+      totalCoinsDistributed,
+      totalCoinsSpent,
+      circulatingSupply,
+      totalWallets: store.coinWallets.length,
+      totalReferrals: store.referrals.length,
+      completedReferrals: store.referrals.filter((r) => r.status === 'COMPLETED').length,
+      pendingReferrals: store.referrals.filter((r) => r.status === 'PENDING').length,
+      flaggedReferrals: store.referrals.filter((r) => r.status === 'FLAGGED').length,
+      rejectedReferrals: store.referrals.filter((r) => r.status === 'REJECTED').length,
+      suspiciousCount: suspiciousFlags.length,
+    },
+    settings: store.economySettings,
+    wallets: [...store.coinWallets].sort((a, b) => b.balance - a.balance).slice(0, 100),
+    suspiciousFlags: suspiciousFlags.slice(0, 50),
+  });
+});
+
+app.put('/api/admin/economy/settings', requireStoreAdmin, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const current = store.economySettings;
+  const inviterReward = req.body?.inviterReward !== undefined ? Math.floor(Number(req.body.inviterReward)) : current.inviterReward;
+  const inviteeReward = req.body?.inviteeReward !== undefined ? Math.floor(Number(req.body.inviteeReward)) : current.inviteeReward;
+  if (!Number.isFinite(inviterReward) || inviterReward < 0 || inviterReward > 100000) {
+    res.status(400).json({ error: 'پاداش دعوت‌کننده باید بین ۰ تا ۱۰۰٬۰۰۰ باشد.' });
+    return;
+  }
+  if (!Number.isFinite(inviteeReward) || inviteeReward < 0 || inviteeReward > 100000) {
+    res.status(400).json({ error: 'پاداش دعوت‌شونده باید بین ۰ تا ۱۰۰٬۰۰۰ باشد.' });
+    return;
+  }
+  const maxPerIp = req.body?.maxReferralsPerIpPerDay !== undefined ? Math.floor(Number(req.body.maxReferralsPerIpPerDay)) : current.maxReferralsPerIpPerDay;
+  store.economySettings = {
+    id: 'default',
+    referralEnabled: req.body?.referralEnabled !== undefined ? Boolean(req.body.referralEnabled) : current.referralEnabled,
+    inviterReward,
+    inviteeReward,
+    maxReferralsPerIpPerDay: Number.isFinite(maxPerIp) ? Math.max(1, Math.min(100, maxPerIp)) : current.maxReferralsPerIpPerDay,
+    requireManualReviewOnFlag: req.body?.requireManualReviewOnFlag !== undefined ? Boolean(req.body.requireManualReviewOnFlag) : current.requireManualReviewOnFlag,
+    updatedAt: new Date().toISOString(),
+    updatedBy: actor.id,
+  };
+  saveStore();
+  res.json({ ok: true, settings: store.economySettings });
+});
+
+app.post('/api/admin/economy/adjust', requireStoreAdmin, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const userId = sanitizeText(req.body?.userId, 128);
+  const delta = Math.trunc(Number(req.body?.delta));
+  const reason = sanitizeText(req.body?.reason, 300);
+  if (!userId) {
+    res.status(400).json({ error: 'شناسه کاربر (userId) الزامی است.' });
+    return;
+  }
+  if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > 1_000_000) {
+    res.status(400).json({ error: 'مقدار تغییر سکه نامعتبر است.' });
+    return;
+  }
+  if (reason.length < 3) {
+    res.status(400).json({ error: 'ثبت دلیل تغییر موجودی (حداقل ۳ کاراکتر) الزامی است.' });
+    return;
+  }
+  const result = mutateWalletLocal({
+    userId,
+    username: sanitizeText(req.body?.username, 120) || undefined,
+    delta,
+    type: delta > 0 ? 'ADMIN_CREDIT' : 'ADMIN_DEBIT',
+    reason,
+    actorUserId: actor.id,
+  });
+  if (!result.ok) {
+    res.status(409).json({ code: result.code, error: result.error });
+    return;
+  }
+  saveStore();
+  res.json({ ok: true, wallet: result.wallet, transaction: result.transaction });
+});
+
+app.get('/api/admin/economy/transactions', requireStoreAdmin, (req, res) => {
+  const userId = sanitizeText(req.query.userId, 128);
+  const type = sanitizeText(req.query.type, 40);
+  let items = store.coinTransactions;
+  if (userId) items = items.filter((t) => t.userId === userId);
+  if (type) items = items.filter((t) => t.type === type);
+  res.json({ items: items.slice(0, 300) });
+});
+
+app.get('/api/admin/economy/referrals', requireStoreAdmin, (req, res) => {
+  const status = sanitizeText(req.query.status, 24).toUpperCase();
+  let items = store.referrals;
+  if (status) items = items.filter((r) => r.status === status);
+  res.json({ items: items.slice(0, 300) });
+});
+
+app.patch('/api/admin/economy/referrals/:id', requireStoreAdmin, (req: AuthedRequest, res) => {
+  const actor = req.actor!;
+  const rec = store.referrals.find((r) => r.id === req.params.id);
+  if (!rec) {
+    res.status(404).json({ error: 'رکورد دعوت یافت نشد.' });
+    return;
+  }
+  const action = String(req.body?.action || '').toUpperCase();
+  if (action === 'APPROVE') {
+    if (rec.status !== 'COMPLETED') grantReferralRewardsLocal(rec, actor.id);
+    res.json({ ok: true, referral: rec });
+    return;
+  }
+  if (action === 'REJECT') {
+    rec.status = 'REJECTED';
+    rec.flagReason = sanitizeText(req.body?.reason || 'رد شده توسط مدیر', 256);
+    rec.updatedAt = new Date().toISOString();
+    saveStore();
+    res.json({ ok: true, referral: rec });
+    return;
+  }
+  res.status(400).json({ error: 'عملیات نامعتبر است (APPROVE یا REJECT).' });
 });
 
 // --- User Inventory & Server-Verified Equipping (KOMA Account Identity) ---
@@ -2137,8 +2685,9 @@ app.post('/api/admin/store/products', requireStoreAdmin, (req: AuthedRequest, re
       : ['KOMA Launcher', 'Forge 1.8.9 Mod', 'Java Edition (Classic & Slim)'],
     price: 0,
     priceCents: 0,
-    currency: 'USD',
-    isFree: true,
+    priceCoins: normalizePriceCoins(req.body?.priceCoins),
+    currency: normalizePriceCoins(req.body?.priceCoins) > 0 ? 'KOMA_COIN' : 'USD',
+    isFree: normalizePriceCoins(req.body?.priceCoins) === 0,
     enabled: req.body?.enabled !== false,
     featured: Boolean(req.body?.featured),
     claimCount: 0,
@@ -2199,10 +2748,15 @@ app.put('/api/admin/store/products/:id', requireStoreAdmin, (req: AuthedRequest,
   if (Array.isArray(req.body?.tags)) {
     target.tags = req.body.tags.map((t: unknown) => sanitizeText(t, 24).toLowerCase()).filter(Boolean).slice(0, 12);
   }
-  // Keep free release invariant server-side
+  if (req.body?.priceCoins !== undefined) {
+    target.priceCoins = normalizePriceCoins(req.body.priceCoins);
+  }
+  const effectiveCoins = normalizePriceCoins(target.priceCoins);
   target.price = 0;
   target.priceCents = 0;
-  target.isFree = true;
+  target.priceCoins = effectiveCoins;
+  target.currency = effectiveCoins > 0 ? 'KOMA_COIN' : 'USD';
+  target.isFree = effectiveCoins === 0;
   target.updatedAt = new Date().toISOString();
   saveStore();
   res.json(target);

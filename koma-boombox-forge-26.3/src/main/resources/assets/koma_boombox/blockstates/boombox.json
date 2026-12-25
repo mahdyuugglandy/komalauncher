@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "koma_boombox:block/boombox" },
+    "facing=east":  { "model": "koma_boombox:block/boombox", "y": 90 },
+    "facing=south": { "model": "koma_boombox:block/boombox", "y": 180 },
+    "facing=west":  { "model": "koma_boombox:block/boombox", "y": 270 }
+  }
+}

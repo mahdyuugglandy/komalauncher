@@ -223,8 +223,9 @@ export function normalizeProductRecord(doc) {
     compatibility: Array.isArray(compatibility) && compatibility.length > 0 ? compatibility : ['1.8.9 Forge'],
     price: 0,
     priceCents: 0,
-    currency: 'USD',
-    isFree: true,
+    priceCoins: normalizePriceCoins(doc.priceCoins),
+    currency: normalizePriceCoins(doc.priceCoins) > 0 ? 'KOMA_COIN' : 'USD',
+    isFree: normalizePriceCoins(doc.priceCoins) === 0,
     enabled: doc.enabled !== false,
     featured: Boolean(doc.featured),
     claimCount: Number.isFinite(Number(doc.claimCount)) ? Number(doc.claimCount) : 0,
@@ -233,6 +234,12 @@ export function normalizeProductRecord(doc) {
     tags: Array.isArray(tags) ? tags : [],
     _docId: doc.$id || null,
   };
+}
+
+export function normalizePriceCoins(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.min(1000000, Math.floor(num));
 }
 
 export function serializeProductForDb(product) {
@@ -256,6 +263,7 @@ export function serializeProductForDb(product) {
     accentColor: clamp(product.accentColor, 16),
     animated: Boolean(product.animated),
     compatibilityJson: clamp(JSON.stringify(product.compatibility || ['1.8.9 Forge', 'KOMA Clothes 3D']), 512),
+    priceCoins: normalizePriceCoins(product.priceCoins),
     enabled: product.enabled !== false,
     featured: Boolean(product.featured),
     claimCount: Math.max(0, Math.floor(Number(product.claimCount) || 0)),

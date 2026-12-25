@@ -1,0 +1,94 @@
+plugins {
+    id 'java'
+    id 'eclipse'
+    id 'net.minecraftforge.gradle' version '7.0.+'
+    id 'net.minecraftforge.jarjar' version '0.2.3'
+}
+
+version = '1.2.0'
+group = 'com.koma.cosmetics'
+
+base {
+    archivesName = 'koma-cosmetics-26.3'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Enable ForgeGradle 7 Jar-in-Jar so TwelveMonkeys pure-Java WebP decoder ships inside the mod JAR
+jarJar.register()
+
+def twelvemonkeysVersion = '3.13.1'
+def twelvemonkeysRange = "[${twelvemonkeysVersion},3.14)"
+
+minecraft {
+    runs {
+        client {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+        }
+    }
+}
+
+dependencies {
+    // Minecraft 26.3 ships unobfuscated — ForgeGradle 7 needs no mappings or reobfJar
+    implementation minecraft.dependency('net.minecraftforge:forge:26.3-66.1.13')
+
+    def twelveMonkeysDeps = [
+        ['com.twelvemonkeys.imageio', 'imageio-webp'],
+        ['com.twelvemonkeys.imageio', 'imageio-core'],
+        ['com.twelvemonkeys.imageio', 'imageio-metadata'],
+        ['com.twelvemonkeys.common', 'common-lang'],
+        ['com.twelvemonkeys.common', 'common-io'],
+        ['com.twelvemonkeys.common', 'common-image']
+    ]
+    twelveMonkeysDeps.each { coords ->
+        def g = coords[0]
+        def a = coords[1]
+        implementation "${g}:${a}:${twelvemonkeysVersion}"
+        jarJar("${g}:${a}:${twelvemonkeysRange}") {
+            jarJar.pin(it, twelvemonkeysVersion)
+            jarJar.ranged(it, twelvemonkeysRange)
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+def jarManifestAttrs = [
+    'Specification-Title'     : 'KOMA Cosmetics Forge 26.3',
+    'Specification-Vendor'    : 'KOMA Launcher',
+    'Specification-Version'   : '1',
+    'Implementation-Title'    : project.name,
+    'Implementation-Version'  : project.version,
+    'Implementation-Vendor'   : 'KOMA Launcher'
+]
+
+jar {
+    archiveClassifier = 'slim'
+    manifest {
+        attributes(jarManifestAttrs)
+    }
+}
+
+tasks.named('jarJar').configure {
+    archiveClassifier = ''
+    manifest {
+        attributes(jarManifestAttrs)
+    }
+}
+
+tasks.named('assemble').configure {
+    dependsOn tasks.named('jarJar')
+}

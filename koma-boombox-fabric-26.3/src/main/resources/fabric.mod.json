@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "koma_boombox",
+  "version": "${version}",
+  "name": "KOMA Boombox",
+  "description": "Portable and placeable 3D Boombox for Minecraft 26.3 with multiplayer WebSocket relay sync, Render Free Tier heartbeat/auto-reconnect, and 3D spatial MP3/OGG/WAV audio.",
+  "authors": ["KOMA Launcher"],
+  "contact": {},
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.koma.boombox.KomaBoomboxFabric"
+    ],
+    "client": [
+      "com.koma.boombox.KomaBoomboxFabricClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.0",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

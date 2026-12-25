@@ -78,6 +78,7 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
   const [animated, setAnimated] = useState(false);
   const [featured, setFeatured] = useState(false);
   const [enabled, setEnabled] = useState(true);
+  const [priceCoins, setPriceCoins] = useState('0');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -121,6 +122,7 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
     setAnimated(false);
     setFeatured(false);
     setEnabled(true);
+    setPriceCoins('0');
   };
 
   const handleEditStart = (p: StoreProduct) => {
@@ -142,6 +144,7 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
     setAnimated(p.animated);
     setFeatured(p.featured);
     setEnabled(p.enabled);
+    setPriceCoins(String(Math.max(0, Math.floor(Number(p.priceCoins) || 0))));
   };
 
   const handleAssetUpload = async (
@@ -204,6 +207,7 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
         modelUrl.toLowerCase().endsWith('.json') && modelFormat === 'procedural'
           ? 'mcjson'
           : modelFormat;
+      const cleanPriceCoins = Math.max(0, Math.min(1000000, Math.floor(Number(priceCoins) || 0)));
       const payload: Partial<StoreProduct> = {
         name: name.trim(),
         category,
@@ -223,6 +227,9 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
         animated,
         featured,
         enabled,
+        priceCoins: cleanPriceCoins,
+        currency: cleanPriceCoins > 0 ? 'KOMA_COIN' : 'USD',
+        isFree: cleanPriceCoins === 0,
       };
       const res = editingId
         ? await storeApi.adminUpdateProduct(editingId, payload, currentUser, apiToken)
@@ -345,7 +352,7 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
         >
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-white">
-              {editingId ? 'ویرایش محصول فروشگاه' : 'افزودن محصول جدید ($0 رایگان)'}
+              {editingId ? 'ویرایش محصول فروشگاه' : 'افزودن محصول جدید (رایگان یا با KOMA Coin)'}
             </h2>
             {editingId && (
               <button type="button" onClick={resetForm} className="text-xs text-slate-400 hover:text-white cursor-pointer">
@@ -525,6 +532,20 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
             </label>
           </div>
 
+          <label className="block space-y-1">
+            <span className="text-[11px] text-amber-300 font-semibold">قیمت به KOMA Coin (۰ = رایگان)</span>
+            <input
+              type="number"
+              min={0}
+              max={1000000}
+              value={priceCoins}
+              onChange={(e) => setPriceCoins(e.target.value)}
+              placeholder="0"
+              dir="ltr"
+              className={inputClass}
+            />
+          </label>
+
           <div className="grid grid-cols-3 gap-2">
             {[
               { label: 'اصلی', value: primaryColor, set: setPrimaryColor },
@@ -572,7 +593,7 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
         <div className="lg:col-span-7 rounded-2xl border border-white/[0.08] bg-[#111119] overflow-hidden h-fit">
           <div className="px-5 py-3.5 border-b border-white/[0.07] flex items-center justify-between">
             <h3 className="text-sm font-bold text-white">لیست محصولات ({products.length})</h3>
-            <span className="text-[11px] text-emerald-300 font-semibold">همه محصولات: $0 / FREE</span>
+            <span className="text-[11px] text-amber-300 font-semibold">رایگان ($0) یا KOMA Coin</span>
           </div>
 
           {loading ? (
@@ -620,6 +641,12 @@ export function AdminStoreTab({ currentUser, apiToken }: AdminStoreTabProps) {
                           <span className={r.text}>{r.label}</span>
                           <span>·</span>
                           <span className="font-mono text-purple-300">{p.claimCount} claims</span>
+                          <span>·</span>
+                          {(p.priceCoins || 0) > 0 ? (
+                            <span className="font-mono text-amber-300 font-bold">{p.priceCoins} Coin</span>
+                          ) : (
+                            <span className="text-emerald-300 font-semibold">FREE</span>
+                          )}
                           {p.modelUrl && <span className="text-fuchsia-300">· {p.modelFormat.toUpperCase()}</span>}
                         </div>
                       </div>

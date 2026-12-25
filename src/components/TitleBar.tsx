@@ -7,10 +7,14 @@ import {
   X,
   Download,
   Palette,
+  Coins,
 } from 'lucide-react';
 import { useLauncher } from '../context/LauncherContext';
 import { NAV_ITEMS } from './Sidebar';
 import { isDesktopHost } from '../services/desktopBridge';
+import { isAppwriteConfigured } from '../website/appwrite';
+import { getCurrentAppwriteUser } from '../website/appwriteService';
+import { economyApi, formatCoins } from '../website/economyApi';
 
 export const TitleBar = React.memo(function TitleBar() {
   const {
@@ -25,12 +29,39 @@ export const TitleBar = React.memo(function TitleBar() {
   } = useLauncher();
 
   const [desktopHost, setDesktopHost] = React.useState(isDesktopHost);
+  const [coinBalance, setCoinBalance] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     const sync = () => setDesktopHost(isDesktopHost());
     window.addEventListener('koma-bridge-ready', sync);
     sync();
     return () => window.removeEventListener('koma-bridge-ready', sync);
+  }, []);
+
+  React.useEffect(() => {
+    if (!isAppwriteConfigured()) return;
+    let cancelled = false;
+    const loadCoins = async () => {
+      try {
+        const awUser = await getCurrentAppwriteUser();
+        if (!awUser || cancelled) return;
+        const res = await economyApi.getMe(awUser, null);
+        if (!cancelled && res.ok && res.data?.wallet) {
+          setCoinBalance(res.data.wallet.balance);
+        }
+      } catch {
+        // fail silently when offline or backend unavailable (never show mock balance)
+      }
+    };
+    void loadCoins();
+    const onEconUpdate = () => void loadCoins();
+    window.addEventListener('koma-economy-updated', onEconUpdate);
+    window.addEventListener('focus', onEconUpdate);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('koma-economy-updated', onEconUpdate);
+      window.removeEventListener('focus', onEconUpdate);
+    };
   }, []);
 
   const currentItem = NAV_ITEMS.find((i) => i.id === activeSection);
@@ -90,6 +121,19 @@ export const TitleBar = React.memo(function TitleBar() {
 
       {/* Right: Quick Tools & Window Controls */}
       <div className="flex items-center gap-1.5 shrink-0">
+        {typeof coinBalance === 'number' && (
+          <button
+            type="button"
+            onClick={() => setActiveSection('accounts')}
+            title="KOMA Coin Balance"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold font-mono tabular-nums text-amber-300 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 cursor-pointer whitespace-nowrap"
+            dir="ltr"
+          >
+            <Coins className="w-3.5 h-3.5 shrink-0" />
+            <span>{formatCoins(coinBalance)}</span>
+          </button>
+        )}
+
         {activeDl > 0 && (
           <button
             type="button"

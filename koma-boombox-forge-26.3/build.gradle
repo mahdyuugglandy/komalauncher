@@ -1,0 +1,74 @@
+plugins {
+    id 'java'
+    id 'eclipse'
+    id 'net.minecraftforge.gradle' version '7.0.+'
+}
+
+version = '1.0.0'
+group = 'com.koma.boombox'
+
+base {
+    archivesName = 'koma_boombox-26.3'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    embed {
+        transitive = false
+    }
+    implementation.extendsFrom embed
+}
+
+minecraft {
+    runs {
+        client {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+        }
+    }
+}
+
+dependencies {
+    // Minecraft 26.3 ships unobfuscated — ForgeGradle 7 needs no mappings or reobfJar
+    implementation minecraft.dependency('net.minecraftforge:forge:26.3-66.1.13')
+
+    // Pure-Java streaming decoders bundled directly inside the mod JAR (MP3 + OGG Vorbis + WAV)
+    embed 'javazoom:jlayer:1.0.1'
+    embed 'com.googlecode.soundlibs:vorbisspi:1.0.3.3'
+    embed 'com.googlecode.soundlibs:tritonus-share:0.3.7.4'
+    embed 'com.googlecode.soundlibs:jorbis:0.0.17.4'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+jar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from({
+        configurations.embed.collect { it.isDirectory() ? it : zipTree(it) }
+    }) {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF', 'META-INF/LICENSE*', 'META-INF/NOTICE*'
+    }
+    manifest {
+        attributes([
+            'Specification-Title'    : 'KOMA Boombox Forge 26.3',
+            'Specification-Vendor'   : 'KOMA Launcher',
+            'Specification-Version'  : '1',
+            'Implementation-Title'   : project.name,
+            'Implementation-Version' : project.version,
+            'Implementation-Vendor'  : 'KOMA Launcher'
+        ])
+    }
+}

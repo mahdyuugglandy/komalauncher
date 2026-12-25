@@ -1,16 +1,25 @@
 import React, { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Coins, Menu, X } from 'lucide-react';
+import { formatCoins } from '../economyApi';
 import type { WebUser, WebsiteRoute } from '../types';
 
 interface LayoutProps {
   route: WebsiteRoute;
   onNavigate: (route: WebsiteRoute, scrollToId?: string) => void;
   user: WebUser | null;
+  coinBalance?: number | null;
   latestVersion: string;
   children: React.ReactNode;
 }
 
-export function WebsiteLayout({ route, onNavigate, user, latestVersion, children }: LayoutProps) {
+export function WebsiteLayout({
+  route,
+  onNavigate,
+  user,
+  coinBalance,
+  latestVersion,
+  children,
+}: LayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navClick = (next: WebsiteRoute, scrollToId?: string) => {
@@ -68,6 +77,13 @@ export function WebsiteLayout({ route, onNavigate, user, latestVersion, children
             </button>
             <button
               type="button"
+              onClick={() => navClick({ page: 'referral' })}
+              className={linkClass(route.page === 'referral')}
+            >
+              دعوت دوستان
+            </button>
+            <button
+              type="button"
               onClick={() => navClick({ page: 'download' })}
               className={linkClass(route.page === 'download')}
             >
@@ -79,13 +95,6 @@ export function WebsiteLayout({ route, onNavigate, user, latestVersion, children
               className={linkClass(route.page === 'news' || route.page === 'news-detail')}
             >
               اخبار
-            </button>
-            <button
-              type="button"
-              onClick={() => navClick({ page: 'home' }, 'features')}
-              className={linkClass(false)}
-            >
-              امکانات
             </button>
             {user ? (
               <button
@@ -108,8 +117,20 @@ export function WebsiteLayout({ route, onNavigate, user, latestVersion, children
             )}
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Zone 3: Live Coin Balance + Single Primary Action */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {user && typeof coinBalance === 'number' && (
+              <button
+                type="button"
+                onClick={() => navClick({ page: 'dashboard', tab: 'wallet' })}
+                title="کیف پول و تاریخچه تراکنش‌های KOMA Coin"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-bold text-amber-300 font-mono tabular-nums cursor-pointer whitespace-nowrap transition-colors"
+                dir="ltr"
+              >
+                <Coins className="w-3.5 h-3.5 shrink-0" />
+                <span>{formatCoins(coinBalance)}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => navClick({ page: 'download' })}
@@ -134,11 +155,11 @@ export function WebsiteLayout({ route, onNavigate, user, latestVersion, children
             {[
               { label: 'خانه', action: () => navClick({ page: 'home' }) },
               { label: 'فروشگاه KOMA', action: () => navClick({ page: 'store' }) },
+              { label: 'دعوت دوستان (Referral)', action: () => navClick({ page: 'referral' }) },
               { label: 'دانلود', action: () => navClick({ page: 'download' }) },
               { label: 'اخبار', action: () => navClick({ page: 'news' }) },
-              { label: 'امکانات', action: () => navClick({ page: 'home' }, 'features') },
               user
-                ? { label: 'داشبورد کاربری', action: () => navClick({ page: 'dashboard' }) }
+                ? { label: 'داشبورد کاربری و کیف پول', action: () => navClick({ page: 'dashboard' }) }
                 : { label: 'ورود و ثبت‌نام', action: () => navClick({ page: 'auth', mode: 'login' }) },
               ...(user?.role === 'ADMIN'
                 ? [{ label: 'پنل مدیریت', action: () => navClick({ page: 'admin' }) }]
@@ -187,6 +208,11 @@ export function WebsiteLayout({ route, onNavigate, user, latestVersion, children
               <li>
                 <button type="button" onClick={() => navClick({ page: 'store' })} className="hover:text-white cursor-pointer">
                   فروشگاه KOMA Store
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navClick({ page: 'referral' })} className="hover:text-white cursor-pointer">
+                  دعوت دوستان (KOMA Referral)
                 </button>
               </li>
               <li>

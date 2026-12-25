@@ -9,9 +9,12 @@ import {
   Loader2,
   AlertCircle,
   LogIn,
+  Coins,
+  Gift,
 } from 'lucide-react';
 import type { StoreProduct, WebUser, WebsiteRoute } from '../types';
 import { RARITY_STYLE, storeApi } from '../storeApi';
+import { emitEconomyUpdated, formatCoins } from '../economyApi';
 import { StoreCosmeticPreview } from './StoreCosmeticPreview';
 
 interface ProductDetailModalProps {
@@ -19,8 +22,10 @@ interface ProductDetailModalProps {
   categoryLabel: string;
   user: WebUser | null;
   apiToken: string | null;
+  coinBalance?: number | null;
   onClose: () => void;
   onClaimed: (updated: StoreProduct) => void;
+  onRefreshEconomy?: () => void;
   onNavigate: (route: WebsiteRoute) => void;
   onRequireLogin: (productId: string) => void;
 }
@@ -30,8 +35,10 @@ export function ProductDetailModal({
   categoryLabel,
   user,
   apiToken,
+  coinBalance = null,
   onClose,
   onClaimed,
+  onRefreshEconomy,
   onNavigate,
   onRequireLogin,
 }: ProductDetailModalProps) {
@@ -41,6 +48,9 @@ export function ProductDetailModal({
 
   const rarity = RARITY_STYLE[product.rarity] || RARITY_STYLE.RARE;
   const isOwned = Boolean(product.owned);
+  const priceCoins = Math.max(0, Math.floor(Number(product.priceCoins) || 0));
+  const isCoinItem = priceCoins > 0;
+  const insufficientCoins = isCoinItem && typeof coinBalance === 'number' && coinBalance < priceCoins;
 
   const handleClaim = async () => {
     setFeedback(null);
@@ -50,14 +60,30 @@ export function ProductDetailModal({
     }
     if (isOwned) return;
 
+    if (insufficientCoins) {
+      setFeedback({
+        type: 'warn',
+        text: `موجودی شما (${formatCoins(coinBalance || 0)} سکه) برای خرید این آیتم کافی نیست. از صفحه دعوت دوستان می‌توانید KOMA Coin رایگان بگیرید.`,
+      });
+      return;
+    }
+
     setClaiming(true);
     try {
       const res = await storeApi.claimProduct(product.id, user, apiToken);
       if (res.ok && res.data?.product) {
         onClaimed(res.data.product);
+        if (isCoinItem) {
+          onRefreshEconomy?.();
+          emitEconomyUpdated();
+        }
         setFeedback({
           type: 'ok',
-          text: res.data.message || `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`,
+          text:
+            res.data.message ||
+            (isCoinItem
+              ? `${product.name} با ${formatCoins(priceCoins)} KOMA Coin خریداری و در انبار ثبت شد!`
+              : `${product.name} با موفقیت به انبار حساب KOMA شما اضافه شد!`),
         });
       } else if (res.code === 'ALREADY_OWNED') {
         onClaimed({ ...product, owned: true });
@@ -186,18 +212,39 @@ export function ProductDetailModal({
                 {product.description}
               </p>
 
-              {/* Price Display — Always Free ($0) in this release */}
-              <div className="flex items-center justify-between p-4 rounded-2xl border border-purple-500/25 bg-purple-500/[0.06]">
+              {/* Price Display — Free ($0) or KOMA Coin */}
+              <div
+                className={`flex items-center justify-between p-4 rounded-2xl border ${
+                  isCoinItem
+                    ? 'border-amber-500/30 bg-amber-500/[0.06]'
+                    : 'border-purple-500/25 bg-purple-500/[0.06]'
+                }`}
+              >
                 <div className="space-y-0.5">
                   <div className="text-[11px] text-slate-400">قیمت این آیتم</div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-bold text-white font-mono" dir="ltr">
-                      $0
-                    </span>
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                      FREE
-                    </span>
-                  </div>
+                  {isCoinItem ? (
+                    <div className="flex items-center gap-2 text-amber-300 font-mono" dir="ltr">
+                      <Coins className="w-5 h-5" />
+                      <span className="text-2xl font-bold">{formatCoins(priceCoins)}</span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30">
+                        KOMA COIN
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-bold text-white font-mono" dir="ltr">
+                        $0
+                      </span>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+                        FREE
+                      </span>
+                    </div>
+                  )}
+                  {isCoinItem && user && typeof coinBalance === 'number' && (
+                    <div className={`text-[11px] pt-1 ${insufficientCoins ? 'text-rose-300' : 'text-slate-400'}`}>
+                      موجودی شما: <span className="font-mono font-bold" dir="ltr">{formatCoins(coinBalance)}</span> KOMA Coin
+                    </div>
+                  )}
                 </div>
                 <div className="text-left text-[11px] text-slate-400">
                   <div>دریافت شده</div>
@@ -296,15 +343,51 @@ export function ProductDetailModal({
                   <LogIn className="w-4 h-4" />
                   ورود به حساب KOMA برای دریافت
                 </button>
+              ) : insufficientCoins ? (
+                <>
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full py-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-sm font-bold inline-flex items-center justify-center gap-2 opacity-80"
+                  >
+                    <Coins className="w-4 h-4" />
+                    موجودی کافی نیست ({formatCoins(priceCoins)} KOMA Coin)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onNavigate({ page: 'referral' });
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-purple-600/20 border border-purple-400/40 hover:bg-purple-600/30 text-xs font-bold text-purple-200 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Gift className="w-4 h-4" />
+                    دریافت سکه رایگان با دعوت دوستان
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
                   disabled={claiming}
                   onClick={handleClaim}
-                  className="w-full py-3 rounded-xl bg-gradient-to-l from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-purple-900/50 transition-all"
+                  className={`w-full py-3 rounded-xl disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg transition-all ${
+                    isCoinItem
+                      ? 'bg-gradient-to-l from-amber-500 to-purple-600 hover:from-amber-400 hover:to-purple-500 shadow-amber-900/30'
+                      : 'bg-gradient-to-l from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 shadow-purple-900/50'
+                  }`}
                 >
-                  {claiming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                  {claiming ? 'در حال ثبت در انبار...' : 'GET NOW — FREE ($0)'}
+                  {claiming ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : isCoinItem ? (
+                    <Coins className="w-4 h-4" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                  {claiming
+                    ? 'در حال ثبت در انبار...'
+                    : isCoinItem
+                      ? `خرید با ${formatCoins(priceCoins)} KOMA Coin`
+                      : 'GET NOW — FREE ($0)'}
                 </button>
               )}
             </div>

@@ -22,6 +22,7 @@ import {
 } from '../githubCms';
 import type { LauncherRelease, NewsArticle, SiteStatusConfig, WebUser } from '../types';
 import { AdminStoreTab } from '../components/AdminStoreTab';
+import { AdminEconomyTab } from '../components/AdminEconomyTab';
 
 interface AdminPageProps {
   currentUser: WebUser;
@@ -53,7 +54,7 @@ export function AdminPage({
   const isAppwrite = currentUser.provider === 'appwrite';
   const activeRepo = ghSession?.repo || DEFAULT_GITHUB_REPO;
 
-  const [tab, setTab] = useState<'store' | 'releases' | 'news' | 'status'>('store');
+  const [tab, setTab] = useState<'store' | 'economy' | 'releases' | 'news' | 'status'>('store');
   const [busy, setBusy] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -396,6 +397,7 @@ export function AdminPage({
         {(
           [
             { id: 'store', label: 'فروشگاه (KOMA Store)' },
+            { id: 'economy', label: 'اقتصاد و دعوت (Coin / Referral)' },
             { id: 'releases', label: 'نسخه‌های لانچر' },
             { id: 'news', label: 'مدیریت اخبار' },
             { id: 'status', label: 'وضعیت سرور' },
@@ -431,6 +433,10 @@ export function AdminPage({
 
       {tab === 'store' && (
         <AdminStoreTab currentUser={currentUser} apiToken={apiToken} />
+      )}
+
+      {tab === 'economy' && (
+        <AdminEconomyTab currentUser={currentUser} apiToken={apiToken} />
       )}
 
       {tab === 'releases' && (

@@ -1,0 +1,72 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.17.+'
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    embed {
+        transitive = false
+    }
+    implementation.extendsFrom embed
+}
+
+dependencies {
+    // Minecraft 26.3 ships unobfuscated with official Mojang names — no mappings or remapping needed
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Pure-Java streaming decoders bundled directly inside the mod JAR (MP3 + OGG Vorbis + WAV)
+    embed 'javazoom:jlayer:1.0.1'
+    embed 'com.googlecode.soundlibs:vorbisspi:1.0.3.3'
+    embed 'com.googlecode.soundlibs:tritonus-share:0.3.7.4'
+    embed 'com.googlecode.soundlibs:jorbis:0.0.17.4'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+jar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from({
+        configurations.embed.collect { it.isDirectory() ? it : zipTree(it) }
+    }) {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF', 'META-INF/LICENSE*', 'META-INF/NOTICE*'
+    }
+    manifest {
+        attributes([
+            'Specification-Title'    : 'KOMA Boombox Fabric 26.3',
+            'Specification-Vendor'   : 'KOMA Launcher',
+            'Specification-Version'  : '1',
+            'Implementation-Title'   : project.name,
+            'Implementation-Version' : project.version,
+            'Implementation-Vendor'  : 'KOMA Launcher'
+        ])
+    }
+}

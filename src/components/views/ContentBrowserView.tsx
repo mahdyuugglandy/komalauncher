@@ -35,7 +35,7 @@ const KOMA_EXCLUSIVE_MODS: KomaExclusiveModDef[] = [
     name: 'KOMA Cosmetics',
     version: '1.2.0',
     keybind: 'K',
-    supported: ['1.20.1 Fabric', '1.20.1 Forge', '1.8.9 Forge'],
+    supported: ['26.3 Fabric', '26.3 Forge', '1.20.1 Fabric', '1.20.1 Forge', '1.8.9 Forge'],
     descriptionEn: 'Live 3D hats, glasses, wings, accessories, and WebP-converted PNG capes with instant in-game editing and Appwrite multiplayer sync.',
     descriptionFa: 'کلاه، عینک، بال، اکسسوری سه‌بعدی و شنل PNG/WebP با تغییر زنده داخل بازی (کلید K) و همگام‌سازی چندنفره با اکانت KOMA.',
     accent: '#9333EA',
@@ -45,7 +45,7 @@ const KOMA_EXCLUSIVE_MODS: KomaExclusiveModDef[] = [
     name: 'KOMA Boombox',
     version: '1.0.0',
     keybind: 'B / /boombox',
-    supported: ['1.20.1 Forge', '1.20.1 Fabric'],
+    supported: ['26.3 Fabric', '26.3 Forge', '1.20.1 Forge', '1.20.1 Fabric'],
     descriptionEn: 'Portable & placed 3D Boombox with streaming MP3/OGG/WAV spatial audio, black-and-purple GUI, playlist, and Render-ready WebSocket relay sync (heartbeat + auto-reconnect).',
     descriptionFa: 'بوم‌باکس سه‌بعدی قابل‌حمل و روی زمین با پخش استریم MP3/OGG/WAV سه‌بعدی، رابط مشکی-بنفش و سرور رله WebSocket همراه با Heartbeat و اتصال مجدد خودکار (کلید B یا /boombox).',
     accent: '#10B981',
@@ -712,10 +712,10 @@ export function ContentBrowserView({ kind, title, subtitle, acceptExt }: Content
               const loader = selectedInstallation?.loader?.toLowerCase() || '';
               const isCompatibleFallback =
                 mod.id === 'koma-cosmetics'
-                  ? (mc === '1.20.1' && (loader === 'fabric' || loader === 'forge')) ||
+                  ? ((mc === '26.3' || mc === '1.20.1') && (loader === 'fabric' || loader === 'forge')) ||
                     (mc === '1.8.9' && loader === 'forge') ||
                     mc.includes('koma-client')
-                  : mc === '1.20.1' && (loader === 'forge' || loader === 'fabric');
+                  : (mc === '26.3' || mc === '1.20.1') && (loader === 'forge' || loader === 'fabric');
               const compatible = st ? st.compatible : isCompatibleFallback;
               const installed = Boolean(st?.installed);
               const busy = komaBusyId === mod.id;

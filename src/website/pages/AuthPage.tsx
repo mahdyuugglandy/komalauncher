@@ -12,10 +12,17 @@ import {
   loginWithGitHubToken,
   type GitHubSession,
 } from '../githubCms';
+import {
+  clearPendingRefCode,
+  normalizeClientRefCode,
+  readPendingRefCode,
+  savePendingRefCode,
+} from '../economyApi';
 import type { WebUser, WebsiteRoute } from '../types';
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register' | 'forgot';
+  initialRefCode?: string;
   onAppwriteAuth: (user: WebUser) => void;
   onGitHubLogin: (session: GitHubSession) => void;
   onApiLogin: (token: string, user: WebUser) => void;
@@ -24,6 +31,7 @@ interface AuthPageProps {
 
 export function AuthPage({
   initialMode = 'login',
+  initialRefCode = '',
   onAppwriteAuth,
   onGitHubLogin,
   onApiLogin,
@@ -42,6 +50,9 @@ export function AuthPage({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [refCode, setRefCode] = useState(() =>
+    normalizeClientRefCode(initialRefCode || readPendingRefCode())
+  );
 
   // GitHub CMS form
   const [repo, setRepo] = useState(DEFAULT_GITHUB_REPO);
@@ -55,6 +66,14 @@ export function AuthPage({
   useEffect(() => {
     setMode(initialMode);
   }, [initialMode]);
+
+  useEffect(() => {
+    if (initialRefCode) {
+      const normalized = normalizeClientRefCode(initialRefCode);
+      setRefCode(normalized);
+      savePendingRefCode(normalized);
+    }
+  }, [initialRefCode]);
 
   const resetMessages = () => {
     setError('');
@@ -112,6 +131,11 @@ export function AuthPage({
       return;
     }
     setLoading(true);
+    if (refCode.trim().length >= 4) {
+      savePendingRefCode(refCode);
+    } else {
+      clearPendingRefCode();
+    }
     try {
       const user = await signUpWithAppwrite({
         username: username.trim(),
@@ -359,6 +383,27 @@ export function AuthPage({
                     dir="ltr"
                   />
                 </label>
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-medium text-slate-300">کد دعوت (اختیاری)</span>
+                  <input
+                    type="text"
+                    value={refCode}
+                    onChange={(e) => {
+                      const val = normalizeClientRefCode(e.target.value);
+                      setRefCode(val);
+                      if (val.length >= 4) savePendingRefCode(val);
+                      else clearPendingRefCode();
+                    }}
+                    placeholder="KOMA-XXXXXXXX"
+                    className={inputClass}
+                    dir="ltr"
+                  />
+                </label>
+                {refCode.length >= 4 && (
+                  <div className="rounded-xl border border-purple-500/30 bg-purple-500/10 px-3.5 py-2 text-[11px] text-purple-200">
+                    شما از طریق کد دعوت <strong className="font-mono" dir="ltr">{refCode}</strong> ثبت‌نام می‌کنید. پس از ساخت حساب، پاداش KOMA Coin به‌صورت خودکار بررسی و واریز می‌شود.
+                  </div>
+                )}
                 <button
                   type="submit"
                   disabled={loading}

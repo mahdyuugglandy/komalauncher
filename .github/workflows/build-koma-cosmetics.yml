@@ -1,4 +1,4 @@
-name: Build KOMA Cosmetics Mods (1.8.9 Forge, 1.20.1 Forge & Fabric)
+name: Build KOMA Cosmetics Mods (1.8.9 Forge, 1.20.1 & 26.3 Forge & Fabric)
 
 on:
   push:
@@ -6,6 +6,8 @@ on:
       - "koma-cosmetics-mod/**"
       - "koma-cosmetics-mod-1.20.1/**"
       - "koma-cosmetics-mod-fabric-1.20.1/**"
+      - "koma-cosmetics-mod-forge-26.3/**"
+      - "koma-cosmetics-mod-fabric-26.3/**"
       - ".github/workflows/build-koma-cosmetics.yml"
   workflow_dispatch:
 
@@ -117,4 +119,71 @@ jobs:
             !koma-cosmetics-mod-fabric-1.20.1/build/libs/*-dev.jar
             !koma-cosmetics-mod-fabric-1.20.1/build/libs/*-sources.jar
             !koma-cosmetics-mod-fabric-1.20.1/build/libs/*-javadoc.jar
+          if-no-files-found: error
+
+  build-forge-26-3:
+    name: Build 26.3 Forge
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "25"
+
+      - name: Setup Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Build KOMA Cosmetics Forge 26.3 JAR
+        working-directory: koma-cosmetics-mod-forge-26.3
+        run: gradle build --no-daemon
+
+      - name: Upload 26.3 Forge JAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: koma-cosmetics-26.3-forge
+          path: |
+            koma-cosmetics-mod-forge-26.3/build/libs/koma-cosmetics-26.3-*.jar
+            !koma-cosmetics-mod-forge-26.3/build/libs/*-slim.jar
+            !koma-cosmetics-mod-forge-26.3/build/libs/*-dev.jar
+            !koma-cosmetics-mod-forge-26.3/build/libs/*-sources.jar
+            !koma-cosmetics-mod-forge-26.3/build/libs/*-javadoc.jar
+          if-no-files-found: error
+
+  build-fabric-26-3:
+    name: Build 26.3 Fabric
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "25"
+
+      - name: Setup Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Build KOMA Cosmetics Fabric 26.3 JAR
+        working-directory: koma-cosmetics-mod-fabric-26.3
+        run: gradle build --no-daemon
+
+      - name: Upload 26.3 Fabric JAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: koma-cosmetics-26.3-fabric
+          path: |
+            koma-cosmetics-mod-fabric-26.3/build/libs/koma-cosmetics-fabric-26.3-*.jar
+            !koma-cosmetics-mod-fabric-26.3/build/libs/*-dev.jar
+            !koma-cosmetics-mod-fabric-26.3/build/libs/*-sources.jar
+            !koma-cosmetics-mod-fabric-26.3/build/libs/*-javadoc.jar
           if-no-files-found: error

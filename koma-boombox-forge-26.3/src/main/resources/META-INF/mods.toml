@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[66,)"
+license="MIT"
+
+[[mods]]
+modId="koma_boombox"
+version="1.0.0"
+displayName="KOMA Boombox"
+authors="KOMA Launcher"
+description='''
+Portable and placeable 3D Boombox for Minecraft 26.3 Forge with streaming MP3/OGG/WAV audio, 3D positional sound, black-and-purple KOMA music GUI, and Render-ready WebSocket relay sync (heartbeat + auto-reconnect).
+'''
+
+[[dependencies.koma_boombox]]
+    modId="forge"
+    mandatory=true
+    versionRange="[66,)"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.koma_boombox]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[26.3,26.4)"
+    ordering="NONE"
+    side="CLIENT"
